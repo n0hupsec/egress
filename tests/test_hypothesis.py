@@ -35,3 +35,14 @@ def test_hypothesis_is_a_plain_dict_at_runtime():
     h: Hypothesis = {"id": "H-1", "class": "B", "tier": "main"}
     assert h["id"] == "H-1"
     assert isinstance(h, dict)
+
+
+# Fix 4 [01a]: required §16 fields are required; only the conditional ones are optional
+def test_hypothesis_required_and_optional_split():
+    assert Hypothesis.__optional_keys__ == frozenset(
+        {"lab_setup", "why_unverified", "promote_if"}
+    )
+    for required in ("id", "class", "evidence", "command", "safe_check",
+                     "refuted_by", "tier", "veracity", "razonamiento"):
+        assert required in Hypothesis.__required_keys__
+    assert "why_unverified" not in Hypothesis.__required_keys__

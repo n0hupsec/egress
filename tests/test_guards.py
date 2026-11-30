@@ -38,6 +38,33 @@ def test_runtime_guard_happy_path():
     assert m.state == "INIT"
 
 
+# Fix 3 [06]: reality detection when parameters are None
+def test_runtime_resolves_root_from_os(monkeypatch):
+    monkeypatch.setattr(guards, "_real_root", lambda: False)
+    with pytest.raises(E_NOT_ROOT):
+        guards.ensure_runtime(iface="eth0", has_route=True)  # is_root None -> resolved
+
+
+def test_runtime_resolves_iface_from_socket(monkeypatch):
+    monkeypatch.setattr(guards, "_real_root", lambda: True)
+    monkeypatch.setattr(guards.socket, "if_nameindex", lambda: [])
+    with pytest.raises(E_NO_ROUTE):
+        guards.ensure_runtime(is_root=True, has_route=True)  # iface None -> resolved empty
+
+
+def test_runtime_resolves_route(monkeypatch):
+    monkeypatch.setattr(guards, "_real_default_route", lambda: False)
+    with pytest.raises(E_NO_ROUTE):
+        guards.ensure_runtime(is_root=True, iface="eth0")  # has_route None -> resolved False
+
+
+def test_runtime_reality_happy_path(monkeypatch):
+    monkeypatch.setattr(guards, "_real_root", lambda: True)
+    monkeypatch.setattr(guards.socket, "if_nameindex", lambda: [(1, "lo"), (2, "eth0")])
+    monkeypatch.setattr(guards, "_real_default_route", lambda: True)
+    guards.ensure_runtime()  # all resolved from reality, no raise
+
+
 # AC: PROBE antes de la guarda => E_OBSERVE_WINDOW
 def test_probe_before_observe_window_raises():
     m = Machine(confirm=True)
