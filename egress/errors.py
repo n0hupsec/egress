@@ -23,3 +23,7 @@ class E_SELECT_EMPTY(EgressError):
 
 class E_NO_REPORT(EgressError):
     code = "E_NO_REPORT"
+
+
+class PartitionError(EgressError):
+    code = "E_PARTITION"

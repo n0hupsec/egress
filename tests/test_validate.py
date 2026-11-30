@@ -156,6 +156,28 @@ def test_validate_rejects_bad_status(bad):
     assert exc.value.field == "status"
 
 
+# Fix 6 [01a]: reject an evidence entry whose kind is not in Kind
+def test_validate_rejects_evidence_with_bad_kind():
+    h = _valid()
+    h["evidence"] = [{"id": "o1", "weight": "decisive", "ruled_out": True, "kind": "not_a_kind"}]
+    with pytest.raises(ValidationError) as exc:
+        validate_hypothesis(h)
+    assert exc.value.field == "evidence"
+
+
+@pytest.mark.parametrize("good", ["port_state", "dns_record", "js_endpoint", "sourcemap"])
+def test_validate_accepts_evidence_with_valid_kind(good):
+    h = _valid()
+    h["evidence"] = [{"id": "o1", "weight": "decisive", "ruled_out": True, "kind": good}]
+    validate_hypothesis(h)
+
+
+def test_validate_allows_evidence_without_kind():
+    h = _valid()
+    h["evidence"] = [{"id": "o1", "weight": "decisive", "ruled_out": True}]
+    validate_hypothesis(h)
+
+
 def test_validate_does_not_mutate_input():
     h = _valid()
     snapshot = copy.deepcopy(h)

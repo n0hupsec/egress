@@ -8,11 +8,11 @@ CANDIDATES raises the 'main list thin, review candidates' notice.
 from dataclasses import dataclass
 from typing import Optional
 
+from egress.errors import PartitionError  # re-exported for callers (SPEC §5 errors)
+
 THIN_NOTICE = "main list thin, review candidates"
 
-
-class PartitionError(Exception):
-    pass
+__all__ = ["partition", "Partition", "PartitionError", "THIN_NOTICE"]
 
 
 @dataclass(frozen=True)

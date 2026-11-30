@@ -5,8 +5,37 @@ CONFORMANCE: a PROBE action without `affects` is not scheduled.
 import pytest
 
 from egress import guards
-from egress.errors import E_NO_REPORT, E_OBSERVE_WINDOW, E_SELECT_EMPTY
+from egress.errors import (
+    E_NO_REPORT,
+    E_NO_ROUTE,
+    E_NOT_ROOT,
+    E_OBSERVE_WINDOW,
+    E_SELECT_EMPTY,
+)
 from egress.state import STATES, Machine
+
+
+# Fix 3 [06]: INIT runtime guard (SPEC §5)
+def test_runtime_guard_requires_root():
+    with pytest.raises(E_NOT_ROOT):
+        guards.ensure_runtime(is_root=False, iface="eth0", has_route=True)
+    with pytest.raises(E_NOT_ROOT):
+        Machine(is_root=False)
+
+
+def test_runtime_guard_requires_route_and_iface():
+    with pytest.raises(E_NO_ROUTE):
+        guards.ensure_runtime(is_root=True, iface="eth0", has_route=False)
+    with pytest.raises(E_NO_ROUTE):
+        guards.ensure_runtime(is_root=True, iface="", has_route=True)
+    with pytest.raises(E_NO_ROUTE):
+        Machine(has_route=False)
+
+
+def test_runtime_guard_happy_path():
+    guards.ensure_runtime(is_root=True, iface="eth0", has_route=True)
+    m = Machine(is_root=True, iface="eth0", has_route=True)
+    assert m.state == "INIT"
 
 
 # AC: PROBE antes de la guarda => E_OBSERVE_WINDOW
@@ -56,18 +85,26 @@ def test_exit_with_report_ok():
 
 
 # AC: panic desde cada estado revierte
+# Fix 4 [06]: panic also resets budget, confirm and force to their initial values
 @pytest.mark.parametrize("state", STATES)
 def test_panic_from_every_state_reverts_and_closes(state):
-    m = Machine()
+    m = Machine(confirm=True, force=True, budget=7)
     m.state = state
     m.observe_window = True
     m.set_report({"x": 1})
+    # mutate the runtime toggles away from their initial values
+    m.confirm = False
+    m.force = False
+    m.budget = 0
     m.panic()
     assert m.panicked is True
     assert m.closed is True
     assert m.state == "INIT"
     assert m.observe_window is False
     assert m.report is None
+    assert m.confirm is True   # reset to initial
+    assert m.force is True     # reset to initial
+    assert m.budget == 7       # reset to initial
 
 
 # AC: presupuesto 0 en PROBE salta a SELECT, no aborta

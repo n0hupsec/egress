@@ -16,11 +16,14 @@ STATES = [
 
 
 class Machine:
-    def __init__(self, *, confirm=False, force=False, budget=10, clock=None):
+    def __init__(self, *, confirm=False, force=False, budget=10, clock=None,
+                 is_root=True, iface="eth0", has_route=True):
+        guards.ensure_runtime(is_root, iface, has_route)  # E_NOT_ROOT / E_NO_ROUTE
         self.clock = clock if clock is not None else (lambda: 0.0)
         self.confirm = confirm
         self.force = force
         self.budget = budget
+        self._init = {"confirm": confirm, "force": force, "budget": budget}
         self.state = "INIT"
         self.report = None
         self.observe_window = False
@@ -65,6 +68,9 @@ class Machine:
         self.panicked = True
         self.observe_window = False
         self.report = None
+        self.confirm = self._init["confirm"]
+        self.force = self._init["force"]
+        self.budget = self._init["budget"]
         self.timeline.append(("PANIC", self.clock()))
         self.state = "INIT"  # reverted
         self.closed = True

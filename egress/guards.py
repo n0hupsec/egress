@@ -2,7 +2,21 @@
 
 A PROBE action without `affects` is not scheduled (SPEC §4).
 """
-from egress.errors import E_NO_REPORT, E_OBSERVE_WINDOW, E_SELECT_EMPTY
+from egress.errors import (
+    E_NO_REPORT,
+    E_NO_ROUTE,
+    E_NOT_ROOT,
+    E_OBSERVE_WINDOW,
+    E_SELECT_EMPTY,
+)
+
+
+def ensure_runtime(is_root: bool, iface, has_route: bool) -> None:
+    """INIT guard (SPEC §5): root required, interface and route verified."""
+    if not is_root:
+        raise E_NOT_ROOT("root is required on the auditor machine")
+    if not iface or not has_route:
+        raise E_NO_ROUTE("SO_BINDTODEVICE interface/route verification failed")
 
 
 def ensure_observe_window(window_open: bool) -> None:
