@@ -59,7 +59,10 @@ def _md_block(item: dict, *, green: bool, color: bool, candidate: bool) -> list:
     if item.get("hypothesis"):
         block.append(f"    {item['hypothesis']}")
     if item.get("command"):
-        block.append(f"    $ {item['command']}")  # code block, no ANSI inside
+        # last in the item: a real md code block — a blank line, then the command
+        # line indented with exactly 4 spaces and a '$ ' prefix, never ANSI-wrapped.
+        block.append("")
+        block.append(f"    $ {item['command']}")
     return block
 
 
@@ -79,14 +82,18 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True) -> RenderRe
             f"{len(cand_shown)}/{len(candidates)} CANDIDATES (caps 40/60)"
         )
 
-    green_ids = frozenset(i.get("id", "-") for i in main_shown if _green_eligible(i))
+    # Green is decided per item by position (aligned with main_shown), not by id,
+    # so items without an id still get an independent verdict.
+    green_flags = [_green_eligible(i) for i in main_shown]
+    green_ids = frozenset(
+        i.get("id", "-") for i, g in zip(main_shown, green_flags) if g
+    )
 
     if fmt == "json":
         data = {
             "main": [
-                {**i, "green": i.get("id", "-") in green_ids,
-                 "marker": "[+]" if i.get("id", "-") in green_ids else ""}
-                for i in main_shown
+                {**i, "green": g, "marker": "[+]" if g else ""}
+                for i, g in zip(main_shown, green_flags)
             ],
             "candidates": [{**c} for c in cand_shown],
             "truncation": {
@@ -98,9 +105,8 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True) -> RenderRe
         return RenderResult("json", green_ids, main_trunc, cand_trunc, notice, data=data)
 
     lines = ["MAIN"]
-    for i in main_shown:
-        lines.extend(_md_block(i, green=i.get("id", "-") in green_ids, color=color,
-                               candidate=False))
+    for i, g in zip(main_shown, green_flags):
+        lines.extend(_md_block(i, green=g, color=color, candidate=False))
     lines.append("")
     lines.append("CANDIDATES")
     for c in cand_shown:
