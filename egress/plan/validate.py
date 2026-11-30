@@ -1,0 +1,34 @@
+"""Hypothesis object validation (SPEC §16 rejections, §17 reasoning rejections)."""
+
+MANDATORY = ("refuted_by", "safe_check", "command", "evidence")
+
+
+class ValidationError(Exception):
+    def __init__(self, field: str, message: str):
+        super().__init__(f"{field}: {message}")
+        self.field = field
+
+
+def _blank(value) -> bool:
+    if isinstance(value, str):
+        return not value.strip()
+    return value is None or (isinstance(value, (list, dict)) and len(value) == 0)
+
+
+def validate_hypothesis(h: dict) -> None:
+    for name in MANDATORY:
+        if _blank(h.get(name)):
+            raise ValidationError(name, "missing or empty")
+    if not isinstance(h["evidence"], list):
+        raise ValidationError("evidence", "must be a list with >=1 entry")
+
+    r = h.get("razonamiento")
+    if r is None:
+        return
+    for entry in r.get("observed") or []:
+        if not isinstance(entry, dict) or entry.get("kind") != "fact":
+            raise ValidationError("razonamiento.observed", "entries must be kind 'fact'")
+    if r.get("inference") and _blank(r.get("bridging_assumption")):
+        raise ValidationError(
+            "razonamiento.bridging_assumption", "inference requires a bridging assumption"
+        )
