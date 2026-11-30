@@ -131,3 +131,51 @@ def test_md_main_item_shows_command_and_candidate_shows_why():
     head = next(ln for ln in r.text.splitlines() if "m1" in ln)
     assert "V2" in head and "interest=70" in head and "[+]" in head
     assert "SSH to jump host" in r.text
+
+
+def _strip_ansi(text):
+    return text.replace(ANSI_GREEN, "").replace("\x1b[0m", "")
+
+
+# Fix 1: --no-color returns the same text minus the escapes (line by line)
+def test_no_color_is_exactly_colored_minus_escapes():
+    main = [{"id": "m1", "has_direct_observation": True, "interest": 70, "signal": "preauth",
+             "veracity": "V2", "hypothesis": "h", "command": "cmd one"}]
+    cand = [{"id": "c1", "why_unverified": "w", "command": "cmd two"}]
+    colored = render(main, cand, fmt="md", color=True)
+    plain = render(main, cand, fmt="md", color=False)
+    assert _strip_ansi(colored.text) == plain.text
+    assert len(colored.text.splitlines()) == len(plain.text.splitlines())
+
+
+# Fix 1: candidate without why_unverified shows "why_unverified: -"
+def test_candidate_without_why_unverified_shows_dash():
+    r = render([], [{"id": "c1", "command": "x"}], fmt="md")
+    assert "why_unverified: -" in r.text
+
+
+def test_candidate_empty_why_unverified_shows_dash():
+    r = render([], [{"id": "c1", "why_unverified": "", "command": "x"}], fmt="md")
+    assert "why_unverified: -" in r.text
+
+
+# Fix 1: an item without id does not blow up the render
+def test_item_without_id_renders():
+    r = render([{"has_direct_observation": True, "interest": 5}], [], fmt="md")
+    assert "MAIN" in r.text  # no KeyError
+
+
+# Fix 1: an item without command renders (no command line)
+def test_item_without_command_ok():
+    r = render([{"id": "m1", "has_direct_observation": True, "interest": 5}], [], fmt="md")
+    assert "m1" in r.text
+    assert "$ " not in r.text
+
+
+# Fix 1: a 200-char command survives intact (never truncated inside a block)
+def test_long_command_is_intact():
+    cmd = "nc -vz " + "a" * 193  # 200 chars total
+    assert len(cmd) == 200
+    r = render([{"id": "m1", "has_direct_observation": True, "interest": 0, "command": cmd}],
+               [], fmt="md")
+    assert cmd in r.text

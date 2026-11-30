@@ -1,15 +1,31 @@
 """Hypothesis ordering (SPEC §20, lexicographic).
 
 requires satisfied -> veracity -> interest -> p.via -> p.service -> p.cred.
-blast_radius high goes last within the same veracity. At most two consecutive
-items of the same class. Total tie resolved by id.
+blast_radius high goes last within the same veracity. Total tie resolved by id.
+
+Run breaker: the reader must not be fed a long run of the dominant class. The cap
+per class is
+
+    racha_max(k) = ceil(n_k / (n_others + 1))
+
+computed from the global counts (n_others = total - n_k). The builder switches
+class once the current run reaches racha_max(current) **if** another class still
+has items; if none is left, it continues the same class. Relative order within a
+class is preserved (stable). Deterministic and idempotent over the multiset
+(order_hypotheses re-sorts, so applying it twice yields the same result).
 """
+import math
+from collections import Counter, deque
 
 VERACITY_RANK = {"V3": 5, "V2": 4, "V1": 3, "V0": 2, "none": 1, "unknown": 0}
 
 
 def _p(item: dict, key: str) -> float:
     return float((item.get("p") or {}).get(key, 0.0))
+
+
+def _klass(item: dict) -> str:
+    return str(item.get("class", ""))
 
 
 def _sort_key(item: dict):
@@ -26,18 +42,41 @@ def _sort_key(item: dict):
 
 
 def _break_class_runs(items: list) -> list:
+    n = len(items)
+    if n <= 1:
+        return list(items)
+
+    counts = Counter(_klass(it) for it in items)
+
+    def racha_max(k: str) -> int:
+        return math.ceil(counts[k] / ((n - counts[k]) + 1))
+
+    # FIFO queue per class preserves the incoming (sorted) relative order; the
+    # original index drives global-order selection among the allowed classes.
+    queues: dict = {}
+    for idx, it in enumerate(items):
+        queues.setdefault(_klass(it), deque()).append((idx, it))
+
     result = []
-    pending = list(items)
-    while pending:
-        pick = 0
-        if len(result) >= 2 and result[-1].get("class") == result[-2].get("class"):
-            klass = result[-1].get("class")
-            alt = next(
-                (i for i, x in enumerate(pending) if x.get("class") != klass), None
-            )
-            if alt is not None:
-                pick = alt
-        result.append(pending.pop(pick))
+    cur_class = None
+    run = 0
+    for _ in range(n):
+        available = [c for c, q in queues.items() if q]
+        if (
+            cur_class is not None
+            and run >= racha_max(cur_class)
+            and any(c != cur_class for c in available)
+        ):
+            allowed = [c for c in available if c != cur_class]
+        else:
+            allowed = available
+        pick = min(allowed, key=lambda c: queues[c][0][0])
+        _, it = queues[pick].popleft()
+        result.append(it)
+        if pick == cur_class:
+            run += 1
+        else:
+            cur_class, run = pick, 1
     return result
 
 

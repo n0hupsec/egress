@@ -1,14 +1,6 @@
-"""Ticket 01 / 01a — hypothesis validation (SPEC §16, §17). Run from repo root: python -m pytest
+"""Ticket 01 / 01a — hypothesis validation (SPEC §16, §17). Run: python -m pytest
 
-Cases live in tests/fixtures/validate_missing.json and validate_reasoning.json and
-are loaded here (01a-3).
-
-Contract fixed by these tests:
-  egress.plan.validate.validate_hypothesis(h: dict) -> None   (raises on reject)
-  egress.plan.validate.ValidationError(Exception) with attribute .field (str)
-  observed[] entries carry kind: "fact" | "interpretation"; only "fact" is accepted.
-  needs_env in {lab_linux, lab_windows, direct, needs_tunnel, needs_creds} (01a-4)
-  status   in {proposed, accepted, testing, confirmed, refuted, moot} (01a-4)
+Cases live in tests/fixtures/validate_missing.json and validate_reasoning.json.
 """
 import copy
 import json
@@ -73,7 +65,6 @@ def test_validate_accepts_complete_hypothesis():
     validate_hypothesis(_valid())
 
 
-# AC: reject if refuted_by, safe_check, command or evidence is missing (validate_missing.json)
 @pytest.mark.parametrize("case", MISSING, ids=[c["name"] for c in MISSING])
 def test_validate_rejects_missing_mandatory(case):
     h = _valid()
@@ -86,7 +77,6 @@ def test_validate_rejects_missing_mandatory(case):
     assert exc.value.field == case["field"]
 
 
-# AC: reject if observed carries interpretation or inference has no bridge (validate_reasoning.json)
 @pytest.mark.parametrize("case", REASONING, ids=[c["name"] for c in REASONING])
 def test_validate_rejects_reasoning(case):
     h = _valid()
@@ -122,11 +112,21 @@ def test_validate_accepts_inference_with_bridge():
     validate_hypothesis(h)
 
 
-# 01a-4: needs_env enum
+# SPEC §17: bridging_assumption not required when inference is empty
+def test_validate_empty_inference_needs_no_bridge():
+    h = _valid()
+    h["razonamiento"]["inference"] = []
+    h["razonamiento"]["bridging_assumption"] = None
+    validate_hypothesis(h)
+
+
+# needs_env enum
 @pytest.mark.parametrize("value", sorted(NEEDS_ENV))
 def test_validate_accepts_valid_needs_env(value):
     h = _valid()
     h["needs_env"] = value
+    if value == "direct":
+        h.pop("lab_setup", None)  # §16: lab_setup must be absent when needs_env is direct
     validate_hypothesis(h)
 
 
@@ -139,7 +139,7 @@ def test_validate_rejects_bad_needs_env(bad):
     assert exc.value.field == "needs_env"
 
 
-# 01a-4: status enum
+# status enum
 @pytest.mark.parametrize("value", sorted(STATUS))
 def test_validate_accepts_valid_status(value):
     h = _valid()
@@ -156,7 +156,7 @@ def test_validate_rejects_bad_status(bad):
     assert exc.value.field == "status"
 
 
-# Fix 6 [01a]: reject an evidence entry whose kind is not in Kind
+# evidence kind
 def test_validate_rejects_evidence_with_bad_kind():
     h = _valid()
     h["evidence"] = [{"id": "o1", "weight": "decisive", "ruled_out": True, "kind": "not_a_kind"}]
@@ -175,6 +175,59 @@ def test_validate_accepts_evidence_with_valid_kind(good):
 def test_validate_allows_evidence_without_kind():
     h = _valid()
     h["evidence"] = [{"id": "o1", "weight": "decisive", "ruled_out": True}]
+    validate_hypothesis(h)
+
+
+# Fix 4 [01a]: conditional lab_setup / tier fields
+def test_validate_rejects_lab_setup_with_direct():
+    h = _valid()
+    h["needs_env"] = "direct"
+    h["lab_setup"] = "some lab"
+    with pytest.raises(ValidationError) as exc:
+        validate_hypothesis(h)
+    assert exc.value.field == "lab_setup"
+
+
+@pytest.mark.parametrize("env", ["lab_linux", "lab_windows"])
+def test_validate_requires_lab_setup_for_lab_env(env):
+    h = _valid()
+    h["needs_env"] = env
+    h["lab_setup"] = ""
+    with pytest.raises(ValidationError) as exc:
+        validate_hypothesis(h)
+    assert exc.value.field == "lab_setup"
+
+
+def test_validate_direct_without_lab_setup_ok():
+    h = _valid()
+    h["needs_env"] = "direct"
+    h.pop("lab_setup", None)
+    validate_hypothesis(h)
+
+
+def test_validate_rejects_why_unverified_in_tier_main():
+    h = _valid()
+    h["tier"] = "main"
+    h["why_unverified"] = "x"
+    with pytest.raises(ValidationError) as exc:
+        validate_hypothesis(h)
+    assert exc.value.field == "why_unverified"
+
+
+def test_validate_rejects_promote_if_in_tier_main():
+    h = _valid()
+    h["tier"] = "main"
+    h["promote_if"] = "x"
+    with pytest.raises(ValidationError) as exc:
+        validate_hypothesis(h)
+    assert exc.value.field == "promote_if"
+
+
+def test_validate_candidate_with_why_and_promote_ok():
+    h = _valid()
+    h["tier"] = "candidate"
+    h["why_unverified"] = "no probe run yet"
+    h["promote_if"] = "a decisive probe confirms the port"
     validate_hypothesis(h)
 
 
