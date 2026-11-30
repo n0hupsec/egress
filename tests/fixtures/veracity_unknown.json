@@ -1,0 +1,39 @@
+{
+  "_doc": "SPEC §18 zero-score branch. 0 + decisive executed => none; 0 + no decisive executed => unknown.",
+  "cases": [
+    {
+      "name": "no_observations_is_unknown",
+      "observations": [],
+      "expected_score": 0, "expected_grade": "unknown"
+    },
+    {
+      "name": "decisive_not_executed_is_unknown",
+      "observations": [
+        {"id": "o1", "kind": "decisive", "ruled_out": false, "executed": false, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null}
+      ],
+      "expected_score": 0, "expected_grade": "unknown"
+    },
+    {
+      "name": "only_supporting_executed_not_ruled_out_is_unknown",
+      "observations": [
+        {"id": "o1", "kind": "supporting", "ruled_out": false, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null}
+      ],
+      "expected_score": 0, "expected_grade": "unknown"
+    },
+    {
+      "name": "decisive_executed_not_ruled_out_is_none",
+      "observations": [
+        {"id": "o1", "kind": "decisive", "ruled_out": false, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null}
+      ],
+      "expected_score": 0, "expected_grade": "none"
+    },
+    {
+      "name": "decisive_executed_plus_unexecuted_is_none",
+      "observations": [
+        {"id": "o1", "kind": "decisive", "ruled_out": false, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "o2", "kind": "decisive", "ruled_out": false, "executed": false, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
+      ],
+      "expected_score": 0, "expected_grade": "none"
+    }
+  ]
+}
