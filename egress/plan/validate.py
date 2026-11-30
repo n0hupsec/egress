@@ -2,6 +2,13 @@
 
 MANDATORY = ("refuted_by", "safe_check", "command", "evidence")
 
+NEEDS_ENV = frozenset(
+    {"lab_linux", "lab_windows", "direct", "needs_tunnel", "needs_creds"}
+)
+STATUS = frozenset(
+    {"proposed", "accepted", "testing", "confirmed", "refuted", "moot"}
+)
+
 
 class ValidationError(Exception):
     def __init__(self, field: str, message: str):
@@ -21,6 +28,11 @@ def validate_hypothesis(h: dict) -> None:
             raise ValidationError(name, "missing or empty")
     if not isinstance(h["evidence"], list):
         raise ValidationError("evidence", "must be a list with >=1 entry")
+
+    if "needs_env" in h and h["needs_env"] not in NEEDS_ENV:
+        raise ValidationError("needs_env", f"must be one of {sorted(NEEDS_ENV)}")
+    if "status" in h and h["status"] not in STATUS:
+        raise ValidationError("status", f"must be one of {sorted(STATUS)}")
 
     r = h.get("razonamiento")
     if r is None:

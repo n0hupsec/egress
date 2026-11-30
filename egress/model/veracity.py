@@ -40,13 +40,13 @@ def compute_veracity(
         "refuted": refuted,
     }
     counted = [o for o in obs if o.ruled_out]
-    score = sum(WEIGHTS[o.kind] for o in counted)
+    score = sum(WEIGHTS[o.weight] for o in counted)
 
     if refuted:
         return Veracity("V0", score, ["refuted"], inputs)
 
     if score == 0:
-        decisive_executed = any(o.kind == "decisive" and o.executed for o in obs)
+        decisive_executed = any(o.weight == "decisive" and o.executed for o in obs)
         return Veracity("none" if decisive_executed else "unknown", 0, [], inputs)
 
     grade = _band(score)

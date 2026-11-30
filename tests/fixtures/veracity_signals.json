@@ -1,73 +1,73 @@
 {
-  "_doc": "SPEC §18 arithmetic. decisive=3, supporting=1, exact=5; only ruled_out:true counts. Two distinct strong observed sources so no cap applies.",
+  "_doc": "SPEC §18 arithmetic. decisive=3, supporting=1, exact=5; only ruled_out:true counts. Two distinct strong observed sources so no cap applies. kind is semantic; weight drives the score.",
   "cases": [
     {
       "name": "one_supporting_is_V1",
       "observations": [
-        {"id": "o1", "kind": "supporting", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": "preauth"}
+        {"id": "o1", "kind": "port_state", "weight": "supporting", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": "preauth"}
       ],
       "expected_score": 1, "expected_grade": "V1"
     },
     {
       "name": "two_supporting_is_V1",
       "observations": [
-        {"id": "o1", "kind": "supporting", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
-        {"id": "o2", "kind": "supporting", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "port_state", "weight": "supporting", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "o2", "kind": "dns_record", "weight": "supporting", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "expected_score": 2, "expected_grade": "V1"
     },
     {
       "name": "one_decisive_is_V2",
       "observations": [
-        {"id": "o1", "kind": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "port_state", "weight": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "expected_score": 3, "expected_grade": "V2"
     },
     {
       "name": "decisive_plus_two_supporting_is_V2",
       "observations": [
-        {"id": "o1", "kind": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
-        {"id": "o2", "kind": "supporting", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null},
-        {"id": "o3", "kind": "supporting", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "port_state", "weight": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "o2", "kind": "dns_record", "weight": "supporting", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "o3", "kind": "tls_banner", "weight": "supporting", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "expected_score": 5, "expected_grade": "V2"
     },
     {
       "name": "exact_match_is_V2",
       "observations": [
-        {"id": "o1", "kind": "exact", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "tls_banner", "weight": "exact", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "expected_score": 5, "expected_grade": "V2"
     },
     {
       "name": "two_decisive_is_V3",
       "observations": [
-        {"id": "o1", "kind": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
-        {"id": "o2", "kind": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "port_state", "weight": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "o2", "kind": "dns_record", "weight": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "expected_score": 6, "expected_grade": "V3"
     },
     {
       "name": "exact_plus_supporting_is_V3",
       "observations": [
-        {"id": "o1", "kind": "exact", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
-        {"id": "o2", "kind": "supporting", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "tls_banner", "weight": "exact", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "o2", "kind": "dns_record", "weight": "supporting", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "expected_score": 6, "expected_grade": "V3"
     },
     {
       "name": "not_ruled_out_decisive_does_not_count",
       "observations": [
-        {"id": "o1", "kind": "decisive", "ruled_out": false, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
-        {"id": "o2", "kind": "supporting", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "port_state", "weight": "decisive", "ruled_out": false, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "o2", "kind": "dns_record", "weight": "supporting", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "expected_score": 1, "expected_grade": "V1"
     },
     {
       "name": "not_ruled_out_exact_does_not_count",
       "observations": [
-        {"id": "o1", "kind": "exact", "ruled_out": false, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
-        {"id": "o2", "kind": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "tls_banner", "weight": "exact", "ruled_out": false, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "o2", "kind": "port_state", "weight": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "expected_score": 3, "expected_grade": "V2"
     }

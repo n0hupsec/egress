@@ -1,0 +1,33 @@
+{
+  "_doc": "SPEC §17: reject when observed carries interpretation (only kind 'fact' allowed) or when inference is present without a bridging_assumption. mutation is applied by the test to a valid hypothesis; expected_field is the ValidationError.field.",
+  "cases": [
+    {
+      "name": "observed_interpretation_entry",
+      "mutation": "observed_add_interpretation",
+      "expected_field": "razonamiento.observed"
+    },
+    {
+      "name": "observed_without_fact_kind",
+      "mutation": "observed_drop_kind",
+      "expected_field": "razonamiento.observed"
+    },
+    {
+      "name": "inference_bridge_null",
+      "mutation": "inference_no_bridge",
+      "bridge_action": "null",
+      "expected_field": "razonamiento.bridging_assumption"
+    },
+    {
+      "name": "inference_bridge_empty",
+      "mutation": "inference_no_bridge",
+      "bridge_action": "empty",
+      "expected_field": "razonamiento.bridging_assumption"
+    },
+    {
+      "name": "inference_bridge_absent",
+      "mutation": "inference_no_bridge",
+      "bridge_action": "drop",
+      "expected_field": "razonamiento.bridging_assumption"
+    }
+  ]
+}
