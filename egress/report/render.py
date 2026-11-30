@@ -30,12 +30,25 @@ def _green_eligible(item: dict) -> bool:
     )
 
 
-def _md_main_line(item: dict, green: bool, color: bool) -> str:
+def _md_block(item: dict, *, green: bool, color: bool, candidate: bool) -> list:
+    """One item as md lines: id, veracity, interest, [+] when green,
+    why_unverified (candidates), the hypothesis line, and the command."""
     marker = "[+] " if green else ""
-    body = f"{marker}{item['id']}"
+    head = f"{marker}{item['id']}"
+    if item.get("veracity") is not None:
+        head += f"  {item['veracity']}"
+    if item.get("interest") is not None:
+        head += f"  interest={item['interest']}"
     if green and color:
-        return f"{ANSI_GREEN}{body}{ANSI_RESET}"
-    return body
+        head = f"{ANSI_GREEN}{head}{ANSI_RESET}"
+    block = [head]
+    if candidate and item.get("why_unverified"):
+        block.append(f"    why_unverified: {item['why_unverified']}")
+    if item.get("hypothesis"):
+        block.append(f"    {item['hypothesis']}")
+    if item.get("command"):
+        block.append(f"    $ {item['command']}")
+    return block
 
 
 def render(main, candidates, *, fmt: str = "md", color: bool = True) -> RenderResult:
@@ -74,11 +87,12 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True) -> RenderRe
 
     lines = ["MAIN"]
     for i in main_shown:
-        lines.append(_md_main_line(i, i["id"] in green_ids, color))
+        lines.extend(_md_block(i, green=i["id"] in green_ids, color=color, candidate=False))
     lines.append("")
     lines.append("CANDIDATES")
     for c in cand_shown:
-        lines.append(c["id"])  # candidates never green (SPEC §24)
+        # candidates never green (SPEC §24)
+        lines.extend(_md_block(c, green=False, color=color, candidate=True))
     if notice:
         lines.append("")
         lines.append(notice)

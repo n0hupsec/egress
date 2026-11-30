@@ -114,3 +114,20 @@ def test_json_candidate_keeps_why_unverified_and_promote_if():
     c = next(c for c in r.data["candidates"] if c["id"] == "c_meets_but_candidate")
     assert c["why_unverified"] == "in candidates by partition"
     assert c["promote_if"] == "promoted to MAIN"
+
+
+# Fix 1 [05b]: md prints id, veracity, interest, [+], why_unverified (candidate),
+# the hypothesis line and the command
+def test_md_main_item_shows_command_and_candidate_shows_why():
+    main = [{"id": "m1", "has_direct_observation": True, "interest": 70, "signal": "preauth",
+             "veracity": "V2", "hypothesis": "SSH to jump host",
+             "command": "nc -vz 10.0.0.5 22"}]
+    cand = [{"id": "c1", "interest": 10, "veracity": "V1", "hypothesis": "maybe reachable",
+             "command": "curl -s http://x", "why_unverified": "no probe yet",
+             "promote_if": "a probe confirms"}]
+    r = render(main, cand, fmt="md")
+    assert "nc -vz 10.0.0.5 22" in r.text          # command appears for a MAIN item
+    assert "no probe yet" in r.text                # why_unverified appears for a candidate
+    head = next(ln for ln in r.text.splitlines() if "m1" in ln)
+    assert "V2" in head and "interest=70" in head and "[+]" in head
+    assert "SSH to jump host" in r.text

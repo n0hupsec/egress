@@ -4,7 +4,7 @@ Kind = the eight §8 analyze kinds plus the observe kinds. Observation.kind is t
 as Kind; the Literal is a type hint (runtime stays permissive), and KINDS is the
 runtime set used for validation.
 """
-from typing import Literal, Optional, TypedDict, get_args
+from typing import Literal, NotRequired, Optional, TypedDict, get_args
 
 Kind = Literal[
     # §8 analyze kinds
@@ -28,6 +28,8 @@ class Reasoning(TypedDict, total=False):
 
 
 # Functional syntax because 'class' is a reserved word and a real SPEC §16 field.
+# total=True: SPEC §16 required fields are required. The three conditional fields
+# (lab_setup, why_unverified, promote_if) are marked NotRequired.
 Hypothesis = TypedDict(
     "Hypothesis",
     {
@@ -44,7 +46,7 @@ Hypothesis = TypedDict(
         "safe_check": str,
         "command": str,
         "needs_env": str,
-        "lab_setup": str,
+        "lab_setup": NotRequired[str],       # SPEC §16: only if != direct
         "p": dict,
         "confidence": str,
         "veracity": str,
@@ -56,8 +58,8 @@ Hypothesis = TypedDict(
         "status": str,
         "razonamiento": Reasoning,
         "tier": str,
-        "why_unverified": str,
-        "promote_if": str,
+        "why_unverified": NotRequired[str],  # SPEC §16: candidate only
+        "promote_if": NotRequired[str],      # SPEC §16: candidate only
     },
-    total=False,
+    total=True,
 )
