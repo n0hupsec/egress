@@ -1,10 +1,10 @@
-"""Ticket 01 — veracity (SPEC §18). Run from repo root: python -m pytest
+"""Ticket 01 / 01a — veracity (SPEC §18). Run from repo root: python -m pytest
 
-Contract fixed by these tests (PHASE B must implement, not change):
+Contract fixed by these tests (implementation must satisfy, not change):
   egress.model.observation.Observation   dataclass; Observation(**fixture_dict)
-      fields: id, kind ("decisive"|"supporting"|"exact"), ruled_out, executed,
-              source, source_strength ("weak"|"strong"), basis ("observed"|"inference"),
-              signal
+      fields: id, kind (semantic str), weight ("decisive"|"supporting"|"exact"),
+              ruled_out, executed, source, source_strength ("weak"|"strong"),
+              basis ("observed"|"inference"), signal
   egress.model.veracity.compute_veracity(observations, *, requires_confirmed=True,
                                          refuted=False) -> Veracity
   Veracity: .grade in {"none","unknown","V0","V1","V2","V3"}, .score (int),
@@ -48,19 +48,30 @@ def test_veracity_signal_weights_and_bands(case):
 
 
 @pytest.mark.parametrize(
-    "kind,weight", [("decisive", 3), ("supporting", 1), ("exact", 5)]
+    "weight,value", [("decisive", 3), ("supporting", 1), ("exact", 5)]
 )
-def test_veracity_single_weight(kind, weight):
-    o = Observation(id="o1", kind=kind, ruled_out=True, executed=True, source="a",
-                    source_strength="strong", basis="observed", signal=None)
-    assert compute_veracity([o]).score == weight
+def test_veracity_single_weight(weight, value):
+    o = Observation(id="o1", kind="port_state", weight=weight, ruled_out=True,
+                    executed=True, source="a", source_strength="strong",
+                    basis="observed", signal=None)
+    assert compute_veracity([o]).score == value
 
 
-@pytest.mark.parametrize("kind", ["decisive", "supporting", "exact"])
-def test_veracity_not_ruled_out_scores_zero(kind):
-    o = Observation(id="o1", kind=kind, ruled_out=False, executed=True, source="a",
-                    source_strength="strong", basis="observed", signal=None)
+@pytest.mark.parametrize("weight", ["decisive", "supporting", "exact"])
+def test_veracity_not_ruled_out_scores_zero(weight):
+    o = Observation(id="o1", kind="port_state", weight=weight, ruled_out=False,
+                    executed=True, source="a", source_strength="strong",
+                    basis="observed", signal=None)
     assert compute_veracity([o]).score == 0
+
+
+# veracity counts by weight, never by kind (SPEC §16 / §18)
+def test_veracity_ignores_semantic_kind():
+    a = Observation(id="o1", kind="port_state", weight="decisive", ruled_out=True,
+                    executed=True, source="a", source_strength="strong",
+                    basis="observed", signal=None)
+    b = replace(a, kind="tls_banner")
+    assert compute_veracity([a]).score == compute_veracity([b]).score == 3
 
 
 @pytest.mark.parametrize(
@@ -69,8 +80,9 @@ def test_veracity_not_ruled_out_scores_zero(kind):
 )
 def test_veracity_band_boundaries(n_supporting, grade):
     obs = [
-        Observation(id=f"o{i}", kind="supporting", ruled_out=True, executed=True,
-                    source=f"s{i}", source_strength="strong", basis="observed", signal=None)
+        Observation(id=f"o{i}", kind="dns_record", weight="supporting", ruled_out=True,
+                    executed=True, source=f"s{i}", source_strength="strong",
+                    basis="observed", signal=None)
         for i in range(n_supporting)
     ]
     assert compute_veracity(obs).grade == grade
@@ -98,6 +110,45 @@ def test_veracity_caps(case):
         assert case["expected_cap"] in v.caps
 
 
+# 01a-2: refuted together with requires_confirmed=False => V0, and "refuted" is the cap
+def test_veracity_refuted_with_requires_unconfirmed_is_V0():
+    obs = [
+        Observation(id="o1", kind="port_state", weight="decisive", ruled_out=True,
+                    executed=True, source="a", source_strength="strong",
+                    basis="observed", signal=None)
+    ]
+    v = compute_veracity(obs, requires_confirmed=False, refuted=True)
+    assert v.grade == "V0"
+    assert v.caps == ["refuted"]
+
+
+# 01a-2: two ceilings at once => the lowest wins, and only the binding one is recorded
+def test_veracity_two_ceilings_lowest_wins_only_binding_recorded():
+    # score 3 (one decisive) => band V2. single_weak_source ceiling V1 binds (lowers);
+    # requires_unconfirmed ceiling V2 does NOT bind (not below V2) => not recorded.
+    obs = [
+        Observation(id="o1", kind="html_comment", weight="decisive", ruled_out=True,
+                    executed=True, source="a", source_strength="weak",
+                    basis="observed", signal=None)
+    ]
+    v = compute_veracity(obs, requires_confirmed=False, refuted=False)
+    assert v.score == 3
+    assert v.grade == "V1"
+    assert v.caps == ["single_weak_source"]
+
+
+# 01a-2: a decisive observation with executed=False => unknown, not none
+def test_veracity_decisive_unexecuted_is_unknown_not_none():
+    obs = [
+        Observation(id="o1", kind="port_state", weight="decisive", ruled_out=False,
+                    executed=False, source="a", source_strength="strong",
+                    basis="observed", signal=None)
+    ]
+    v = compute_veracity(obs)
+    assert v.score == 0
+    assert v.grade == "unknown"
+
+
 # SPEC §18: "signal NO influye"
 def test_veracity_signal_field_has_no_influence():
     case = next(c for c in SIGNALS if c["name"] == "two_decisive_is_V3")
@@ -119,8 +170,9 @@ def test_veracity_never_assigns_V4():
         )
         assert v.grade in TOOL_GRADES
     huge = [
-        Observation(id=f"o{i}", kind="exact", ruled_out=True, executed=True,
-                    source=f"s{i}", source_strength="strong", basis="observed", signal=None)
+        Observation(id=f"o{i}", kind="tls_banner", weight="exact", ruled_out=True,
+                    executed=True, source=f"s{i}", source_strength="strong",
+                    basis="observed", signal=None)
         for i in range(50)
     ]
     v = compute_veracity(huge)

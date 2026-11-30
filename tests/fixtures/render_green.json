@@ -1,0 +1,14 @@
+{
+  "_doc": "SPEC §24: green ONLY in MAIN with a direct observation AND (signal OR interest>=60), always with [+]. Candidates are never green.",
+  "main": [
+    {"id": "g_interest", "has_direct_observation": true, "interest": 60, "signal": null},
+    {"id": "g_signal", "has_direct_observation": true, "interest": 0, "signal": "preauth"},
+    {"id": "ng_low", "has_direct_observation": true, "interest": 59, "signal": null},
+    {"id": "ng_no_obs", "has_direct_observation": false, "interest": 100, "signal": "preauth"}
+  ],
+  "candidates": [
+    {"id": "c_meets_but_candidate", "has_direct_observation": true, "interest": 100, "signal": "preauth",
+     "why_unverified": "in candidates by partition", "promote_if": "promoted to MAIN"}
+  ],
+  "expected_green": ["g_interest", "g_signal"]
+}

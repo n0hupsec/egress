@@ -1,0 +1,15 @@
+{
+  "_doc": "SPEC §16: reject when refuted_by, safe_check, command or evidence is missing or empty. One case per mandatory field. action: drop removes the key; set assigns value.",
+  "cases": [
+    {"name": "missing_refuted_by", "field": "refuted_by", "action": "drop"},
+    {"name": "missing_safe_check", "field": "safe_check", "action": "drop"},
+    {"name": "missing_command", "field": "command", "action": "drop"},
+    {"name": "missing_evidence", "field": "evidence", "action": "drop"},
+    {"name": "empty_refuted_by", "field": "refuted_by", "action": "set", "value": ""},
+    {"name": "empty_safe_check", "field": "safe_check", "action": "set", "value": ""},
+    {"name": "empty_command", "field": "command", "action": "set", "value": ""},
+    {"name": "whitespace_command", "field": "command", "action": "set", "value": "   "},
+    {"name": "empty_evidence_list", "field": "evidence", "action": "set", "value": []},
+    {"name": "null_command", "field": "command", "action": "set", "value": null}
+  ]
+}

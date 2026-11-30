@@ -6,9 +6,7 @@
       "Edit(/TRACE.md)",
       "Edit(./TRACE.md)",
       "Edit(/tickets/**)",
-      "Edit(./tickets/**)",
-      "Edit(/tests/**)",
-      "Edit(./tests/**)"
+      "Edit(./tickets/**)"
     ]
   }
 }

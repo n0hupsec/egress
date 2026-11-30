@@ -1,8 +1,12 @@
-"""Observation model (SPEC §18, §21: every signal counts only with ruled_out:true)."""
+"""Observation model (SPEC §16, §18).
+
+kind is semantic (what was seen); weight carries the veracity grade input.
+Every signal counts only with ruled_out:true (SPEC §18, §21).
+"""
 from dataclasses import dataclass
 from typing import Literal, Optional
 
-Kind = Literal["decisive", "supporting", "exact"]
+Weight = Literal["decisive", "supporting", "exact"]
 SourceStrength = Literal["weak", "strong"]
 Basis = Literal["observed", "inference"]
 
@@ -10,7 +14,8 @@ Basis = Literal["observed", "inference"]
 @dataclass(frozen=True)
 class Observation:
     id: str
-    kind: Kind
+    kind: str  # semantic: port_state | dns_record | tls_banner | ...
+    weight: Weight
     ruled_out: bool
     executed: bool
     source: str
