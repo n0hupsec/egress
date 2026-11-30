@@ -40,7 +40,12 @@ def _parse_proc_route():
 
 def _iface_from_parsed(default_iface, if_names):
     """The usable interface: the default-route iface if it is not 'lo'; else the
-    first non-'lo' interface; else None (a loopback-only host has no usable iface)."""
+    first non-'lo' interface; else None.
+
+    Rejecting a default route that points at 'lo' is deliberate: a loopback-only
+    host has no DMZ to resolve, so it must fail the INIT guard rather than appear
+    usable.
+    """
     if default_iface and default_iface != "lo":
         return default_iface
     if default_iface == "lo":
