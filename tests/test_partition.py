@@ -12,7 +12,16 @@ from pathlib import Path
 
 import pytest
 
+from egress.errors import EgressError
 from egress.report.partition import PartitionError, partition
+
+
+# Fix 5 [05a]: PartitionError lives in egress.errors as an EgressError with code E_PARTITION
+def test_partition_error_is_egress_error_with_code():
+    import egress.errors as errors
+    assert PartitionError is errors.PartitionError
+    assert issubclass(PartitionError, EgressError)
+    assert PartitionError.code == "E_PARTITION"
 
 FIX = Path(__file__).parent / "fixtures"
 

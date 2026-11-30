@@ -1,5 +1,7 @@
 """Hypothesis object validation (SPEC §16 rejections, §17 reasoning rejections)."""
 
+from egress.model.hypothesis import KINDS
+
 MANDATORY = ("refuted_by", "safe_check", "command", "evidence")
 
 NEEDS_ENV = frozenset(
@@ -28,6 +30,9 @@ def validate_hypothesis(h: dict) -> None:
             raise ValidationError(name, "missing or empty")
     if not isinstance(h["evidence"], list):
         raise ValidationError("evidence", "must be a list with >=1 entry")
+    for e in h["evidence"]:
+        if isinstance(e, dict) and "kind" in e and e["kind"] not in KINDS:
+            raise ValidationError("evidence", f"kind {e['kind']!r} is not a valid Kind")
 
     if "needs_env" in h and h["needs_env"] not in NEEDS_ENV:
         raise ValidationError("needs_env", f"must be one of {sorted(NEEDS_ENV)}")

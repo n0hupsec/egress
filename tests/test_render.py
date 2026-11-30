@@ -95,3 +95,22 @@ def test_no_truncation_within_caps():
     assert r.main_truncated is False
     assert r.candidates_truncated is False
     assert r.truncation_notice is None
+
+
+# Fix 2 [05b]: json carries the full object (every field) plus green/marker and truncation
+def test_json_main_items_carry_full_object_plus_green_and_marker():
+    r = render(GREEN["main"], GREEN["candidates"], fmt="json")
+    by_id = {i["id"]: i for i in r.data["main"]}
+    assert by_id["g_interest"]["green"] is True
+    assert by_id["g_interest"]["marker"] == "[+]"
+    assert by_id["g_interest"]["interest"] == 60          # original field preserved
+    assert by_id["ng_low"]["green"] is False
+    assert by_id["ng_low"]["marker"] == ""
+    assert "truncation" in r.data
+
+
+def test_json_candidate_keeps_why_unverified_and_promote_if():
+    r = render(GREEN["main"], GREEN["candidates"], fmt="json")
+    c = next(c for c in r.data["candidates"] if c["id"] == "c_meets_but_candidate")
+    assert c["why_unverified"] == "in candidates by partition"
+    assert c["promote_if"] == "promoted to MAIN"

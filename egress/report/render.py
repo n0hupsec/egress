@@ -59,11 +59,11 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True) -> RenderRe
     if fmt == "json":
         data = {
             "main": [
-                {"id": i["id"], "green": i["id"] in green_ids,
+                {**i, "green": i["id"] in green_ids,
                  "marker": "[+]" if i["id"] in green_ids else ""}
                 for i in main_shown
             ],
-            "candidates": [{"id": c["id"]} for c in cand_shown],
+            "candidates": [{**c} for c in cand_shown],
             "truncation": {
                 "main_truncated": main_trunc,
                 "candidates_truncated": cand_trunc,

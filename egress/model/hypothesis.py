@@ -1,0 +1,63 @@
+"""Hypothesis + Kind types (SPEC §16, §8). TypedDict so dict-based code keeps working.
+
+Kind = the eight §8 analyze kinds plus the observe kinds. Observation.kind is typed
+as Kind; the Literal is a type hint (runtime stays permissive), and KINDS is the
+runtime set used for validation.
+"""
+from typing import Literal, Optional, TypedDict, get_args
+
+Kind = Literal[
+    # §8 analyze kinds
+    "js_endpoint", "api_base", "html_comment", "sourcemap", "secret_candidate",
+    "txt_token", "spf_include", "disallowed_path",
+    # observe kinds
+    "port_state", "dns_record", "tls_banner", "route", "iface", "neigh",
+    "socket", "mount", "resolv", "rdns",
+]
+
+KINDS = frozenset(get_args(Kind))
+
+
+class Reasoning(TypedDict, total=False):
+    observed: list
+    inference: list
+    bridging_assumption: Optional[str]
+    bridge_strength: Optional[str]
+    what_would_change_it: dict
+    open_questions: list
+
+
+# Functional syntax because 'class' is a reserved word and a real SPEC §16 field.
+Hypothesis = TypedDict(
+    "Hypothesis",
+    {
+        "id": str,
+        "class": str,
+        "source": str,
+        "target": str,
+        "proto": str,
+        "role": str,
+        "evidence": list,
+        "hypothesis": str,
+        "assumptions": list,
+        "refuted_by": str,
+        "safe_check": str,
+        "command": str,
+        "needs_env": str,
+        "lab_setup": str,
+        "p": dict,
+        "confidence": str,
+        "veracity": str,
+        "interest": int,
+        "cost": dict,
+        "blast_radius": str,
+        "requires": list,
+        "order": int,
+        "status": str,
+        "razonamiento": Reasoning,
+        "tier": str,
+        "why_unverified": str,
+        "promote_if": str,
+    },
+    total=False,
+)
