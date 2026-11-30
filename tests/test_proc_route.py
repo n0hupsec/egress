@@ -2,7 +2,6 @@
 import builtins
 import io
 
-import pytest
 
 from egress import guards
 
