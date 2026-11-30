@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/SPEC.md)",
+      "Edit(./SPEC.md)",
+      "Edit(/TRACE.md)",
+      "Edit(./TRACE.md)",
+      "Edit(/tickets/**)",
+      "Edit(./tickets/**)",
+      "Edit(/tests/**)",
+      "Edit(./tests/**)"
+    ]
+  }
+}
