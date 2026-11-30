@@ -39,6 +39,21 @@ def validate_hypothesis(h: dict) -> None:
     if "status" in h and h["status"] not in STATUS:
         raise ValidationError("status", f"must be one of {sorted(STATUS)}")
 
+    # SPEC §16 conditional lab_setup: required when a lab env is needed, forbidden
+    # when the check runs direct.
+    needs_env = h.get("needs_env")
+    if needs_env == "direct" and not _blank(h.get("lab_setup")):
+        raise ValidationError("lab_setup", "must be absent when needs_env is 'direct'")
+    if needs_env in ("lab_linux", "lab_windows") and _blank(h.get("lab_setup")):
+        raise ValidationError("lab_setup", "required and non-empty for a lab env")
+
+    # SPEC §16: why_unverified / promote_if are candidate-only.
+    if h.get("tier") == "main":
+        if h.get("why_unverified"):
+            raise ValidationError("why_unverified", "not allowed in tier 'main'")
+        if h.get("promote_if"):
+            raise ValidationError("promote_if", "not allowed in tier 'main'")
+
     r = h.get("razonamiento")
     if r is None:
         return

@@ -2,12 +2,13 @@
 
 Contract:
   egress.plan.order.order_hypotheses(items: list[dict]) -> list[dict]
-  item keys used: id, class, veracity, interest, p{via,service,cred},
-                  blast_radius, requires_satisfied
 Order: requires -> veracidad -> interés -> p.via -> p.service -> p.cred,
-       max two consecutive per class, blast high last at equal veracity,
-       total tie broken by id.
+       blast high last at equal veracity, total tie broken by id, and the run
+       breaker caps runs per class at racha_max(k) = ceil(n_k / (n_others + 1)).
 """
+import math
+from collections import Counter
+
 from egress.plan.order import order_hypotheses
 
 
@@ -23,11 +24,26 @@ def _ids(items):
     return [i["id"] for i in items]
 
 
+def _max_run(items):
+    best = cur = 0
+    prev = object()
+    for it in items:
+        k = it["class"]
+        cur = cur + 1 if k == prev else 1
+        prev = k
+        best = max(best, cur)
+    return best
+
+
+def _classes_multiset(items):
+    return Counter(i["class"] for i in items)
+
+
 # AC: veracidad antes que interés
 def test_veracity_outranks_interest():
-    lo_ver_hi_int = _h("a", veracity="V1", interest=100)
-    hi_ver_lo_int = _h("b", veracity="V3", interest=0)
-    assert _ids(order_hypotheses([lo_ver_hi_int, hi_ver_lo_int])) == ["b", "a"]
+    assert _ids(order_hypotheses([
+        _h("a", veracity="V1", interest=100), _h("b", veracity="V3", interest=0)
+    ])) == ["b", "a"]
 
 
 # AC: orden requires -> veracidad -> interés -> p.via -> p.service -> p.cred
@@ -38,7 +54,6 @@ def test_requires_satisfied_first():
 
 
 def test_full_lexicographic_chain():
-    # all equal except the p-vector, which breaks the tie via -> service -> cred
     a = _h("a", p={"via": 0.9, "service": 0.1, "cred": 0.1})
     b = _h("b", p={"via": 0.9, "service": 0.9, "cred": 0.1})
     c = _h("c", p={"via": 0.9, "service": 0.9, "cred": 0.9})
@@ -47,38 +62,70 @@ def test_full_lexicographic_chain():
 
 # AC: blast high al final a igual veracidad
 def test_blast_high_sinks_within_same_veracity():
-    high = _h("a", blast_radius="high", interest=100)
-    low = _h("b", blast_radius="low", interest=0)
-    assert _ids(order_hypotheses([high, low])) == ["b", "a"]
+    assert _ids(order_hypotheses([
+        _h("a", blast_radius="high", interest=100), _h("b", blast_radius="low", interest=0)
+    ])) == ["b", "a"]
 
 
 def test_blast_high_does_not_outrank_higher_veracity():
-    hi_ver_high_blast = _h("a", veracity="V3", blast_radius="high")
-    lo_ver_low_blast = _h("b", veracity="V1", blast_radius="low")
-    assert _ids(order_hypotheses([hi_ver_high_blast, lo_ver_low_blast])) == ["a", "b"]
+    assert _ids(order_hypotheses([
+        _h("a", veracity="V3", blast_radius="high"), _h("b", veracity="V1", blast_radius="low")
+    ])) == ["a", "b"]
 
 
 # AC: empate total resuelto por id
 def test_total_tie_broken_by_id():
-    z = _h("z")
-    a = _h("a")
-    m = _h("m")
-    assert _ids(order_hypotheses([z, a, m])) == ["a", "m", "z"]
+    assert _ids(order_hypotheses([_h("z"), _h("a"), _h("m")])) == ["a", "m", "z"]
 
 
-# AC: máx dos consecutivas por clase
-def test_no_more_than_two_consecutive_same_class():
-    items = [_h(f"a{i}", cls="A", interest=100 - i) for i in range(4)]
-    items += [_h("b0", cls="B", interest=10)]
+# AC: máx de racha por clase = ceil(n_k / (n_others + 1))  (renamed from the old
+# two-per-class test; the formula is documented in order._break_class_runs)
+def _mix(spec):
+    # spec: {"A": n, "B": m, ...}; ids sort so classes group deterministically
+    items = []
+    for cls, n in spec.items():
+        for i in range(n):
+            items.append(_h(f"{cls}{i:02d}", cls=cls))
+    return items
+
+
+def _expected_racha(spec):
+    total = sum(spec.values())
+    return {k: math.ceil(v / ((total - v) + 1)) for k, v in spec.items()}
+
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "spec,expected_max_run",
+    [
+        ({"A": 4, "B": 1}, 2),
+        ({"A": 5, "B": 1}, 3),
+        ({"A": 6, "B": 1}, 3),
+        ({"A": 7, "B": 2}, 3),
+        ({"A": 10, "B": 1}, 5),
+        ({"A": 2, "B": 2, "C": 2}, 2),
+    ],
+)
+def test_run_cap_matches_racha_max(spec, expected_max_run):
+    out = order_hypotheses(_mix(spec))
+    assert _max_run(out) == expected_max_run
+    assert _classes_multiset(out) == Counter(
+        {k: v for k, v in spec.items()}
+    )  # multiset preserved
+
+
+@pytest.mark.parametrize("spec", [{}, {"A": 1}, {"A": 5}, {"A": 9, "B": 3, "C": 1}])
+def test_run_breaker_edges_preserve_multiset(spec):
+    items = _mix(spec)
     out = order_hypotheses(items)
-    classes = [i["class"] for i in out]
-    for k in range(len(classes) - 2):
-        assert not (classes[k] == classes[k + 1] == classes[k + 2]), classes
-    assert set(_ids(out)) == {"a0", "a1", "a2", "a3", "b0"}
-
-
-def test_run_breaking_keeps_all_items_once():
-    items = [_h(f"a{i}", cls="A") for i in range(5)] + [_h(f"b{i}", cls="B") for i in range(2)]
-    out = order_hypotheses(items)
+    assert _classes_multiset(out) == Counter(spec)
     assert sorted(_ids(out)) == sorted(_ids(items))
-    assert len(out) == len(items)
+
+
+def test_run_breaker_is_idempotent():
+    items = _mix({"A": 7, "B": 2, "C": 1})
+    once = order_hypotheses(items)
+    twice = order_hypotheses(once)
+    assert _ids(once) == _ids(twice)

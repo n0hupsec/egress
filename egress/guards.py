@@ -19,12 +19,60 @@ def _real_root() -> bool:
     return geteuid() == 0 if geteuid is not None else False
 
 
+def _parse_proc_route():
+    """Return (default_iface, has_default) from /proc/net/route.
+
+    (None, None) when /proc/net/route is unavailable (non-Linux), so callers fall
+    back. (iface, True) when a default (destination 00000000) line exists;
+    (None, False) when the table has no default.
+    """
+    try:
+        with open("/proc/net/route", encoding="ascii") as f:
+            rows = f.read().splitlines()
+    except OSError:
+        return (None, None)
+    for row in rows[1:]:
+        cols = row.split()
+        if len(cols) >= 2 and cols[1] == "00000000":
+            return (cols[0], True)
+    return (None, False)
+
+
+def _iface_from_parsed(default_iface, if_names):
+    """The usable interface: the default-route iface if it is not 'lo'; else the
+    first non-'lo' interface; else None (a loopback-only host has no usable iface)."""
+    if default_iface and default_iface != "lo":
+        return default_iface
+    if default_iface == "lo":
+        return None
+    for name in if_names:  # default_iface is None (unknown): first non-lo
+        if name != "lo":
+            return name
+    return None
+
+
+def _if_names():
+    try:
+        return [name for _, name in socket.if_nameindex()]
+    except OSError:
+        return []
+
+
+def _real_iface():
+    default_iface, _ = _parse_proc_route()
+    return _iface_from_parsed(default_iface, _if_names())
+
+
 def _real_default_route() -> bool:
-    # UDP connect sets no traffic; it only succeeds if a route to the dest exists.
+    _, has = _parse_proc_route()
+    if has is not None:
+        return has
+    # Fallback when /proc is absent: a UDP connect emits NO traffic; it only
+    # succeeds if a route to the destination exists (SPEC-faithful, read-only).
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
-            s.connect(("192.0.2.1", 9))  # TEST-NET-1, read-only route check
+            s.connect(("192.0.2.1", 9))  # TEST-NET-1; existence of a route only
             return True
         finally:
             s.close()
@@ -33,27 +81,27 @@ def _real_default_route() -> bool:
 
 
 def ensure_runtime(is_root=None, iface=None, has_route=None) -> None:
-    """INIT guard (SPEC §5): root required, interface and route verified.
+    """INIT guard (SPEC §5): root required, interface and default route verified.
 
-    Parameters are kept for testing. When a parameter is None it is resolved from
-    reality: root via os.geteuid()==0, iface via socket.if_nameindex(), and the
-    default route via _real_default_route().
+    Parameters are kept for testing; a None parameter is resolved from reality
+    (os.geteuid, /proc/net/route, socket.if_nameindex). A loopback-only host
+    resolves iface to None and is rejected with E_NO_ROUTE. Error messages carry
+    the resolved evidence.
     """
     if is_root is None:
         is_root = _real_root()
     if not is_root:
-        raise E_NOT_ROOT("root is required on the auditor machine")
+        raise E_NOT_ROOT("root is required on the auditor machine (euid != 0)")
 
     if iface is None:
-        names = [name for _, name in socket.if_nameindex()]
-        iface = names[0] if names else None
+        iface = _real_iface()
     if not iface:
-        raise E_NO_ROUTE("no usable interface (socket.if_nameindex is empty)")
+        raise E_NO_ROUTE(f"no usable non-loopback interface (iface={iface!r})")
 
     if has_route is None:
         has_route = _real_default_route()
     if not has_route:
-        raise E_NO_ROUTE("no default route")
+        raise E_NO_ROUTE(f"no default route (iface={iface!r}, has_route={has_route!r})")
 
 
 def ensure_observe_window(window_open: bool) -> None:

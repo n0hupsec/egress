@@ -7,6 +7,8 @@ Report-only by default; --confirm enables PROBE. Budget 0 at PROBE jumps to SELE
 (it does not abort). panic() from any state reverts and closes. The clock is
 injectable so tests never sleep.
 """
+import copy
+
 from egress import guards
 
 STATES = [
@@ -17,19 +19,24 @@ STATES = [
 
 class Machine:
     def __init__(self, *, confirm=False, force=False, budget=10, clock=None,
-                 is_root=True, iface="eth0", has_route=True):
+                 is_root=None, iface=None, has_route=None):
+        # None resolves from reality (SPEC §5); tests stub the resolvers.
         guards.ensure_runtime(is_root, iface, has_route)  # E_NOT_ROOT / E_NO_ROUTE
         self.clock = clock if clock is not None else (lambda: 0.0)
         self.confirm = confirm
         self.force = force
         self.budget = budget
-        self._init = {"confirm": confirm, "force": force, "budget": budget}
         self.state = "INIT"
         self.report = None
         self.observe_window = False
         self.closed = False
         self.panicked = False
         self.timeline = []
+        # Snapshot of the initial attribute values; panic() restores from it so a
+        # newly added mutable attribute is reverted without editing panic().
+        self._snapshot = {
+            k: copy.deepcopy(v) for k, v in self.__dict__.items() if k != "_snapshot"
+        }
 
     def _go(self, state: str) -> None:
         self.state = state
@@ -64,14 +71,22 @@ class Machine:
         return self.state
 
     def panic(self):
-        """Revert and close, from any state."""
+        """Revert and close, from any state.
+
+        Every mutable attribute is restored from the construction snapshot (so new
+        attributes are handled automatically), except the append-only timeline,
+        which records ("PANIC", origin_state, t). Idempotent: a second panic adds
+        no entry and does not change closed.
+        """
+        if self.panicked:
+            return self.state
+        origin = self.state
+        for key, value in self._snapshot.items():
+            if key == "timeline":
+                continue  # append-only audit log
+            setattr(self, key, copy.deepcopy(value))
+        self.timeline.append(("PANIC", origin, self.clock()))
         self.panicked = True
-        self.observe_window = False
-        self.report = None
-        self.confirm = self._init["confirm"]
-        self.force = self._init["force"]
-        self.budget = self._init["budget"]
-        self.timeline.append(("PANIC", self.clock()))
-        self.state = "INIT"  # reverted
         self.closed = True
+        self.state = "INIT"
         return self.state

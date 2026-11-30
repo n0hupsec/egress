@@ -31,23 +31,35 @@ def _green_eligible(item: dict) -> bool:
 
 
 def _md_block(item: dict, *, green: bool, color: bool, candidate: bool) -> list:
-    """One item as md lines: id, veracity, interest, [+] when green,
-    why_unverified (candidates), the hypothesis line, and the command."""
-    marker = "[+] " if green else ""
-    head = f"{marker}{item['id']}"
-    if item.get("veracity") is not None:
-        head += f"  {item['veracity']}"
-    if item.get("interest") is not None:
-        head += f"  interest={item['interest']}"
+    """One self-contained md block for an item.
+
+    Layout: a head line (id, veracity, interest) with the [+] marker when green;
+    ANSI wraps only the marker+id label, never the veracity/interest, the
+    hypothesis or the command. Candidates always carry a why_unverified line
+    ('why_unverified: -' when empty/absent). The command is on its own line,
+    prefixed '$ ' inside a 4-space md code block, never ANSI-wrapped. Missing
+    fields (including id) never raise: everything is read with .get.
+    """
+    item_id = item.get("id", "-")
+    label = f"{'[+] ' if green else ''}{item_id}"
     if green and color:
-        head = f"{ANSI_GREEN}{head}{ANSI_RESET}"
+        label = f"{ANSI_GREEN}{label}{ANSI_RESET}"
+    head = label
+    extras = []
+    if item.get("veracity") is not None:
+        extras.append(str(item["veracity"]))
+    if item.get("interest") is not None:
+        extras.append(f"interest={item['interest']}")
+    if extras:
+        head += "  " + "  ".join(extras)
+
     block = [head]
-    if candidate and item.get("why_unverified"):
-        block.append(f"    why_unverified: {item['why_unverified']}")
+    if candidate:
+        block.append(f"    why_unverified: {item.get('why_unverified') or '-'}")
     if item.get("hypothesis"):
         block.append(f"    {item['hypothesis']}")
     if item.get("command"):
-        block.append(f"    $ {item['command']}")
+        block.append(f"    $ {item['command']}")  # code block, no ANSI inside
     return block
 
 
@@ -67,13 +79,13 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True) -> RenderRe
             f"{len(cand_shown)}/{len(candidates)} CANDIDATES (caps 40/60)"
         )
 
-    green_ids = frozenset(i["id"] for i in main_shown if _green_eligible(i))
+    green_ids = frozenset(i.get("id", "-") for i in main_shown if _green_eligible(i))
 
     if fmt == "json":
         data = {
             "main": [
-                {**i, "green": i["id"] in green_ids,
-                 "marker": "[+]" if i["id"] in green_ids else ""}
+                {**i, "green": i.get("id", "-") in green_ids,
+                 "marker": "[+]" if i.get("id", "-") in green_ids else ""}
                 for i in main_shown
             ],
             "candidates": [{**c} for c in cand_shown],
@@ -87,7 +99,8 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True) -> RenderRe
 
     lines = ["MAIN"]
     for i in main_shown:
-        lines.extend(_md_block(i, green=i["id"] in green_ids, color=color, candidate=False))
+        lines.extend(_md_block(i, green=i.get("id", "-") in green_ids, color=color,
+                               candidate=False))
     lines.append("")
     lines.append("CANDIDATES")
     for c in cand_shown:
