@@ -13,3 +13,4 @@
 | §23 dos listas | 07a | MAIN y CANDIDATES en el informe |
 | §24 formato | 07a | md por defecto, json, --no-color |
 | §25 no funcionales | 07c | doctor y matriz de degradación |
+| §12 OBSERVE_HOST | 07b | lecturas, encuadre base64, degradación |
