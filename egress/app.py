@@ -1,28 +1,36 @@
-"""Application wiring for ticket 07a (SPEC §6, §16, §20, §23).
+"""Application wiring for ticket 07a (SPEC §6, §11, §16, §18, §19, §20, §21, §23, §24).
 
-run(url, *, machine, transport, fmt, color) walks the state machine end to end:
+run(url, *, machine, transport, fmt, color, brief, engagement) walks the state
+machine end to end:
 
     INIT -> RECON_EXT -> RESOLVE -> CLASSIFY -> OBSERVE_HOST -> ANALYZE ->
     PLAN -> PROBE -> SELECT -> REPORT -> EXIT
 
 Report-only is the default: enter_probe() jumps straight to SELECT unless
---confirm is set and budget remains. The transport is a test double in 07a;
-load_transport("fake") resolves it from tests/fixtures at call time so no
-module under egress/ imports tests/ at import time. --all is accepted by the
-CLI and ignored here.
+--confirm is set and budget remains. The transport is a test double in 07a.
+
+Nothing here uses a fixed timestamp: every observation is stamped from
+machine.clock(). Veracity is computed per hypothesis, interest from its explicit
+input dict, the honeypot exactly once over the target, and a "high" honeypot
+scales the probabilities and caps veracity at V2.
 """
 import importlib.util
-from dataclasses import replace
 from pathlib import Path
 
 from egress import guards
+from egress.infer.topology import classify_topology
+from egress.model.honeypot import compute_honeypot
 from egress.model.hypothesis import Hypothesis
+from egress.model.interest import compute_interest
+from egress.model.observation import Observation
+from egress.model.veracity import compute_veracity
 from egress.plan.order import order_hypotheses
 from egress.plan.validate import validate_hypothesis
+from egress.report.header import build_header, iso_z
 from egress.report.partition import partition
 from egress.report.render import render
 
-DEFAULT_TIMESTAMP = "2026-12-11T00:00:00Z"
+_VERACITY_RANK = {"V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
 
 
 def load_transport(name):
@@ -55,58 +63,103 @@ def _main_eligible(item):
     )
 
 
-def _p(observation):
-    raw = observation.get("p") or {}
+def _p(raw):
+    p = raw.get("p") or {}
     return {
-        "via": float(raw.get("via", 0.0) or 0.0),
-        "service": float(raw.get("service", 0.0) or 0.0),
-        "cred": float(raw.get("cred", 0.0) or 0.0),
+        "via": float(p.get("via", 0.0) or 0.0),
+        "service": float(p.get("service", 0.0) or 0.0),
+        "cred": float(p.get("cred", 0.0) or 0.0),
     }
 
 
-def _hypothesis_from_observation(observation, ip, index):
-    """Build one complete §16 hypothesis from one transport observation."""
-    obs_id = str(observation.get("id") or f"obs-{index}")
-    kind = observation.get("kind") or "port_state"
-    eligible = _main_eligible(observation)
+def _observation(raw, index, stamp):
+    """One Observation per transport dict, stamped from the machine clock."""
+    return Observation(
+        id=str(raw.get("id") or f"obs-{index}"),
+        kind=str(raw.get("kind") or "port_state"),
+        weight=str(raw.get("weight") or "supporting"),
+        ruled_out=bool(raw.get("ruled_out", True)),
+        executed=bool(raw.get("executed", True)),
+        source=str(raw.get("source") or "transport:analyze"),
+        source_strength=str(raw.get("source_strength") or "strong"),
+        basis=str(raw.get("basis") or "observed"),
+        signal=raw.get("signal"),
+    )
+
+
+def _cap_veracity(grade, honeypot):
+    """A high honeypot caps the crossing at V2 (SPEC §21)."""
+    if getattr(honeypot, "level", None) != "high":
+        return grade
+    if _VERACITY_RANK.get(grade, 0) > _VERACITY_RANK["V2"]:
+        return "V2"
+    return grade
+
+
+def _interest(raw, honeypot):
+    return compute_interest(
+        {
+            "base": int(raw.get("base", 0) or 0),
+            "role": str(raw.get("role") or "unknown"),
+            "name_hints": int(raw.get("name_hints", 0) or 0),
+            "signal": raw.get("signal"),
+            "pivot": bool(raw.get("pivot")),
+            "criticality": bool(raw.get("criticality")),
+            "intel": int(raw.get("intel", 0) or 0),
+            "blast_radius": str(raw.get("blast_radius") or "low"),
+            "honeypot": getattr(honeypot, "level", "unknown"),
+            "has_shell": bool(raw.get("has_shell")),
+            "has_direct_observation": bool(raw.get("has_direct_observation")),
+        }
+    )
+
+
+def _hypothesis(raw, observation, ip, index, stamp, honeypot):
+    """Build one complete §16 hypothesis from one observation."""
+    eligible = _main_eligible(raw)
+    grade = _cap_veracity(compute_veracity([observation]).grade, honeypot)
+
+    p = _p(raw)
+    if getattr(honeypot, "level", None) == "high":
+        factor = float(getattr(honeypot, "p_multiplier", 1.0) or 1.0)
+        p = {k: v * factor for k, v in p.items()}
 
     hypothesis: Hypothesis = {
-        "id": obs_id,
-        "class": str(observation.get("class") or "B"),
-        "source": str(observation.get("source") or "transport:analyze"),
-        "target": str(observation.get("target") or ip),
-        "proto": str(observation.get("proto") or "tcp"),
-        "role": str(observation.get("role") or "unknown"),
+        "id": observation.id,
+        "class": str(raw.get("class") or "B"),
+        "source": observation.source,
+        "target": str(raw.get("target") or ip),
+        "proto": str(raw.get("proto") or "tcp"),
+        "role": str(raw.get("role") or "unknown"),
         "evidence": [
             {
-                "id": f"ev-{obs_id}",
-                "kind": kind,
-                "weight": observation.get("weight") or "supporting",
-                "ruled_out": True,
+                "id": f"ev-{observation.id}",
+                "kind": observation.kind,
+                "weight": observation.weight,
+                "ruled_out": observation.ruled_out,
             }
         ],
         "hypothesis": str(
-            observation.get("hypothesis")
-            or f"observation {obs_id} may indicate an internal crossing"
+            raw.get("hypothesis")
+            or f"observation {observation.id} may indicate an internal crossing"
         ),
-        "assumptions": list(observation.get("assumptions") or []),
+        "assumptions": list(raw.get("assumptions") or []),
         "refuted_by": str(
-            observation.get("refuted_by")
+            raw.get("refuted_by")
             or "a direct lab re-check contradicts the observation"
         ),
         "safe_check": str(
-            observation.get("safe_check")
-            or "single read-only check from the isolated lab"
+            raw.get("safe_check") or "single read-only check from the isolated lab"
         ),
-        "command": str(observation.get("command") or f"nc -vz {ip} 22"),
+        "command": str(raw.get("command") or f"nc -vz {ip} 22"),
         "needs_env": "direct",
-        "p": _p(observation),
-        "confidence": str(observation.get("confidence") or "low"),
-        "veracity": str(observation.get("veracity") or "unknown"),
-        "interest": int(observation.get("interest", 0) or 0),
-        "cost": dict(observation.get("cost") or {"packets": 0}),
-        "blast_radius": str(observation.get("blast_radius") or "low"),
-        "requires": list(observation.get("requires") or []),
+        "p": p,
+        "confidence": str(raw.get("confidence") or "low"),
+        "veracity": grade,
+        "interest": _interest(raw, honeypot),
+        "cost": dict(raw.get("cost") or {"packets": 0}),
+        "blast_radius": str(raw.get("blast_radius") or "low"),
+        "requires": list(raw.get("requires") or []),
         "order": index,
         "status": "proposed",
         "razonamiento": {
@@ -114,14 +167,12 @@ def _hypothesis_from_observation(observation, ip, index):
                 {
                     "kind": "fact",
                     "text": str(
-                        observation.get("observation")
-                        or observation.get("hypothesis")
-                        or obs_id
+                        raw.get("observation")
+                        or raw.get("hypothesis")
+                        or observation.id
                     ),
-                    "src": str(observation.get("src") or "transport:analyze"),
-                    "timestamp": str(
-                        observation.get("observed_at") or DEFAULT_TIMESTAMP
-                    ),
+                    "src": observation.source,
+                    "timestamp": stamp,
                 }
             ],
             "inference": [],
@@ -132,54 +183,47 @@ def _hypothesis_from_observation(observation, ip, index):
         },
         "tier": "main" if eligible else "candidate",
         # Partition/render inputs (not part of the §16 TypedDict).
-        "has_direct_observation": bool(
-            observation.get("has_direct_observation")
-        ),
-        "heuristic_only": bool(observation.get("heuristic_only")),
-        "alternatives_unresolved": int(
-            observation.get("alternatives_unresolved", 0) or 0
-        ),
-        "signal": observation.get("signal"),
+        "has_direct_observation": bool(raw.get("has_direct_observation")),
+        "heuristic_only": bool(raw.get("heuristic_only")),
+        "alternatives_unresolved": int(raw.get("alternatives_unresolved", 0) or 0),
+        "signal": raw.get("signal"),
     }
     if not eligible:
         hypothesis["why_unverified"] = str(
-            observation.get("why_unverified")
+            raw.get("why_unverified")
             or "no direct observation with every alternative ruled out"
         )
         hypothesis["promote_if"] = str(
-            observation.get("promote_if")
-            or "a direct observation confirms the hypothesis"
+            raw.get("promote_if") or "a direct observation confirms the hypothesis"
         )
     return hypothesis
 
 
-def _with_thin_notice(result, notice):
-    """Attach the SPEC ?23 thin-main notice to an already rendered report."""
-    if result.fmt == "json":
-        return replace(result, data={**result.data, "notice": notice})
-    return replace(result, text=f"{result.text}\n\n{notice}")
+def run(url, *, machine, transport, fmt, color, brief=False, engagement=None):
+    """Walk the state machine and return the RenderResult."""
+    stamp = iso_z(machine.clock())
 
-
-def run(url, *, machine, transport, fmt, color):
-    """Walk the state machine and return the RenderResult.
-
-    The report is emitted without --confirm; PROBE is entered only when the
-    machine is confirmed and has budget. SELECT's viability guard is enforced
-    on the report-only path too, because enter_probe() jumps there directly.
-    """
     machine._go("RECON_EXT")
     ip = transport.resolve(url)
 
     machine._go("RESOLVE")
+    raws = list(transport.analyze(url, ip))
+
     machine._go("CLASSIFY")
+    a_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "A"]
+    b_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "B"]
+    topology = classify_topology(a_signals, b_signals)
 
     machine.observe_host()
-    observations = transport.analyze(url, ip)
     machine._go("ANALYZE")
 
+    observations = [_observation(raw, i, stamp) for i, raw in enumerate(raws)]
+    machine.packets = len(observations)
+    honeypot = compute_honeypot(observations)
+
     hypotheses = [
-        _hypothesis_from_observation(observation, ip, index)
-        for index, observation in enumerate(observations)
+        _hypothesis(raw, obs, ip, i, stamp, honeypot)
+        for i, (raw, obs) in enumerate(zip(raws, observations))
     ]
     for hypothesis in hypotheses:
         validate_hypothesis(hypothesis)
@@ -194,10 +238,26 @@ def run(url, *, machine, transport, fmt, color):
     if machine.state == "PROBE":
         machine.select(ordered)
 
+    header = build_header(
+        machine,
+        url,
+        ip,
+        topology,
+        honeypot,
+        engagement,
+        main=parts.main,
+        candidates=parts.candidates,
+    )
+
     machine._go("REPORT")
-    result = render(parts.main, parts.candidates, fmt=fmt, color=color)
-    if result is not None and parts.thin:
-        result = _with_thin_notice(result, parts.notice)
+    result = render(
+        parts.main,
+        parts.candidates,
+        fmt=fmt,
+        color=color,
+        brief=brief,
+        header=header,
+    )
     machine.set_report(result)
     machine.exit()
     return result
