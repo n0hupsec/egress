@@ -25,6 +25,25 @@ KIND_MAP = {
     "xss_indicated": ("B", "reflected input may cross the login panel", "curl -s {url}"),
 }
 
+BASE_BY_KIND = {
+    "internal_hostname": 30,
+    "staging_hostname": 25,
+    "disallowed_path": 30,
+    "api_base": 25,
+    "secret_candidate": 25,
+    "js_endpoint": 20,
+    "sourcemap": 20,
+    "html_comment": 15,
+    "txt_token": 10,
+    "spf_include": 10,
+    "xss_indicated": 35,
+}
+NAME_HINTS = (
+    "admin", "jump", "proxy", "vpn", "db", "internal", "staging", "dev", "test",
+    "mail", "backup", "git", "env", "api", "sso", "jenkins", "gitlab",
+)
+PIVOT_HINTS = ("vpn", "jump", "proxy")
+
 KIND_FOR = {
     "internal_hostname": "dns_record",
     "staging_hostname": "dns_record",
@@ -79,6 +98,7 @@ def raw_hypotheses(findings, ip):
                 value=finding.value, url=finding.source or finding.value, host=ip
             ),
             "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
+            **_interest_inputs(finding.kind, finding.value),
         })
     return raws
 
@@ -101,3 +121,15 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
     a_signals = [f.value for f in findings if KIND_MAP.get(f.kind, ("B",))[0] == "A"]
     b_signals = [f.value for f in findings if KIND_MAP.get(f.kind, ("B",))[0] == "B"]
     return Stages(ip, recon, tuple(findings), resolution, classify_topology(a_signals, b_signals))
+def _interest_inputs(kind, value):
+    """SPEC §19 inputs derived from the finding itself."""
+    low = value.lower()
+    hints = [hint for hint in NAME_HINTS if hint in low]
+    return {
+        "base": BASE_BY_KIND.get(kind, 10),
+        "role": "vpn" if hints and any(h in PIVOT_HINTS for h in hints) else "web",
+        "name_hints": len(hints),
+        "signal": "preauth" if kind in ("disallowed_path", "api_base") else None,
+        "pivot": bool(hints) and any(h in PIVOT_HINTS for h in hints),
+        "criticality": kind == "internal_hostname" and bool(hints),
+    }
