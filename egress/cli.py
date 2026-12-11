@@ -1,0 +1,111 @@
+"""Command line entry point for ticket 07a (SPEC §5.x, §24).
+
+main(argv) -> int. No print: the report is rendered by egress.report.render and
+written with a single sys.stdout.write. Errors are one line on stderr with the
+stable §5.x exit code. argparse owns usage errors (exit 2) and --help (exit 0).
+"""
+import argparse
+import json
+import os
+import sys
+
+import egress.app as app
+from egress.errors import EgressError
+from egress.state import Machine
+
+EXIT_CODES = {
+    "E_GENERIC": 1,
+    "E_NOT_ROOT": 3,
+    "E_NO_ROUTE": 4,
+    "E_SELECT_EMPTY": 5,
+    "E_NO_REPORT": 6,
+    "E_PARTITION": 7,
+    "E_OBSERVE_WINDOW": 8,
+}
+
+
+def _http_url(value):
+    if not value.startswith(("http://", "https://")):
+        raise argparse.ArgumentTypeError("URL must start with http:// or https://")
+    return value
+
+
+def _root_flag():
+    """is_root argument for Machine (SPEC ?5).
+
+    Root is a POSIX notion: without os.geteuid (Windows) the INIT guard cannot
+    decide, so it is skipped there. Elsewhere None keeps reality in charge.
+    """
+    return None if hasattr(os, "geteuid") else True
+
+
+def _parser():
+    parser = argparse.ArgumentParser(
+        prog="egress",
+        description="Black-box DMZ egress hypothesis reporter.",
+    )
+    parser.add_argument("url", type=_http_url, help="target URL")
+    parser.add_argument("--confirm", action="store_true", help="enable PROBE")
+    parser.add_argument("--force", action="store_true", help="allow empty SELECT")
+    parser.add_argument("--all", action="store_true", help="accepted, ignored in 07a")
+    parser.add_argument("--format", dest="fmt", choices=("md", "json"), default="md")
+    parser.add_argument("--no-color", dest="color", action="store_false")
+    parser.add_argument("--budget", type=int, default=10)
+    parser.add_argument(
+        "--profile", choices=("cloud", "onprem_ngfw"), default="onprem_ngfw"
+    )
+    parser.add_argument("--transport", choices=("fake", "real"), default="fake")
+    parser.add_argument("--ref", default=None)
+    return parser
+
+
+def _one_line(text):
+    return " ".join(str(text).splitlines())
+
+
+def _fail(code, exc):
+    sys.stderr.write(f"{code}: {_one_line(exc)}\n")
+    return EXIT_CODES.get(code, 1)
+
+
+def _payload(result):
+    if result.fmt == "json":
+        text = json.dumps(result.data, sort_keys=True)
+    else:
+        text = result.text or ""
+    return text if text.endswith("\n") else text + "\n"
+
+
+def main(argv=None):
+    args = _parser().parse_args(argv)
+    try:
+        machine = Machine(
+            confirm=args.confirm,
+            force=args.force,
+            budget=args.budget,
+            is_root=_root_flag(),
+        )
+        # --profile and --ref are stored only (ticket 07a contract 3). They are
+        # configuration, set after construction and therefore outside the panic
+        # snapshot: reverting the machine must not drop them.
+        machine.profile = args.profile
+        machine.engagement_ref = args.ref
+        transport = app.load_transport(args.transport)
+        result = app.run(
+            args.url,
+            machine=machine,
+            transport=transport,
+            fmt=args.fmt,
+            color=args.color,
+        )
+    except EgressError as exc:
+        return _fail(exc.code, exc)
+    except Exception as exc:  # noqa: BLE001 - unclassified errors map to exit 1
+        return _fail("E_GENERIC", exc)
+
+    sys.stdout.write(_payload(result))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

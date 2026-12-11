@@ -1,0 +1,136 @@
+{
+  "ip": "203.0.113.10",
+  "observations": [
+    {
+      "id": "H-direct-ssh",
+      "kind": "port_state",
+      "weight": "decisive",
+      "has_direct_observation": true,
+      "heuristic_only": false,
+      "alternatives_unresolved": 0,
+      "signal": "preauth",
+      "interest": 70,
+      "veracity": "V2",
+      "class": "B",
+      "proto": "tcp",
+      "role": "mgmt",
+      "hypothesis": "SSH management service on the DMZ host is reachable from the audit lab",
+      "refuted_by": "a lab connect to 22/tcp is refused or times out",
+      "safe_check": "single TCP connect, no authentication",
+      "command": "nc -vz 203.0.113.10 22",
+      "confidence": "high",
+      "p": {
+        "via": 0.7,
+        "service": 0.8,
+        "cred": 0.1
+      },
+      "cost": {
+        "packets": 1
+      },
+      "blast_radius": "low",
+      "requires": [],
+      "observation": "203.0.113.10:22 accepted a TCP connection",
+      "src": "observe_host:sockets",
+      "observed_at": "2026-12-11T00:00:00Z"
+    },
+    {
+      "id": "H-support-tls",
+      "kind": "tls_banner",
+      "weight": "supporting",
+      "has_direct_observation": false,
+      "heuristic_only": false,
+      "alternatives_unresolved": 1,
+      "interest": 35,
+      "veracity": "V1",
+      "class": "B",
+      "proto": "tcp",
+      "role": "web",
+      "hypothesis": "TLS certificate names suggest a web service that may front an internal API",
+      "refuted_by": "the certificate is absent on a direct lab read",
+      "safe_check": "read the certificate chain without sending application data",
+      "command": "openssl s_client -connect 203.0.113.10:443 </dev/null",
+      "confidence": "low",
+      "p": {
+        "via": 0.4,
+        "service": 0.5,
+        "cred": 0.0
+      },
+      "cost": {
+        "packets": 1
+      },
+      "blast_radius": "low",
+      "requires": [],
+      "why_unverified": "certificate banner is supporting evidence only; no direct observation",
+      "promote_if": "a direct socket observation confirms 443/tcp from the lab",
+      "observation": "certificate CN=dmz.example presented on 443/tcp",
+      "src": "recon_ext:tls",
+      "observed_at": "2026-12-11T00:00:00Z"
+    },
+    {
+      "id": "H-support-dns",
+      "kind": "dns_record",
+      "weight": "supporting",
+      "has_direct_observation": false,
+      "heuristic_only": false,
+      "alternatives_unresolved": 1,
+      "interest": 25,
+      "veracity": "V1",
+      "class": "B",
+      "proto": "udp",
+      "role": "unknown",
+      "hypothesis": "DNS search suffix hints at an internal resolver reachable from the DMZ",
+      "refuted_by": "the suffix does not resolve from the audit lab",
+      "safe_check": "single resolver query from the isolated lab",
+      "command": "dig +short dmz.example",
+      "confidence": "low",
+      "p": {
+        "via": 0.3,
+        "service": 0.3,
+        "cred": 0.0
+      },
+      "cost": {
+        "packets": 1
+      },
+      "blast_radius": "low",
+      "requires": [],
+      "why_unverified": "DNS suffix is supporting evidence only; no direct observation",
+      "promote_if": "a direct resolver observation confirms the internal suffix",
+      "observation": "search suffix corp.example advertised by the DMZ resolver",
+      "src": "observe_host:resolv",
+      "observed_at": "2026-12-11T00:00:00Z"
+    },
+    {
+      "id": "H-heuristic-admin",
+      "kind": "js_endpoint",
+      "weight": "supporting",
+      "has_direct_observation": false,
+      "heuristic_only": true,
+      "alternatives_unresolved": 1,
+      "interest": 15,
+      "veracity": "unknown",
+      "class": "B",
+      "proto": "tcp",
+      "role": "web",
+      "hypothesis": "JavaScript references an admin endpoint that may cross into the internal network",
+      "refuted_by": "the endpoint is absent from the cached bundle on direct read",
+      "safe_check": "fetch the static bundle only; no endpoint invocation",
+      "command": "curl -sS https://dmz.example/static/app.js",
+      "confidence": "low",
+      "p": {
+        "via": 0.2,
+        "service": 0.2,
+        "cred": 0.0
+      },
+      "cost": {
+        "packets": 1
+      },
+      "blast_radius": "low",
+      "requires": [],
+      "why_unverified": "static JS endpoint hint only; no direct observation",
+      "promote_if": "a direct observation of the endpoint from the lab confirms it",
+      "observation": "app.js references /api/internal/admin",
+      "src": "analyze:js_endpoint",
+      "observed_at": "2026-12-11T00:00:00Z"
+    }
+  ]
+}
