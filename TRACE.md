@@ -26,3 +26,4 @@
 | §14 set de apuestas | 11 | gambles por perfil |
 | §13 puertos por rol | 11 | fichero curado, clases y orden |
 | §14 set de apuestas | 11 | gambles por perfil |
+| §22 XSS estatico | 12 | niveles y senales |
