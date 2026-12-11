@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "egress"
+version = "0.1.0"
+description = "Black-box DMZ egress hypothesis advisor"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "GPL-3.0-or-later" }
+authors = [{ name = "n0hupsec" }]
+dependencies = []
+
+[project.scripts]
+egress = "egress.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["egress*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

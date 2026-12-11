@@ -1,0 +1,5 @@
+# capturas sueltas de trabajo
+*.txt
+
+# pero los fixtures si se versionan
+!tests/fixtures/*.txt
