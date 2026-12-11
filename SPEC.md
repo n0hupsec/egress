@@ -1,7 +1,7 @@
-﻿# egress — SPEC
-version: 3.0
-frozen:
-hash:
+# egress — SPEC
+version: 3.1
+frozen: 2026-12-11
+hash: 3c4491698a5a10ef838dde8e139f7f919dbbd0731c721a33e4a72f7fd1809a49
 
 ## §1 Objetivo
 CLI en Python para auditorías de caja negra sobre una DMZ. Entrada: UNA URL. Salida: dos
@@ -15,12 +15,14 @@ Sin staging de shell en v1. Sin dashboard. Sin binarios empaquetados. Sin multi-
 Sin Windows. Sin barridos de rango. Sin nuclei completo. Sin fuerza bruta.
 
 ## §3 Barra de calidad (no negociable)
+## §3 Barra de calidad (no negociable)
 - Todo elemento MAIN tiene >=1 observación directa y ninguna alternativa sin descartar.
 - Evidencia solo heurística en MAIN es error de validación.
 - Todo elemento MAIN se ejecuta con un comando, desde otro entorno.
-- Si MAIN / total < 0.3, la cabecera marca "low-confidence run".
+- Dos avisos de confianza, independientes entre sí:
+  - "main list thin, review candidates" si MAIN < 3 y hay candidatas (§23).
+  - "low-confidence run" si MAIN / total < 0.3 con total > 0.
 - CANDIDATES no cuentan para cobertura. Se juzga por precisión de MAIN, no por longitud.
-
 ## §4 Barra de eficiencia
 - Ningún paquete sin una decisión que pueda cambiar. Toda acción PROBE declara
   `affects: [ids]`; sin affects no se planifica.
@@ -123,7 +125,7 @@ rol unknown. Máx 3 por ráfaga, mín 20 s entre ráfagas, máx 8 negativas por 
 Tope duro configurable. Nunca se completa la lista por completitud.
 
 ## §16 Objeto hipótesis
-id, class, source, target, proto, role, evidence[] (>=1), hypothesis, assumptions[],
+id, class, source, target, proto, role, evidence[] (>=1, cada entrada {id, kind §8, weight decisive|supporting|exact, ruled_out, executed, source, source_strength, basis, signal}), hypothesis, assumptions[],
 refuted_by, safe_check, command, needs_env, lab_setup (si != direct), p{via,service,cred}
 (display, heurístico), confidence, veracity, interest, cost{}, blast_radius, requires[],
 order, status, razonamiento, tier (main|candidate), why_unverified (solo candidata),
@@ -151,7 +153,11 @@ Nunca >60 sin observación directa. La veracidad es puerta; el interés no la su
 
 ## §20 Orden (lexicográfico)
 requires satisfecho -> veracidad -> interés -> p.via -> p.service -> p.cred.
-Máx dos consecutivas por clase. blast_radius high al final. Empate total resuelto por id.
+blast_radius high al final. Empate total resuelto por id.
+Cota de rachas por clase: racha_max(k) = ceil(n_k / (n_otros + 1)), con n_k el número de
+elementos de la clase k y n_otros el del resto. Se aplica tras ordenar, conservando el
+orden relativo dentro de la clase. Estable e idempotente. Con una sola clase no hay cota
+efectiva. Sustituye a la regla anterior de "máx dos consecutivas".
 
 ## §21 Honeypot (SOLO el host de DMZ resuelto; nunca subdominios)
 risk + verification. Decisivas solo sobre el objetivo elegido: clave de host SSH conocida
@@ -174,10 +180,16 @@ ordenadas por interés. Tope 40 MAIN / 60 CANDIDATES; se declara truncamiento.
 MAIN < 3 con candidatas no vacías => "main list thin, review candidates".
 
 ## §24 Formato
-Inglés. Razonamiento visible por defecto; --brief colapsa. Verde SOLO en MAIN con
-observación directa y (señal o interés >=60), siempre con [+]. --format json|md.
---no-color. --engagement <ref> opcional.
-
+## §24 Formato
+Inglés. Razonamiento visible por defecto; --brief colapsa razonamiento y suposiciones,
+nunca el comando ni la marca [+].
+Cabecera obligatoria en md y json: target con IP resuelta, perfil, presupuesto consumido
+y total, paquetes emitidos, estimación de rastro forense, topología con sus ramas, nivel
+de honeypot, marca temporal, engagement si existe y los avisos de confianza aplicables.
+Verde SOLO en MAIN con observación directa y (señal o interés >=60), siempre con [+].
+--format json|md. --no-color. --engagement <ref> opcional.
+El comando va en bloque de código de cuatro espacios, precedido de línea en blanco y con
+prefijo "$ "; el consumidor lo quita al copiar.
 ## §25 No funcionales
 Tests unitarios sobre fixtures capturadas, sin red. Integración opt-in. THIRD-PARTY.md con
 binarios y licencias. doctor verifica binarios, interfaz y matriz de degradación. httpx
