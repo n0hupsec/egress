@@ -122,3 +122,7 @@ def test_cloud_profile_adds_no_gambles():
     machine = SimpleNamespace(confirm=False, profile="cloud")
     actions = app._actions([{"id": "h1", "role": "web"}], machine)
     assert not [a for a in actions if a["id"].startswith("gamble-")]
+def test_internal_hostname_survives_validation():
+    transport = _transport(**{"/sitemap.xml": '<script>var h="db01";</script>'})
+    result = app.run(BASE, machine=_machine(), transport=transport, fmt="json", color=False)
+    assert any("db01" in str(row) for row in result.data["candidates"])

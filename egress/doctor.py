@@ -147,20 +147,20 @@ def _checks(target=None):
     """Built per call so tests can patch the individual checks."""
     return [
         Check("root", True, _check_root,
-              "sin root: sin OBSERVE_HOST completo, sin SO_BINDTODEVICE y sin UDP"),
+              "without root: no full OBSERVE_HOST, no SO_BINDTODEVICE and no UDP"),
         Check("iface", True, _check_iface,
-              "sin iface: sin CLASSIFY por segunda interfaz y sin ruta forzada"),
+              "without iface: no CLASSIFY by second interface and no forced route"),
         Check("route", True, _check_route,
-              "sin ruta por defecto: sin salida, RESOLVE se queda en pasivo"),
-        Check("gau", False, _check_gau, "recon_ext degradado a DNS y Wayback"),
+              "without default route: no egress, RESOLVE stays passive"),
+        Check("gau", False, _check_gau, "recon_ext degraded to DNS and Wayback"),
         Check("waybackurls", False, _check_waybackurls,
-              "recon_ext degradado a gau y DNS"),
+              "recon_ext degraded to gau and DNS"),
         Check("curl_cffi", False, _check_curl_cffi,
-              "sin JA3, p pierde la huella"),
+              "without JA3, p loses the fingerprint"),
         Check("artifacts", True, _check_artifacts,
-              "sin artefactos: sin cache de HTML/JS, ANALYZE se queda en cero"),
+              "without artifacts: no HTML/JS cache, ANALYZE stays at zero"),
         Check("dns", True, _check_dns,
-              "sin DNS del target: sin RESOLVE, solo cache"),
+              "without target DNS: no RESOLVE, cache only"),
     ]
 
 
@@ -168,8 +168,8 @@ def _mark(ok, essential, color):
     if ok:
         return f"{GREEN}ok{RESET}" if color else "ok"
     if essential:
-        return f"{RED}FALTA{RESET}" if color else "FALTA"
-    return f"{YELLOW}DEGRADA{RESET}" if color else "DEGRADA"
+        return f"{RED}FALTA{RESET}" if color else "MISSING"
+    return f"{YELLOW}DEGRADA{RESET}" if color else "DEGRADED"
 
 
 def main(argv=None, out=None):
@@ -195,12 +195,12 @@ def main(argv=None, out=None):
         out.write(f"{'  ' if ok else '! '}{check.name}: {check.loss}\n")
 
     if missing:
-        out.write(f"\n{len(results)} comprobaciones, {missing} imprescindibles ausentes\n")
+        out.write(f"\n{len(results)} checks, {missing} essential missing\n")
         return EXIT_MISSING
     if degraded:
-        out.write(f"\n{len(results)} comprobaciones, {degraded} degradadas\n")
+        out.write(f"\n{len(results)} checks, {degraded} degraded\n")
         return EXIT_DEGRADED
-    out.write(f"\n{len(results)} comprobaciones, ninguna ausencia\n")
+    out.write(f"\n{len(results)} checks, nothing missing\n")
     return EXIT_OK
 
 
