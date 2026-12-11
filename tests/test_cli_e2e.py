@@ -8,6 +8,7 @@ Contract exercised here:
 import importlib.util
 import io
 import json
+import os
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
@@ -133,11 +134,23 @@ def test_help_exits_zero_without_report():
 
 # --- acceptance 8/9: exact EgressError exit codes, one-line stderr -----------
 def test_exit_3_not_root(monkeypatch):
+    monkeypatch.setattr(cli, "_root_flag", lambda: None)
     monkeypatch.setattr(guards, "_real_root", lambda: False)
     code, out, err = _run_cli([URL])
     assert code == 3
     assert out == ""
     _one_line_error(err, "E_NOT_ROOT")
+
+
+def test_platform_without_euid_skips_root_guard(monkeypatch):
+    # Windows has no euid, so root cannot be decided there and is not enforced.
+    monkeypatch.delattr(os, "geteuid", raising=False)
+    monkeypatch.setattr(guards, "_real_root", lambda: False)
+    assert cli._root_flag() is True
+    code, out, err = _run_cli([URL])
+    assert code == 0
+    assert err == ""
+    assert "MAIN" in out
 
 
 def test_exit_4_no_route(monkeypatch):

@@ -6,6 +6,7 @@ stable §5.x exit code. argparse owns usage errors (exit 2) and --help (exit 0).
 """
 import argparse
 import json
+import os
 import sys
 
 import egress.app as app
@@ -27,6 +28,15 @@ def _http_url(value):
     if not value.startswith(("http://", "https://")):
         raise argparse.ArgumentTypeError("URL must start with http:// or https://")
     return value
+
+
+def _root_flag():
+    """is_root argument for Machine (SPEC ?5).
+
+    Root is a POSIX notion: without os.geteuid (Windows) the INIT guard cannot
+    decide, so it is skipped there. Elsewhere None keeps reality in charge.
+    """
+    return None if hasattr(os, "geteuid") else True
 
 
 def _parser():
@@ -73,6 +83,7 @@ def main(argv=None):
             confirm=args.confirm,
             force=args.force,
             budget=args.budget,
+            is_root=_root_flag(),
         )
         # --profile and --ref are stored only (ticket 07a contract 3).
         machine.profile = args.profile
