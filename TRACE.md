@@ -39,3 +39,5 @@
 | §13 puertos por rol | 14 | sondeo de los puertos planificados |
 | §15 presupuesto | 14 | consumo por puerto emitido |
 | §18 veracidad | 15 | ejecucion marcada en evidencia |
+| §13 puertos por rol | 15 | sonda de los puertos planificados |
+| §15 presupuesto | 15 | consumo y saldo de la sonda |
