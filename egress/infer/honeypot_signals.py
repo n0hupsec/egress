@@ -29,8 +29,8 @@ def catch_all(pages):
         weight,
         True,
         True,
-        f"catch-all: {len(pages)} rutas devuelven el mismo cuerpo",
-        "un CMS puede servir la misma pagina 200 para cualquier ruta",
+        f"catch-all: {len(pages)} paths return the same body",
+        "a CMS may serve the same 200 page for any path",
     )
 
 
@@ -43,8 +43,8 @@ def missing_etag(pages):
         "supporting",
         True,
         True,
-        "sin ETag ni Last-Modified en las respuestas",
-        "un proxy puede eliminarlos",
+        "no ETag or Last-Modified in the responses",
+        "a proxy may strip them",
     )
 
 
@@ -57,8 +57,8 @@ def missing_ptr(neighbours):
         "supporting",
         True,
         True,
-        "vecinos internos sin PTR",
-        "una DMZ pequena puede no publicar reversos",
+        "internal neighbours without PTR",
+        "a small DMZ may not publish reverse records",
     )
 
 
