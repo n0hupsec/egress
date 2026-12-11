@@ -40,7 +40,7 @@ _DATA = Path(__file__).resolve().parent.parent / "data" / "ports_by_role.yaml"
 _OPSEC = Path(__file__).resolve().parent.parent / "data" / "opsec.yaml"
 
 
-def load_transport(name):
+def load_transport(name, iface=None):
     """Return the transport named by --transport.
 
     The fake is a test double living in tests/fixtures; it is loaded lazily so
@@ -57,7 +57,7 @@ def load_transport(name):
         spec.loader.exec_module(module)
         return module.FakeTransport()
     if name == "real":
-        return transport.HttpTransport()
+        return transport.HttpTransport(iface=iface)
     raise RuntimeError(f"unknown transport {name!r}")
 
 

@@ -85,7 +85,7 @@ def _real_default_route() -> bool:
         return False
 
 
-def ensure_runtime(is_root=None, iface=None, has_route=None) -> None:
+def ensure_runtime(is_root=None, iface=None, has_route=None):
     """INIT guard (SPEC §5): root required, interface and default route verified.
 
     Parameters are kept for testing; a None parameter is resolved from reality
@@ -107,6 +107,7 @@ def ensure_runtime(is_root=None, iface=None, has_route=None) -> None:
         has_route = _real_default_route()
     if not has_route:
         raise E_NO_ROUTE(f"no default route (iface={iface!r}, has_route={has_route!r})")
+    return iface
 
 
 def ensure_observe_window(window_open: bool) -> None:

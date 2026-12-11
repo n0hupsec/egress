@@ -22,7 +22,7 @@ class Machine:
     def __init__(self, *, confirm=False, force=False, budget=10, clock=None,
                  is_root=None, iface=None, has_route=None):
         # None resolves from reality (SPEC §5); tests stub the resolvers.
-        guards.ensure_runtime(is_root, iface, has_route)  # E_NOT_ROOT / E_NO_ROUTE
+        self.iface = guards.ensure_runtime(is_root, iface, has_route)  # E_NOT_ROOT / E_NO_ROUTE
         self.clock = clock if clock is not None else time.time
         self.confirm = confirm
         self.force = force

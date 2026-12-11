@@ -91,7 +91,7 @@ def main(argv=None):
         # snapshot: reverting the machine must not drop them.
         machine.profile = args.profile
         machine.engagement_ref = args.ref
-        transport = app.load_transport(args.transport)
+        transport = app.load_transport(args.transport, iface=machine.iface)
         result = app.run(
             args.url,
             machine=machine,
