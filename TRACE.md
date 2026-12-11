@@ -34,3 +34,4 @@
 | §13 puertos por rol | 13 | plan de puertos en PLAN |
 | §14 set de apuestas | 13 | gambles en PLAN |
 | §15 presupuesto | 13 | acciones con affects y tope |
+| §22 XSS estatico | 13 | uso del detector en el pipeline |
