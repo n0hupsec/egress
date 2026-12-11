@@ -42,7 +42,7 @@ TXT_TOKEN_RE = re.compile(
     r"[\"']?\s*(?:content\s*=\s*)?[=:]?\s*[\"']?([A-Za-z0-9_\-]{10,})"
 )
 IPV4_RE = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3})\b")
-HOST_CONTEXT_RE = re.compile(r"""(?i)(?:host|hostname|server|h)\s*[:=]\s*["']?$|//$""")
+HOST_CONTEXT_RE = re.compile(r"""(?i)(?<![a-z])(?:host|hostname|server|h)\s*[:=]\s*["']?$|//$""")
 
 
 @dataclass(frozen=True)
