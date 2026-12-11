@@ -38,3 +38,4 @@
 | §18 veracidad | 14 | observacion directa en abierto |
 | §13 puertos por rol | 14 | sondeo de los puertos planificados |
 | §15 presupuesto | 14 | consumo por puerto emitido |
+| §18 veracidad | 15 | ejecucion marcada en evidencia |

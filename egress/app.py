@@ -19,6 +19,8 @@ from pathlib import Path
 
 from egress import guards, pipeline
 from egress.plan import gambles, ports
+from egress.collect.probes import connect as probe_connect
+from egress.plan.budget import Budget, load_profile
 from egress.infer.topology import classify_topology
 from egress.model.honeypot import compute_honeypot
 from egress.model.hypothesis import Hypothesis
@@ -33,6 +35,7 @@ from egress.report.render import render
 
 _VERACITY_RANK = {"V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
 _DATA = Path(__file__).resolve().parent.parent / "data" / "ports_by_role.yaml"
+_OPSEC = Path(__file__).resolve().parent.parent / "data" / "opsec.yaml"
 
 
 def load_transport(name):
@@ -245,6 +248,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None):
         guards.ensure_select_viable(ordered, machine.force)
     machine.enter_probe(actions)
     if machine.state == "PROBE":
+        _probe(actions, machine, ip, hypotheses)
         machine.select(ordered)
 
     header = build_header(
@@ -288,3 +292,29 @@ def _actions(hypotheses, machine):
     for gamble in gambles.gambles(getattr(machine, "profile", "cloud")):
         actions.append({"id": f"gamble-{gamble.kind}", "affects": ids[:3], "path": gamble.path})
     return actions
+def _probe(actions, machine, ip, hypotheses):
+    """Run the confirmed ports through the budget and mark what opened."""
+    entries = [
+        ports.PortEntry(port=action["port"], cost=1, klass="web", proto=action["proto"])
+        for action in actions
+        if "port" in action
+    ]
+    budget = Budget(
+        load_profile(_OPSEC, getattr(machine, "profile", "cloud")),
+        confirm=machine.confirm,
+        hard_cap=max(1, machine.budget),
+    )
+    results, _ = probe_connect.scan(
+        entries, ip, budget, clock=machine.clock, confirm=machine.confirm
+    )
+    machine.budget = max(0, machine.budget - budget.used)
+    opened = {result.port for result in results if result.status == "open"}
+    for action in actions:
+        if action.get("port") not in opened:
+            continue
+        for hypothesis in hypotheses:
+            if hypothesis["id"] not in action["affects"]:
+                continue
+            evidence = hypothesis.get("evidence") or []
+            if evidence:
+                evidence[0]["executed"] = True
