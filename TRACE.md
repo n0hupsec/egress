@@ -44,3 +44,4 @@
 | §25 no funcionales | 16 | empaquetado y laboratorio |
 | §7 RECON_EXT | 17 | fuentes pasivas externas |
 | §9 endurecimiento de fuentes | 17 | filtro de lo recolectado |
+| §12 OBSERVE_HOST | 18 | lecturas y rDNS cableados |
