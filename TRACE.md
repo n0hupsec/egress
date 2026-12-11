@@ -20,3 +20,5 @@
 | §4 barra de eficiencia | 08 | affects obligatorio y coste |
 | §8 ANALYZE | 09 | extractores offline por kind |
 | §9 endurecimiento de fuentes | 09 | secretos, js_endpoint, hostnames |
+| §7 RECON_EXT | 10 | visitante, redirecciones y clústeres |
+| §10 RESOLVE | 10 | señales origen contra borde |
