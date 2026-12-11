@@ -277,10 +277,100 @@ def test_thin_main_notice_is_rendered_in_md():
 def test_thin_main_notice_is_present_in_json():
     code, out, _ = _run_cli([URL, "--format", "json"])
     assert code == 0
-    assert json.loads(out)["notice"] == "main list thin, review candidates"
+    data = json.loads(out)
+    assert "main list thin, review candidates" in data["header"]["warnings"]
 
 
 # --- acceptance 11: no print( in the CLI source ------------------------------
 def test_cli_source_has_no_print_call():
     source = Path(cli.__file__).read_text(encoding="utf-8")
     assert "print(" not in source
+# --- round 2: header block, warnings, brief, clock, topology, honeypot -------
+import re
+from types import SimpleNamespace
+
+ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+RANKS = {"V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
+
+
+def _json(argv):
+    code, out, err = _run_cli(argv)
+    assert code == 0, err
+    return json.loads(out)
+
+
+def test_header_is_present_in_markdown():
+    code, out, err = _run_cli([URL])
+    assert code == 0, err
+    assert f"target: {URL}" in out
+    assert "forensic:" in out
+    assert out.index("target:") < out.index("MAIN\n")
+
+
+def test_header_is_present_in_json():
+    header = _json([URL, "--format", "json"])["header"]
+    for name in (
+        "target", "ip", "forensic", "topology", "branches", "timestamp", "warnings"
+    ):
+        assert name in header
+    assert header["target"] == URL
+
+
+def test_thin_main_and_low_confidence_warnings_both_appear():
+    data = _json([URL, "--format", "json"])
+    warnings = data["header"]["warnings"]
+    assert "main list thin, review candidates" in warnings
+    total = len(data["main"]) + len(data["candidates"])
+    if total and len(data["main"]) / total < 0.3:
+        assert warnings == ["main list thin, review candidates", "low-confidence run"]
+    else:
+        assert warnings == ["main list thin, review candidates"]
+
+
+def test_brief_keeps_command_and_plus_marker():
+    _, full, _ = _run_cli([URL])
+    assert DIRECT["hypothesis"] in full
+    code, out, err = _run_cli([URL, "--brief"])
+    assert code == 0, err
+    assert "    $ " in out
+    assert "[+]" in out
+    assert DIRECT["hypothesis"] not in out
+
+
+def test_timestamp_is_not_the_frozen_constant(monkeypatch):
+    stamps = []
+    for epoch in (1_700_000_000.0, 1_700_000_042.0):
+        machine = Machine()
+        machine.clock = lambda e=epoch: e
+        result = app.run(
+            URL, machine=machine, transport=_fake_transport(), fmt="json", color=False
+        )
+        stamps.append(result.data["header"]["timestamp"])
+    assert stamps[0] == "2023-11-14T22:13:20Z"
+    assert stamps[1] == "2023-11-14T22:14:02Z"
+    assert all(ISO_Z.match(s) for s in stamps)
+
+
+def test_unknown_topology_emits_both_branches(monkeypatch):
+    stub = SimpleNamespace(klass="unknown", branches=("A", "B"))
+    monkeypatch.setattr(app, "classify_topology", lambda a, b: stub)
+    header = _json([URL, "--format", "json"])["header"]
+    assert header["topology"] == "unknown"
+    assert header["branches"] == ["A", "B"]
+
+
+def test_high_honeypot_scales_p_and_caps_veracity_at_v2(monkeypatch):
+    baseline = _json([URL, "--format", "json"])
+    monkeypatch.setattr(
+        app,
+        "compute_honeypot",
+        lambda obs: SimpleNamespace(level="high", p_multiplier=0.5),
+    )
+    data = _json([URL, "--format", "json"])
+    raw = {o["id"]: o for o in DATA["observations"]}
+    assert len(data["main"]) == len(baseline["main"])
+    for row in data["main"]:
+        for key in ("via", "service", "cred"):
+            assert row["p"][key] == pytest.approx(raw[row["id"]]["p"][key] * 0.5)
+    for row in data["main"] + data["candidates"]:
+        assert RANKS[row["veracity"]] <= RANKS["V2"]
