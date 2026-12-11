@@ -50,6 +50,7 @@ def _parser():
     parser.add_argument("--all", action="store_true", help="accepted, ignored in 07a")
     parser.add_argument("--format", dest="fmt", choices=("md", "json"), default="md")
     parser.add_argument("--no-color", dest="color", action="store_false")
+    parser.add_argument("--brief", action="store_true", help="compact report")
     parser.add_argument("--budget", type=int, default=10)
     parser.add_argument(
         "--profile", choices=("cloud", "onprem_ngfw"), default="onprem_ngfw"
@@ -97,6 +98,7 @@ def main(argv=None):
             transport=transport,
             fmt=args.fmt,
             color=args.color,
+            brief=args.brief,
         )
     except EgressError as exc:
         return _fail(exc.code, exc)
