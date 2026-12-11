@@ -47,7 +47,7 @@ def _parser():
     parser.add_argument("url", type=_http_url, help="target URL")
     parser.add_argument("--confirm", action="store_true", help="enable PROBE")
     parser.add_argument("--force", action="store_true", help="allow empty SELECT")
-    parser.add_argument("--all", action="store_true", help="accepted, ignored in 07a")
+    parser.add_argument("--all", action="store_true", help="rank every subdomain, not only 20")
     parser.add_argument("--format", dest="fmt", choices=("md", "json"), default="md")
     parser.add_argument("--no-color", dest="color", action="store_false")
     parser.add_argument("--brief", action="store_true", help="compact report")
@@ -55,7 +55,7 @@ def _parser():
     parser.add_argument(
         "--profile", choices=("cloud", "onprem_ngfw"), default="onprem_ngfw"
     )
-    parser.add_argument("--transport", choices=("fake", "real"), default="fake")
+    parser.add_argument("--transport", choices=("fake", "real"), default="real")
     parser.add_argument("--ref", default=None)
     return parser
 
