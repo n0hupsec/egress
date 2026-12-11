@@ -49,3 +49,4 @@
 | §25 non functional | 22 | stdlib y tope de cuerpo |
 | §17 reasoning | 23 | reasoning rendered in md |
 | §24 format | 23 | reasoning visible by default |
+| §19 interest | 24 | interest from real findings |
