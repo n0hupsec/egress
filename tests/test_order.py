@@ -39,7 +39,7 @@ def _classes_multiset(items):
     return Counter(i["class"] for i in items)
 
 
-# AC: veracidad antes que interés
+# AC: veracity before interest
 def test_veracity_outranks_interest():
     assert _ids(order_hypotheses([
         _h("a", veracity="V1", interest=100), _h("b", veracity="V3", interest=0)

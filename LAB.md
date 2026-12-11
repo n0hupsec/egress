@@ -1,39 +1,39 @@
-# Validacion en laboratorio
+# Lab validation
 
-La herramienta aconseja; el laboratorio decide. Esta checklist se recorre entera antes de
-dar por buena una corrida.
+The tool advises; the lab decides. This checklist is walked end to end before a run is
+accepted.
 
-## Preparacion
+## Preparation
 
-- DMZ aislada, una sola URL de entrada, sin acceso desde el auditor a la red interna.
-- egress instalado con `pip install -e .` y `egress doctor` en verde.
-- Perfil de opsec elegido y anotado; presupuesto y tope duro registrados.
-- Reloj del auditor sincronizado: los sellos temporales se comparan despues.
+- Isolated DMZ, a single entry URL, no access from the auditor into the internal network.
+- egress installed with `pip install -e .` and `egress doctor` green.
+- opsec profile chosen and written down; budget and hard cap recorded.
+- Auditor clock synchronised: timestamps are compared afterwards.
 
-## Captura
+## Capture
 
-- Salida md y json de la misma corrida guardadas sin editar.
-- Copia de la cache de HTML/JS con la que se ejecuto ANALYZE.
-- Volcado de `id`, rutas, interfaces y resolv.conf del host de DMZ.
-- Sello temporal de inicio y fin, y comando exacto empleado.
+- md and json output of the same run stored unedited.
+- Copy of the HTML/JS cache the ANALYZE stage ran on.
+- Dump of `id`, routes, interfaces and resolv.conf from the DMZ host.
+- Start and end timestamps, and the exact command used.
 
-## Criterios
+## Criteria
 
-- Todo elemento MAIN se prueba a mano desde otro entorno y con su comando.
-- MAIN sin observacion directa invalida la corrida.
-- Veracidad asignada igual o menor que la observada al reproducir.
-- Avisos de confianza revisados: main corto y baja confianza no se ignoran.
-- Un veredicto de borde debe traer el origen como hipotesis, nunca como hecho.
+- Every MAIN element is tested by hand from another environment and with its command.
+- MAIN without a direct observation invalidates the run.
+- Assigned veracity equal to or lower than the one observed on reproduction.
+- Confidence warnings reviewed: thin main and low confidence are not ignored.
+- An edge verdict must carry the origin as a hypothesis, never as a fact.
 
-## Invalidan la corrida
+## What invalidates the run
 
-- Cambios en la DMZ durante la ventana de captura.
-- Sondeo sin presupuesto declarado o por encima del tope duro.
-- MAIN con evidencia solo heuristica.
-- Redirecciones fuera de alcance sondeadas.
+- Changes in the DMZ during the capture window.
+- Probing without a declared budget or above the hard cap.
+- MAIN with heuristic-only evidence.
+- Out-of-scope redirects probed.
 
-## Registro
+## Record
 
-- Fecha, perfil, presupuesto consumido, paquetes emitidos y rastro forense estimado.
-- Diferencias entre lo esperado y lo observado, con su motivo.
-- Firma del auditor y version exacta de la herramienta.
+- Date, profile, consumed budget, emitted packets and estimated forensic trail.
+- Differences between expected and observed, with their reason.
+- Auditor signature and exact tool version.

@@ -1,4 +1,4 @@
-# Ticket 16 — empaquetado y validacion en laboratorio
+# Ticket 16 — packaging and lab validation
 
 SPEC: §25
 Tier: P2
@@ -8,18 +8,18 @@ Depends on: 15
 pyproject.toml, LICENSE, LAB.md, tests/test_packaging.py
 
 ## Contract
-1. pyproject con metadatos, suelo de Python, licencia GPL-3.0-or-later y script de consola
+1. pyproject with metadata, Python floor, GPL-3.0-or-later licence and the console script
    `egress = egress.cli:main`.
-2. Sin dependencias de runtime: la herramienta es stdlib y binarios externos.
-3. LICENSE con el aviso de la GPLv3.
-4. LAB.md con la checklist de validacion en una DMZ real: preparacion, captura, criterios
-   de aceptacion, que invalida la corrida y registro.
-5. Un test comprueba el script, las dependencias, el suelo de Python y la licencia.
+2. No runtime dependencies: the tool is stdlib plus external binaries.
+3. LICENSE with the GPLv3 notice.
+4. LAB.md with the validation checklist on a real DMZ: preparation, capture, acceptance
+   criteria, what invalidates the run and the record.
+5. A test checks the script, the dependencies, the Python floor and the licence.
 
 ## Acceptance
-1. pyproject parsea y declara el script de consola.
-2. La lista de dependencias de runtime esta vacia.
-3. requires-python no baja de 3.11.
-4. La licencia declarada es GPL-3.0-or-later.
-5. LICENSE nombra la GNU General Public License.
-6. LAB.md contiene las cinco secciones.
+1. pyproject parses and declares the console script.
+2. The runtime dependency list is empty.
+3. requires-python does not go below 3.11.
+4. The declared licence is GPL-3.0-or-later.
+5. LICENSE names the GNU General Public License.
+6. LAB.md contains the five sections.

@@ -1,4 +1,4 @@
-# Ticket 08 — motor de presupuesto y acciones PROBE
+# Ticket 08 — budget engine and PROBE actions
 
 SPEC: §4, §15
 Tier: P1
@@ -9,23 +9,23 @@ egress/plan/budget.py, egress/plan/probe.py, data/opsec.yaml,
 tests/test_budget.py, tests/test_probe.py, tests/fixtures/budget_*.yaml
 
 ## Contract
-1. Perfiles cloud y onprem_ngfw en opsec.yaml, fechado y versionado.
-2. Tope por perfil: 10 por defecto, 30 con --confirm, 6 con rol unknown, y un tope duro
-   configurable que nunca se rebasa.
-3. Máximo 3 acciones por ráfaga, mínimo 20 s entre ráfagas y máximo 8 negativas por
-   ventana de 60 s.
-4. Toda acción PROBE declara `affects: [ids]`; sin affects no se planifica.
-5. Dos acciones que dan la misma información: se conserva la más barata.
-6. Nunca se completa la lista por completitud: al agotar el tope se para.
-7. Honeypot high topa el presupuesto a floor(0.6 x tope), mínimo 1.
-8. Agotado el tope se declara el motivo, nunca se emite de más.
+1. cloud and onprem_ngfw profiles in opsec.yaml, dated and versioned.
+2. Cap per profile: 10 by default, 30 with --confirm, 6 with an unknown role, plus a
+   configurable hard cap that is never exceeded.
+3. At most 3 actions per burst, at least 20 s between bursts and at most 8 negatives per
+   60 s window.
+4. Every PROBE action declares `affects: [ids]`; without affects it is not planned.
+5. Two actions giving the same information: the cheapest is kept.
+6. The list is never completed for completeness: the cap stops it.
+7. A high honeypot caps the budget to floor(0.6 x cap), minimum 1.
+8. Reaching the cap declares the reason, never emits extra.
 
 ## Acceptance
-1. cloud y onprem_ngfw dan 10; --confirm da 30; rol unknown da 6.
-2. La cuarta acción de una ráfaga espera a la siguiente.
-3. Menos de 20 s desde la última ráfaga rechaza la acción.
-4. La novena negativa en 60 s rechaza la acción.
-5. Acción sin affects se descarta con motivo.
-6. Duplicado informativo conserva la más barata.
-7. high deja el tope en 6 sobre un tope de 10.
-8. Tope agotado no admite más acciones.
+1. cloud and onprem_ngfw give 10; --confirm gives 30; an unknown role gives 6.
+2. The fourth action of a burst waits for the next one.
+3. Less than 20 s since the last burst rejects the action.
+4. The ninth negative within 60 s rejects the action.
+5. An action without affects is refused with a reason.
+6. An informative duplicate keeps the cheapest.
+7. high leaves the cap at 6 over a cap of 10.
+8. An exhausted cap admits no more actions.

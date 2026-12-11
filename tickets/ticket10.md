@@ -1,4 +1,4 @@
-# Ticket 10 — RECON_EXT sin paquetes y RESOLVE
+# Ticket 10 — RECON_EXT without packets and RESOLVE
 
 SPEC: §7, §10
 Tier: P1
@@ -10,27 +10,27 @@ tests/test_recon.py, tests/test_resolve.py, tests/fixtures/recon_*.txt,
 tests/fixtures/recon_*.html
 
 ## Contract
-1. Transporte inyectable (url -> respuesta con url final, estado, cabeceras y cuerpo);
-   los tests no tocan la red.
-2. RECON_EXT sin paquetes: crt.sh, DNS (A/AAAA/CNAME/MX/TXT/NS/SOA), ASN, WHOIS,
-   Wayback/CDX, gau, waybackurls, GitHub por dominio e índices con clave.
-3. Como visitante, máximo 2 y se prefiere un activo estático conocido a la raíz:
-   robots.txt capturando Disallow, sitemap.xml, security.txt, humans.txt,
-   /.well-known/, hash de favicon, página 404, cadena TLS y cabeceras.
-4. Se siguen redirecciones; una redirección a otro dominio queda fuera de alcance, se
-   reporta y no se sondea.
-5. Todo subdominio se rankea por interés; 20 en pantalla y el resto tras --all. Dedupe
-   por huella (título y firma de cabeceras), un representante por clúster, con tamaño.
-6. RESOLVE puntúa señales de origen contra señales de borde, con evidencia por señal y
-   probabilidad normalizada. Solo borde se declara y el origen pasa a hipótesis propia.
+1. Injectable transport (url -> response with final url, status, headers and body); tests
+   do not touch the network.
+2. RECON_EXT without packets: crt.sh, DNS (A/AAAA/CNAME/MX/TXT/NS/SOA), ASN, WHOIS,
+   Wayback/CDX, gau, waybackurls, GitHub by domain and keyed indexes.
+3. As a visitor, at most 2 and a known static asset is preferred over the root:
+   robots.txt capturing Disallow, sitemap.xml, security.txt, humans.txt, /.well-known/,
+   favicon hash, 404 page, TLS chain and headers.
+4. Redirects are followed; a redirect to another domain is out of scope, reported and not
+   probed.
+5. Every subdomain is ranked by interest; 20 on screen and the rest behind --all. Dedupe
+   by fingerprint (title and header signature), one representative per cluster, with size.
+6. RESOLVE scores origin against edge signals, with evidence per signal and a normalised
+   probability. Only edge is declared and the origin becomes its own hypothesis.
 
 ## Acceptance
-1. El transporte falso sirve fixtures y cuenta las llamadas.
-2. Una redirección externa se reporta y no se sondea.
-3. robots.txt captura las líneas Disallow.
-4. El dedupe por huella deja un representante por clúster y anota el tamaño.
-5. El rankeo ordena por interés y --all expone el resto.
-6. Origen gana con A directo, SAN del certificado y puertos no-CDN.
-7. Borde gana con CNAME a CDN, ASN de CDN y cabecera cf-ray.
-8. Solo el veredicto de borde declara el origen como hipótesis.
-9. Cada señal puntúa con su evidencia y las dos probabilidades suman 1.
+1. The fake transport serves fixtures and counts calls.
+2. An external redirect is reported and not probed.
+3. robots.txt captures the Disallow lines.
+4. Fingerprint dedupe leaves one representative per cluster and records the size.
+5. Ranking orders by interest and --all exposes the rest.
+6. Origin wins with a direct A, certificate SAN and non-CDN ports.
+7. Edge wins with a CNAME to a CDN, CDN ASN and a cf-ray header.
+8. Only an edge verdict declares the origin as a hypothesis.
+9. Every signal scores with its evidence and both probabilities sum to 1.

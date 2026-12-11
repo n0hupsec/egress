@@ -35,7 +35,7 @@ def test_license_file_names_the_gpl():
 
 def test_lab_checklist_has_every_section():
     text = (ROOT / "LAB.md").read_text(encoding="utf-8")
-    for heading in ("## Preparacion", "## Captura", "## Criterios", "## Invalidan", "## Registro"):
+    for heading in ("## Preparation", "## Capture", "## Criteria", "## What invalidates the run", "## Record"):
         assert heading in text
 
 

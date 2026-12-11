@@ -31,7 +31,7 @@ def test_interest_clamped_0_100(case):
     assert v == case["expected"]
 
 
-# AC: nunca >60 sin observación directa
+# AC: never >60 without a direct observation
 @pytest.mark.parametrize("case", GATE, ids=[c["name"] for c in GATE])
 def test_interest_gate_without_direct_observation(case):
     assert compute_interest(case["input"]) == case["expected"]

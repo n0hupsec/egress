@@ -190,7 +190,7 @@ def main(argv=None, out=None):
             else:
                 degraded += 1
 
-    out.write("\nmatriz de degradacion\n")
+    out.write("\ndegradation matrix\n")
     for check, ok, _ in results:
         out.write(f"{'  ' if ok else '! '}{check.name}: {check.loss}\n")
 

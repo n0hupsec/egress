@@ -24,7 +24,7 @@ def _sig(case):
 
 
 # AC: aritmética 3/1/5 y umbrales 1-2/3-5/>=6; high exige >=1 decisiva;
-# sin decisivas ejecutadas => unknown, nunca none; decisiva ruled_out:false no suma
+# no executed decisive => unknown, never none; decisive ruled_out:false does not add
 @pytest.mark.parametrize("case", BANDS, ids=[c["name"] for c in BANDS])
 def test_honeypot_bands(case):
     hp = compute_honeypot(_sig(case))
@@ -32,7 +32,7 @@ def test_honeypot_bands(case):
     assert hp.level == case["expected_level"]
 
 
-# AC: sin decisivas ejecutadas => unknown, nunca none
+# AC: no executed decisive => unknown, never none
 def test_honeypot_zero_without_decisive_executed_is_unknown_never_none():
     only_supporting = [
         Observation(id="s1", kind="no_etag", weight="supporting", ruled_out=False,
@@ -73,7 +73,7 @@ def test_high_caps_cross_to_V2_and_scales_p():
     assert hp.budget_capped is True
 
 
-# AC: nunca suprime
+# AC: never suppresses
 def test_honeypot_never_suppresses():
     sig = [
         Observation(id="s1", kind="ssh_host_key_known", weight="decisive", ruled_out=True,
@@ -87,7 +87,7 @@ def test_honeypot_never_suppresses():
     assert compute_honeypot([]).suppress is False
 
 
-# AC: solo se aplica al host objetivo, no a subdominios
+# AC: only applies to the target host, not to subdomains
 def test_honeypot_rejects_non_target():
     with pytest.raises(ValueError):
         compute_honeypot([], is_target=False)
