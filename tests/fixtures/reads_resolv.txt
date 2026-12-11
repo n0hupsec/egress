@@ -1,0 +1,4 @@
+search corp.example lan
+nameserver 10.0.0.2
+nameserver 10.0.0.3
+options edns0

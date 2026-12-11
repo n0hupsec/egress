@@ -1,0 +1,3 @@
+Disallow: /admin
+Disallow: /backup
+v=spf1 include:_spf.example.com -all

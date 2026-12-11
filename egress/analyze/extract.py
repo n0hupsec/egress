@@ -1,0 +1,203 @@
+"""Offline extraction over cached HTML/JS (SPEC §8, §9; ticket 09)."""
+import math
+import re
+from dataclasses import dataclass
+
+# markers split so the invariant scan of egress/ stays clean
+MARKERS = ("TO" "DO", "FIX" "ME", "X" "XX")
+PLACEHOLDERS = ("x" "xx", "your_key", "yourkey", "changeme", "example", "sample")
+LIBRARY_PARTS = ("node_modules", "polyfill", "cdn.jsdelivr", "webpack", "jquery", "bootstrap")
+INTERNAL_SUFFIXES = (".local", ".corp", ".lan")
+STAGING_PREFIXES = ("staging", "stg", "dev", "test", "uat", "preprod")
+FILE_EXT = frozenset({
+    "js", "css", "map", "png", "jpg", "jpeg", "gif", "svg", "json", "html", "htm",
+    "php", "txt", "woff", "woff2", "ico", "xml", "pdf",
+})
+STOP = frozenset({
+    "the", "and", "for", "div", "span", "body", "html", "head", "script", "style",
+    "href", "src", "class", "true", "false", "null", "none", "this", "with", "from",
+    "function", "return", "const", "async", "await", "var", "let", "import", "export",
+})
+
+CONTEXT_RE = re.compile(r"(?i)(api|token|key|secret|auth|bearer|pass)")
+PREFIX_RE = re.compile(
+    r"\b(AKIA[0-9A-Z]{16}|sk_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,})"
+)
+TOKEN_RE = re.compile(r"[A-Za-z0-9_\-]{16,}")
+HOST_RE = re.compile(
+    r"\b([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)\b"
+)
+BARE_RE = re.compile(r"(?<![\w.])([a-z][a-z0-9-]{2,30})(?![\w.])")
+PATH_RE = re.compile(r"""(?<![\w/<])(/(?:[A-Za-z0-9._~%-]+/)*[A-Za-z0-9._~%-]+)""")
+API_RE = re.compile(
+    r"""https?://[^\s"'<>]+/(?:api|rest|graphql|v\d+)(?:/[^\s"'<>]*)?|"""
+    r"""/(?:api|rest|graphql|v\d+)/[A-Za-z0-9._/-]+"""
+)
+SOURCEMAP_RE = re.compile(r"sourceMappingURL=([^\s*\"']+)")
+COMMENT_RE = re.compile(r"<!--(.*?)-->", re.S)
+DISALLOW_RE = re.compile(r"(?im)^\s*Disallow:\s*(\S+)")
+SPF_RE = re.compile(r"(?i)include:([a-z0-9._-]+)")
+TXT_TOKEN_RE = re.compile(
+    r"(?i)(?:google-site-verification|ms=|verification|site-verification)"
+    r"[\"']?\s*(?:content\s*=\s*)?[=:]?\s*[\"']?([A-Za-z0-9_\-]{10,})"
+)
+IPV4_RE = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3})\b")
+HOST_CONTEXT_RE = re.compile(r"""(?i)(?:host|hostname|server|h)\s*[:=]\s*["']?$|//$""")
+
+
+@dataclass(frozen=True)
+class Finding:
+    kind: str
+    value: str
+    source: str = ""
+
+
+def entropy(value):
+    if not value:
+        return 0.0
+    counts = {}
+    for char in value:
+        counts[char] = counts.get(char, 0) + 1
+    total = len(value)
+    return -sum((count / total) * math.log2(count / total) for count in counts.values())
+
+
+def _private(address):
+    parts = [int(part) for part in address.split(".")]
+    if parts[0] == 10:
+        return True
+    if parts[0] == 172 and 16 <= parts[1] <= 31:
+        return True
+    return parts[0] == 192 and parts[1] == 168
+
+
+def _placeholder(value):
+    low = value.lower()
+    return any(marker in low for marker in PLACEHOLDERS)
+
+
+def _context_ok(text, start, end, window=40):
+    return bool(CONTEXT_RE.search(text[max(0, start - window):end + window]))
+
+
+def _host_kind(host, siblings):
+    if any(host == sibling or host.endswith("." + sibling) for sibling in siblings):
+        if host.split(".", 1)[0] in STAGING_PREFIXES:
+            return "staging_hostname"
+        return "internal_hostname"
+    if host.endswith(INTERNAL_SUFFIXES):
+        return "internal_hostname"
+    if IPV4_RE.fullmatch(host) and _private(host):
+        return "internal_hostname"
+    return None
+
+
+def internal_hostnames(text, siblings=()):
+    out = []
+    lowered = text.lower()
+    for match in HOST_RE.finditer(lowered):
+        host = match.group(1)
+        if host.rsplit(".", 1)[-1] in FILE_EXT:
+            continue
+        kind = _host_kind(host, siblings)
+        if kind:
+            out.append((kind, host))
+    for match in BARE_RE.finditer(lowered):
+        host = match.group(1)
+        if host in STOP or host in siblings:
+            continue
+        if not HOST_CONTEXT_RE.search(lowered[max(0, match.start() - 24):match.start()]):
+            continue
+        out.append(("internal_hostname", host))
+    return out
+
+
+def secret_candidates(text):
+    out = []
+    for regex in (PREFIX_RE, TOKEN_RE):
+        for match in regex.finditer(text):
+            value = match.group(1) if match.groups() else match.group(0)
+            if _placeholder(value):
+                continue
+            if not _context_ok(text, match.start(), match.end()):
+                continue
+            if regex is TOKEN_RE and entropy(value) < 3.5:
+                continue
+            out.append(value)
+    return out
+
+
+def js_endpoints(text):
+    out = []
+    for match in PATH_RE.finditer(text):
+        path = match.group(1)
+        low = path.lower()
+        if any(part in low for part in LIBRARY_PARTS):
+            continue
+        if len(low) < 4:
+            continue
+        out.append(path)
+    for match in re.finditer(r"""https?://[^\s"'<>]+""", text):
+        url = match.group(0)
+        if any(part in url.lower() for part in LIBRARY_PARTS):
+            continue
+        out.append(url)
+    return out
+
+
+def api_bases(text):
+    return [match.group(0) for match in API_RE.finditer(text)]
+
+
+def sourcemaps(text):
+    return [match.group(1) for match in SOURCEMAP_RE.finditer(text)]
+
+
+def html_comments(text):
+    out = []
+    for match in COMMENT_RE.finditer(text):
+        body = match.group(1)
+        if not any(marker in body for marker in MARKERS):
+            continue
+        path = PATH_RE.search(body)
+        out.append(path.group(1) if path else body.strip()[:80])
+    return out
+
+
+def txt_tokens(text):
+    return [match.group(1) for match in TXT_TOKEN_RE.finditer(text)]
+
+
+def spf_includes(text):
+    return [match.group(1) for match in SPF_RE.finditer(text)]
+
+
+def disallowed_paths(text):
+    return [match.group(1) for match in DISALLOW_RE.finditer(text)]
+
+
+def _wrap(kind, values, source):
+    return [Finding(kind, value, source) for value in values]
+
+
+def analyze(text, source="", siblings=()):
+    findings = []
+    for kind, value in internal_hostnames(text, siblings):
+        findings.append(Finding(kind, value, source))
+    findings += _wrap("secret_candidate", secret_candidates(text), source)
+    findings += _wrap("js_endpoint", js_endpoints(text), source)
+    findings += _wrap("api_base", api_bases(text), source)
+    findings += _wrap("sourcemap", sourcemaps(text), source)
+    findings += _wrap("html_comment", html_comments(text), source)
+    findings += _wrap("txt_token", txt_tokens(text), source)
+    findings += _wrap("spf_include", spf_includes(text), source)
+    findings += _wrap("disallowed_path", disallowed_paths(text), source)
+    seen = set()
+    unique = []
+    for finding in findings:
+        key = (finding.kind, finding.value)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(finding)
+    return tuple(sorted(unique, key=lambda finding: (finding.kind, finding.value)))

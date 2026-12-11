@@ -1,0 +1,17 @@
+# Perfiles de opsec. Fechado y versionado.
+version: 2026-12-11
+default_profile: cloud
+hard_cap: 40
+profiles:
+  cloud:
+    budget: 10
+    burst: 3
+    burst_gap_s: 20
+    negatives: 8
+    negatives_window_s: 60
+  onprem_ngfw:
+    budget: 10
+    burst: 3
+    burst_gap_s: 20
+    negatives: 8
+    negatives_window_s: 60
