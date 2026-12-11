@@ -42,3 +42,5 @@
 | §13 puertos por rol | 15 | sonda de los puertos planificados |
 | §15 presupuesto | 15 | consumo y saldo de la sonda |
 | §25 no funcionales | 16 | empaquetado y laboratorio |
+| §7 RECON_EXT | 17 | fuentes pasivas externas |
+| §9 endurecimiento de fuentes | 17 | filtro de lo recolectado |
