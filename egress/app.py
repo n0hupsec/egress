@@ -20,6 +20,8 @@ from pathlib import Path
 from egress import guards, pipeline
 from egress.plan import gambles, ports
 from egress.collect.probes import connect as probe_connect
+from egress.collect import reads as reads_mod
+from egress.infer import honeypot_signals
 from egress.plan.budget import Budget, load_profile
 from egress.infer.topology import classify_topology
 from egress.model.honeypot import compute_honeypot
@@ -167,25 +169,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
         "requires": list(raw.get("requires") or []),
         "order": index,
         "status": "proposed",
-        "razonamiento": {
-            "observed": [
-                {
-                    "kind": "fact",
-                    "text": str(
-                        raw.get("observation")
-                        or raw.get("hypothesis")
-                        or observation.id
-                    ),
-                    "src": observation.source,
-                    "timestamp": stamp,
-                }
-            ],
-            "inference": [],
-            "bridging_assumption": None,
-            "bridge_strength": None,
-            "what_would_change_it": {"downgrade": "", "upgrade": ""},
-            "open_questions": [],
-        },
+        "razonamiento": _reasoning(raw, observation, stamp),
         "tier": "main" if eligible else "candidate",
         # Partition/render inputs (not part of the §16 TypedDict).
         "has_direct_observation": bool(raw.get("has_direct_observation")),
@@ -204,9 +188,11 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
     return hypothesis
 
 
-def run(url, *, machine, transport, fmt, color, brief=False, engagement=None):
+def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, reads=None, rdns_resolver=None,
+        sources_transport=None, executor=None):
     """Walk the state machine and return the RenderResult."""
     stamp = iso_z(machine.clock())
+    extra = []
 
     machine._go("RECON_EXT")
     if hasattr(transport, "analyze"):
@@ -218,19 +204,24 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None):
         b_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "B"]
         topology = classify_topology(a_signals, b_signals)
     else:
-        stages = pipeline.collect(url, transport)
+        stages = pipeline.collect(
+            url, transport, sources_transport=sources_transport, executor=executor
+        )
         ip = stages.ip
         machine._go("RESOLVE")
         machine._go("CLASSIFY")
         topology = stages.topology
         raws = pipeline.raw_hypotheses(stages.findings, ip)
+        extra.extend(honeypot_signals.derive(stages.recon))
 
     machine.observe_host()
+    if reads is not None:
+        raws.extend(_observe(reads, machine, rdns_resolver, extra))
     machine._go("ANALYZE")
 
     observations = [_observation(raw, i, stamp) for i, raw in enumerate(raws)]
     machine.packets = len(observations)
-    honeypot = compute_honeypot(observations)
+    honeypot = compute_honeypot(list(observations) + list(extra))
 
     hypotheses = [
         _hypothesis(raw, obs, ip, i, stamp, honeypot)
@@ -318,3 +309,63 @@ def _probe(actions, machine, ip, hypotheses):
             evidence = hypothesis.get("evidence") or []
             if evidence:
                 evidence[0]["executed"] = True
+def _observe(reads, machine, resolver=None, extra=None):
+    """Run the batch and turn resolved internal neighbours into hypotheses."""
+    batch = reads_mod.run(reads, privileged=bool(machine.is_root))
+    neighbours = batch.value("neigh") or ()
+    resolv = batch.value("resolv")
+    raws = []
+    resolved = reads_mod.resolve_neighbours(neighbours, resolv, resolver=resolver)
+    if extra is not None:
+        signal = honeypot_signals.missing_ptr(resolved)
+        if signal is not None:
+            extra.append(signal)
+    for neighbour in resolved:
+        if not neighbour.name:
+            continue
+        raws.append({
+            "id": f"h-rdns-{neighbour.ip}",
+            "class": "A",
+            "target": neighbour.ip,
+            "kind": "rdns",
+            "weight": "supporting",
+            "executed": False,
+            "has_direct_observation": False,
+            "heuristic_only": True,
+            "source": "rdns",
+            "hypothesis": f"internal neighbour with a name: {neighbour.name}",
+            "observation": f"neighbour {neighbour.ip} -> {neighbour.name}",
+            "command": f"getent hosts {neighbour.name}",
+            "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
+        })
+    return raws
+def _reasoning(raw, observation, stamp):
+    """SPEC §17: facts observed, inference with its bridge, and the questions."""
+    inference = list(raw.get("inference") or [])[:2]
+    if not inference:
+        inference = [f"the {observation.kind} seen at the edge may repeat behind the DMZ"]
+    change = raw.get("what_would_change_it") or {
+        "downgrade": "the command returns 404 from the lab",
+        "upgrade": "the command returns 200 with the same body as the edge",
+    }
+    questions = list(raw.get("open_questions") or [])
+    if not questions:
+        questions = [f"confirm {observation.kind} from the lab"]
+    return {
+        "observed": [
+            {
+                "kind": "fact",
+                "text": str(
+                    raw.get("observation") or raw.get("hypothesis") or observation.id
+                ),
+                "src": observation.source,
+                "timestamp": stamp,
+            }
+        ],
+        "inference": inference,
+        "bridging_assumption": raw.get("bridging_assumption")
+        or "the DMZ service shares its deployment with the internal one",
+        "bridge_strength": raw.get("bridge_strength") or "medium",
+        "what_would_change_it": dict(change),
+        "open_questions": questions,
+    }

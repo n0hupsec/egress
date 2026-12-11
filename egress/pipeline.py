@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from egress.analyze import Finding, analyze
 from egress.analyze.xss import detect
 from egress.collect.dns import resolve_host
+from urllib.parse import urlsplit
+
+from egress.collect import sources
 from egress.collect.recon import visitor
 from egress.infer.resolve import resolve
 from egress.infer.topology import classify_topology
@@ -20,6 +23,12 @@ KIND_MAP = {
     "txt_token": ("B", "verification token confirms domain control", "dig +short TXT {host}"),
     "spf_include": ("B", "spf include reveals a mail provider", "dig +short TXT {host}"),
     "xss_indicated": ("B", "reflected input may cross the login panel", "curl -s {url}"),
+}
+
+KIND_FOR = {
+    "internal_hostname": "dns_record",
+    "staging_hostname": "dns_record",
+    "xss_indicated": "html_comment",
 }
 
 
@@ -58,7 +67,7 @@ def raw_hypotheses(findings, ip):
             "id": f"h-{finding.kind}-{index}",
             "class": klass,
             "target": ip,
-            "kind": finding.kind,
+            "kind": KIND_FOR.get(finding.kind, finding.kind),
             "weight": "supporting",
             "executed": False,
             "has_direct_observation": False,
@@ -74,12 +83,18 @@ def raw_hypotheses(findings, ip):
     return raws
 
 
-def collect(url, transport, resolver=None):
+def collect(url, transport, resolver=None, sources_transport=None, executor=None):
     ip = resolve_host(url, resolver)
+    findings = []
+    if sources_transport is not None:
+        domain = urlsplit(url).hostname
+        harvest = sources.run(sources_transport, domain, executor)
+        for found in sources.internal(harvest, (domain,)):
+            findings.append(Finding("internal_hostname", found, "sources"))
     recon = visitor(transport, url)
     text = "\n".join(page.body for page in recon.pages)
     headers = recon.pages[0].headers if recon.pages else {}
-    findings = list(analyze(text, source=url))
+    findings.extend(analyze(text, source=url))
     if detect(text, headers).level == "login_panel_xss_indicated":
         findings.append(Finding("xss_indicated", url, url))
     resolution = resolve(signals(recon, ip))

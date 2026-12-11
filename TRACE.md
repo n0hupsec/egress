@@ -42,3 +42,11 @@
 | §13 puertos por rol | 15 | sonda de los puertos planificados |
 | §15 presupuesto | 15 | consumo y saldo de la sonda |
 | §25 no funcionales | 16 | empaquetado y laboratorio |
+| §7 RECON_EXT | 17 | fuentes pasivas externas |
+| §9 endurecimiento de fuentes | 17 | filtro de lo recolectado |
+| §12 OBSERVE_HOST | 18 | lecturas y rDNS cableados |
+| §7 RECON_EXT | 19 | fuentes en el pipeline |
+| §21 honeypot | 20 | senales derivadas de datos |
+| §21 honeypot | 20 | senales derivadas de datos |
+| §17 razonamiento | 21 | inferencia, puente y preguntas |
+| §17 razonamiento | 21 | inferencia, puente y preguntas |
