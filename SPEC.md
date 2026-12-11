@@ -1,206 +1,207 @@
 # egress — SPEC
 version: 3.1
 frozen: 2026-12-11
-hash: 9d55802dcffcb51544558f59d984b9be1f959eba93f0e2f8bce4e1409ce9f36d
+hash: 46a8924cab5cedc82cd25369989204ec19f99803a0cb793a8b60ac9000191a14
 
-## §1 Objetivo
-CLI en Python para auditorías de caja negra sobre una DMZ. Entrada: UNA URL. Salida: dos
-listas ordenadas, fundamentadas y falsables de hipótesis de cruce hacia la red interna,
-probadas después por un humano, aisladas, desde un laboratorio. La herramienta aconseja;
-nunca explota.
+## §1 Purpose
+Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
+and falsifiable lists of crossing hypotheses towards the internal network, tested
+afterwards by a human, isolated, from a lab. The tool advises; it never exploits.
 
-## §2 No objetivos
-Sin intentos de autenticación. Sin explotación. Sin túnel. Sin persistencia en el objetivo.
-Sin staging de shell en v1. Sin dashboard. Sin binarios empaquetados. Sin multi-host.
-Sin Windows. Sin barridos de rango. Sin nuclei completo. Sin fuerza bruta.
+## §2 Non-goals
+No authentication attempts. No exploitation. No tunnel. No persistence on the target. No
+shell staging in v1. No dashboard. No bundled binaries. No multi-host. No Windows. No
+range sweeps. No full nuclei. No brute force.
 
-## §3 Barra de calidad (no negociable)
-## §3 Barra de calidad (no negociable)
-- Todo elemento MAIN tiene >=1 observación directa y ninguna alternativa sin descartar.
-- Evidencia solo heurística en MAIN es error de validación.
-- Todo elemento MAIN se ejecuta con un comando, desde otro entorno.
-- Dos avisos de confianza, independientes entre sí:
-  - "main list thin, review candidates" si MAIN < 3 y hay candidatas (§23).
-  - "low-confidence run" si MAIN / total < 0.3 con total > 0.
-- CANDIDATES no cuentan para cobertura. Se juzga por precisión de MAIN, no por longitud.
-## §4 Barra de eficiencia
-- Ningún paquete sin una decisión que pueda cambiar. Toda acción PROBE declara
-  `affects: [ids]`; sin affects no se planifica.
-- Si dos acciones dan la misma información, se conserva la más barata.
-- ~70% del valor está en RECON_EXT y ANALYZE offline. El sondeo confirma, no descubre.
+## §3 Quality bar (non-negotiable)
+## §3 Quality bar (non-negotiable)
+- Every MAIN element has >=1 direct observation and no undiscarded alternative.
+- Heuristic-only evidence in MAIN is a validation error.
+- Every MAIN element is executed with a command, from another environment.
+- Two independent confidence warnings:
+  - "main list thin, review candidates" if MAIN < 3 and candidates exist (§23).
+  - "low-confidence run" if MAIN / total < 0.3 with total > 0.
+- CANDIDATES do not count for coverage. Judged by MAIN precision, not by length.
+## §4 Efficiency bar
+- No packet without a decision it can change. Every PROBE action declares
+  `affects: [ids]`; without affects it is not planned.
+- If two actions give the same information, the cheapest is kept.
+- ~70% of the value is in RECON_EXT and offline ANALYZE. Probing confirms, it does not
+  discover.
 
 ## §5 Runtime
-Root en la máquina del auditor (E_NOT_ROOT en INIT). Objetivo: el host resuelto desde la
-URL. SO_BINDTODEVICE con verificación de interfaz y ruta (E_NO_ROUTE). Artefactos en
-directorio 0750.
+Root on the auditor machine (E_NOT_ROOT at INIT). Target: the host resolved from the URL.
+SO_BINDTODEVICE with interface and route verification (E_NO_ROUTE). Artefacts in a 0750
+directory.
 
-## §5.x Mapeo de códigos de salida
-| clase                | exit | significado                                  |
-| (ninguna)            | 0    | éxito; solo si se emitió informe, o con --help |
-| E_GENERIC / sin fila | 1    | error no clasificado                         |
-| (uso)                | 2    | uso: argparse, esquema de URL, --format      |
-| E_NOT_ROOT           | 3    | INIT sin root                                |
-| E_NO_ROUTE           | 4    | INIT sin iface usable o sin ruta por defecto |
-| E_SELECT_EMPTY       | 5    | SELECT sin viables y sin --force             |
-| E_NO_REPORT          | 6    | EXIT sin informe                             |
-| E_PARTITION          | 7    | partición inválida                           |
-| E_OBSERVE_WINDOW     | 8    | invariante roto: PROBE antes de OBSERVE_HOST |
-| (reservado)          | 9-63 | futuro                                       |
-| (reservado)          | 64+  | extensión local del auditor                  |
-Reglas: códigos estables, no se renumeran ni se reutilizan; 0 exige informe salvo
---help; 2 es de argparse y no se intercepta, para que un script distinga uso de
-entorno; el informe va a stdout y solo el informe, el error a stderr en una línea,
-sin tracebacks; añadir una subclase obliga a añadir su fila; E_OBSERVE_WINDOW va a
-8 porque es fallo de cableado.
+## §5.x Exit code mapping
+| class                | exit | meaning                                      |
+| (none)               | 0    | success; only if a report was emitted, or with --help |
+| E_GENERIC / no row   | 1    | unclassified error                           |
+| (usage)              | 2    | usage: argparse, URL scheme, --format        |
+| E_NOT_ROOT           | 3    | INIT without root                            |
+| E_NO_ROUTE           | 4    | INIT without a usable iface or default route |
+| E_SELECT_EMPTY       | 5    | SELECT without viable items and without --force |
+| E_NO_REPORT          | 6    | EXIT without a report                        |
+| E_PARTITION          | 7    | invalid partition                            |
+| E_OBSERVE_WINDOW     | 8    | broken invariant: PROBE before OBSERVE_HOST  |
+| (reserved)           | 9-63 | future                                       |
+| (reserved)           | 64+  | local extension by the auditor               |
+Rules: codes are stable, never renumbered or reused; 0 requires a report except with
+--help; 2 belongs to argparse and is not intercepted, so a script can tell usage from
+environment; the report goes to stdout and only the report, the error to stderr in one
+line, without tracebacks; adding a subclass forces adding its row; E_OBSERVE_WINDOW goes
+to 8 because it is a wiring fault.
 
-## §6 Máquina de estados
+## §6 State machine
 INIT -> RECON_EXT -> RESOLVE -> CLASSIFY -> OBSERVE_HOST -> ANALYZE -> PLAN -> PROBE ->
 SELECT -> REPORT -> EXIT
-Guardas: PROBE antes de la guarda => E_OBSERVE_WINDOW. SELECT con cero viables y sin
---force => E_SELECT_EMPTY. EXIT sin informe => E_NO_REPORT. panic() desde cualquier
-estado revierte y cierra. Por defecto report-only; --confirm habilita PROBE.
+Guards: PROBE before the guard => E_OBSERVE_WINDOW. SELECT with zero viable items and no
+--force => E_SELECT_EMPTY. EXIT without a report => E_NO_REPORT. panic() from any state
+reverts and closes. Report-only by default; --confirm enables PROBE.
 
-## §7 RECON_EXT (0-2 paquetes)
-Cero paquetes: API de crt.sh, DNS (A/AAAA/CNAME/MX/TXT/NS/SOA), ASN, WHOIS,
-Wayback/CDX, gau, waybackurls, GitHub por dominio y framework, índices con clave.
-Como visitante (máx 2; preferir activo estático conocido a la raíz): robots.txt
-(capturando Disallow), sitemap.xml, security.txt, humans.txt, /.well-known/, hash de
-favicon, página 404, cadena TLS, cabeceras.
-Se siguen redirecciones; redirección a otro dominio queda fuera de alcance (se reporta,
-no se sondea).
-Se rankean TODOS los subdominios por interés; 20 en pantalla, --all para el resto. Son
-inteligencia, no objetivos; se promueven solo con --target. Dedupe por huella de
-aplicación (favicon + título + firma de cabeceras), uno por clúster, anotando tamaño.
+## §7 RECON_EXT (0-2 packets)
+Zero packets: crt.sh API, DNS (A/AAAA/CNAME/MX/TXT/NS/SOA), ASN, WHOIS, Wayback/CDX, gau,
+waybackurls, GitHub by domain and framework, keyed indexes.
+As a visitor (max 2; a known static asset is preferred over the root): robots.txt
+(capturing Disallow), sitemap.xml, security.txt, humans.txt, /.well-known/, favicon hash,
+404 page, TLS chain, headers.
+Redirects are followed; a redirect to another domain is out of scope (it is reported, not
+probed).
+ALL subdomains are ranked by interest; 20 on screen, --all for the rest. They are
+intelligence, not targets; they are promoted only with --target. Dedupe by application
+fingerprint (favicon + title + header signature), one per cluster, noting size.
 
-## §8 ANALYZE (offline, cero paquetes)
-Solo sobre HTML/JS en caché: hostnames internos y de staging, bases de API, rutas de
-endpoint, sourceMappingURL y source maps, comentarios HTML y TODOs con rutas, secretos
-candidatos, tokens de verificación TXT, includes de SPF, rutas en Disallow.
+## §8 ANALYZE (offline, zero packets)
+Only over cached HTML/JS: internal and staging hostnames, API bases, endpoint routes,
+sourceMappingURL and source maps, HTML comments and pending markers with routes, candidate
+secrets, TXT verification tokens, SPF includes, Disallow routes.
 Kinds: js_endpoint, api_base, html_comment, sourcemap, secret_candidate, txt_token,
-spf_include, disallowed_path. Todo alimenta interés y open_questions.
+spf_include, disallowed_path. Everything feeds interest and open_questions.
 
-## §9 Endurecimiento de fuentes
-secret_candidate: prefijo conocido (AKIA, sk_, ghp_, AIza) O entropía alta, Y token de
-contexto (api|token|key|secret), Y no placeholder (xxx, your_key, changeme, example).
-js_endpoint: ruta/host bien formado Y no ruta de librería (node_modules, polyfill,
+## §9 Source hardening
+secret_candidate: known prefix (AKIA, sk_, ghp_, AIza) OR high entropy, AND a context token
+(api|token|key|secret), AND not a placeholder (xxx, your_key, changeme, example).
+js_endpoint: well-formed route/host AND not a library route (node_modules, polyfill,
 cdn.jsdelivr, webpack).
-internal_hostname: sin punto, o .local/.corp/.lan, o RFC1918, o dominio hermano descubierto.
-name_hint o rDNS solos nunca promueven. Banner o versión solos nunca promueven sin firma
-de configuración.
-
+internal_hostname: no dot, or .local/.corp/.lan, or RFC1918, or a discovered sibling
+domain.
+name_hint or rDNS alone never promote. Banner or version alone never promote without a
+configuration signature.
 ## §10 RESOLVE
-Puntúa señales de origen (A directo a datacenter, SAN del cert en la IP, misma app por IP,
-puertos no-CDN abiertos, AAAA no proxificada, subdominios no proxificados, histórico DNS)
-contra señales de borde (CNAME a CDN, ASN de CDN, cf-ray/x-akamai/x-cache, página de borde
-por IP). Probabilidad con evidencia por señal. Solo borde => se declara y la búsqueda de
-origen pasa a ser conjunto de hipótesis propio.
+Scores origin signals (A directly to a datacenter, certificate SAN on the IP, same app by
+IP, open non-CDN ports, unproxied AAAA, unproxied subdomains, DNS history) against edge
+signals (CNAME to a CDN, CDN ASN, cf-ray/x-akamai/x-cache, edge page by IP). Probability
+with evidence per signal. Edge only => it is declared and the search for the origin
+becomes its own set of hypotheses.
 
 ## §11 CLASSIFY
-A exige >=1 señal decisiva (ruta RFC1918 más allá de la subred local, o segunda interfaz
-con dirección privada). B exige >=4 señales de B y cero de A. Resto: unknown, que emite
-ambos entregables en ramas separadas, nunca mezcladas. Reevaluación al final de
-OBSERVE_HOST; contradicción baja a unknown.
+A requires >=1 decisive signal (RFC1918 route beyond the local subnet, or a second
+interface with a private address). B requires >=4 B signals and zero A signals. The rest:
+unknown, which emits both deliverables in separate branches, never mixed. Re-evaluation
+at the end of OBSERVE_HOST; a contradiction drops to unknown.
 
 ## §12 OBSERVE_HOST
-Una invocación por lotes, delimitadores + base64. Rutas, interfaces, neigh, sockets,
-resolv.conf, dominios de búsqueda, montajes, rDNS de vecinos internos. `id` inicial;
-degradación por permisos.
+One batched invocation, delimiters + base64. Routes, interfaces, neigh, sockets,
+resolv.conf, search domains, mounts, rDNS of internal neighbours. Initial `id`;
+degradation by permissions.
 
-## §13 Lista de puertos por rol
-Fichero `data/ports_by_role.yaml`, curado, fechado, versionado. El rol selecciona, el
-interés ordena. web 443/80/8443/8080/8000. mail 25/587/465/993. mgmt 22/3389/5985/623u/
-161u. file 445/2049/21. db 6379/9200/3306/5432/1433. vpn 1194u/500u/4500u. unknown
+## §13 Port list by role
+`data/ports_by_role.yaml`, curated, dated, versioned. The role selects, interest orders.
+web 443/80/8443/8080/8000. mail 25/587/465/993. mgmt 22/3389/5985/623u/161u. file
+445/2049/21. db 6379/9200/3306/5432/1433. vpn 1194u/500u/4500u. unknown
 22/443/80/445/3389/8080.
-Puertas primero, luego servicios que filtran sin auth, luego web trivial, UDP al final
-(solo --confirm). Puertos ya abiertos: coste 0 y primera posición. Rol unknown => 6 puertos.
-Por defecto --connect; --syn solo bajo presión y marcado.
+Gates first, then services that filter without auth, then trivial web, UDP last (only with
+--confirm). Already open ports: cost 0 and first position. Role unknown => 6 ports. By
+default --connect; --syn only under pressure and marked.
 
-## §14 Set de apuestas
-/.git/HEAD, /.env, backup.zip. gamble_budget: 3 en onprem_ngfw, 0 en cloud. Interés alto,
-blast bajo, fuera del cómputo de la lista de puertos.
+## §14 Betting set
+/.git/HEAD, /.env, backup.zip. gamble_budget: 3 on onprem_ngfw, 0 on cloud. High interest,
+low blast, outside the port list computation.
 
-## §15 Presupuesto
-opsec.yaml, perfiles cloud|onprem_ngfw. 10 paquetes por defecto, 30 con --confirm, 6 con
-rol unknown. Máx 3 por ráfaga, mín 20 s entre ráfagas, máx 8 negativas por ventana de 60 s.
-Tope duro configurable. Nunca se completa la lista por completitud.
+## §15 Budget
+opsec.yaml, profiles cloud|onprem_ngfw. 10 packets by default, 30 with --confirm, 6 with an
+unknown role. Max 3 per burst, min 20 s between bursts, max 8 negatives per 60 s window.
+Configurable hard cap. The list is never completed for completeness.
 
-## §16 Objeto hipótesis
-id, class, source, target, proto, role, evidence[] (>=1, cada entrada {id, kind §8, weight decisive|supporting|exact, ruled_out, executed, source, source_strength, basis, signal}), hypothesis, assumptions[],
-refuted_by, safe_check, command, needs_env, lab_setup (si != direct), p{via,service,cred}
-(display, heurístico), confidence, veracity, interest, cost{}, blast_radius, requires[],
-order, status, razonamiento, tier (main|candidate), why_unverified (solo candidata),
-promote_if (solo candidata).
-Se rechaza sin refuted_by, safe_check, command o evidence.
+## §16 Hypothesis object
+id, class, source, target, proto, role, evidence[] (>=1, each entry {id, kind §8, weight
+decisive|supporting|exact, ruled_out, executed, source, source_strength, basis, signal}),
+hypothesis, assumptions[], refuted_by, safe_check, command, needs_env, lab_setup (if !=
+direct), p{via,service,cred} (display, heuristic), confidence, veracity, interest, cost{},
+blast_radius, requires[], order, status, reasoning, tier (main|candidate), why_unverified
+(candidate only), promote_if (candidate only).
+Rejected without refuted_by, safe_check, command or evidence.
 
-## §17 razonamiento
-observed[] (hechos, máx 5, con src y timestamp), inference[] (máx 2), bridging_assumption,
+## §17 Reasoning
+observed[] (facts, max 5, with src and timestamp), inference[] (max 2), bridging_assumption,
 bridge_strength, what_would_change_it{downgrade,upgrade}, open_questions[].
-Se rechaza si observed contiene interpretación o si inference no tiene bridging_assumption.
+Rejected if observed contains interpretation or if inference has no bridging_assumption.
 
-## §18 Veracidad (solo existencia; signal NO influye)
-decisive=3, supporting=1, coincidencia exacta=5, solo con ruled_out:true.
-0 + decisivas ejecutadas => none. 0 + sin ejecutar => unknown. 1-2 => V1. 3-5 => V2.
->=6 => V3. V4 solo el auditor. Topes: solo inferencia => V2; fuente débil única => V1;
-requires sin confirmar => V2; refuted => V0. Decae un nivel por ventana; se guarda
-observed_at y se muestra antigüedad. Se guardan las entradas.
-
-## §19 Interés (derivado, solo lectura)
-base(puerto) x role_mult (jump/proxy/vpn 1.5, directory 1.6, web 1.0, printer/IoT 0.6)
-+ name_hint (+15 c/u, tope +25) + signal (+20 preauth, si no +10) + pivot (+15)
+## §18 Veracity (existence only; signal does NOT influence)
+decisive=3, supporting=1, exact match=5, only with ruled_out:true.
+0 + executed decisive => none. 0 + not executed => unknown. 1-2 => V1. 3-5 => V2.
+>=6 => V3. V4 only the auditor. Caps: inference only => V2; single weak source => V1;
+unconfirmed requires => V2; refuted => V0. Decays one level per window; observed_at is
+stored and age is shown. The entries are stored.
+## §19 Interest (derived, read-only)
+base(port) x role_mult (jump/proxy/vpn 1.5, directory 1.6, web 1.0, printer/IoT 0.6)
++ name_hint (+15 each, cap +25) + signal (+20 preauth, otherwise +10) + pivot (+15)
 + criticality (+15) + intel_from_analyze (+5..+25) - blast(-10)
-- honeypot(-20 high / -10 medium) - reach(-10 sin shell). Clamp 0-100.
-Nunca >60 sin observación directa. La veracidad es puerta; el interés no la supera.
+- honeypot(-20 high / -10 medium) - reach(-10 without shell). Clamp 0-100.
+Never >60 without a direct observation. Veracity is the gate; interest does not exceed it.
 
-## §20 Orden (lexicográfico)
-requires satisfecho -> veracidad -> interés -> p.via -> p.service -> p.cred.
-blast_radius high al final. Empate total resuelto por id.
-Cota de rachas por clase: racha_max(k) = ceil(n_k / (n_otros + 1)), con n_k el número de
-elementos de la clase k y n_otros el del resto. Se aplica tras ordenar, conservando el
-orden relativo dentro de la clase. Estable e idempotente. Con una sola clase no hay cota
-efectiva. Sustituye a la regla anterior de "máx dos consecutivas".
+## §20 Order (lexicographic)
+requires satisfied -> veracity -> interest -> p.via -> p.service -> p.cred.
+blast_radius high last. A total tie is broken by id.
+Run cap per class: run_max(k) = ceil(n_k / (n_others + 1)), with n_k the number of elements
+of class k and n_others that of the rest. Applied after ordering, keeping the relative
+order inside the class. Stable and idempotent. With a single class there is no effective
+cap. It replaces the earlier "max two consecutive" rule.
 
-## §21 Honeypot (SOLO el host de DMZ resuelto; nunca subdominios)
-risk + verification. Decisivas solo sobre el objetivo elegido: clave de host SSH conocida
-(clave Y KEX), catch-all 200 (3 rutas onprem, 1 cloud, comparando hash de cuerpo), conjunto
-de puertos incongruente.
-Apoyo: sin ETag/Last-Modified, latencia plana, autofirmado en prod, credenciales por
-defecto, sin PTR/MX/SPF, sin cookies de sesión, tarpit.
-Cada señal lleva explicación alternativa y cuenta solo con ruled_out:true.
-Sin decisivas ejecutadas => unknown, nunca none. high topa el cruce a V2, p x0.6, topa
-presupuesto. Nunca suprime.
+## §21 Honeypot (ONLY the resolved DMZ host; never subdomains)
+risk + verification. Decisive only over the chosen target: known SSH host key (key AND
+KEX), catch-all 200 (3 onprem routes, 1 cloud, comparing body hash), incongruent port set.
+Support: no ETag/Last-Modified, flat latency, self-signed in prod, default credentials, no
+PTR/MX/SPF, no session cookies, tarpit.
+Every signal carries an alternative explanation and counts only with ruled_out:true.
+Without executed decisive signals => unknown, never none. high caps the crossing at V2,
+p x0.6, caps the budget. Never suppresses.
 
-## §22 XSS (estático, HTML/JS en caché)
-login_panel / login_panel_xss_candidate / login_panel_xss_indicated (parámetro reflejado
-sin escapar, valor en cadena JS o innerHTML, document.write con location.hash, CSP
-ausente, autocomplete en contraseña). Solo "indicated" es verde. "Verified" solo el auditor.
+## §22 XSS (static, cached HTML/JS)
+login_panel / login_panel_xss_candidate / login_panel_xss_indicated (reflected parameter
+without escaping, value in a JS string or innerHTML, document.write with location.hash,
+missing CSP, autocomplete on the password). Only "indicated" is green. "Verified" only the
+auditor.
 
-## §23 Salida de dos listas
-MAIN y CANDIDATES según §3. Las candidatas llevan why_unverified y promote_if, sin color,
-ordenadas por interés. Tope 40 MAIN / 60 CANDIDATES; se declara truncamiento.
-MAIN < 3 con candidatas no vacías => "main list thin, review candidates".
+## §23 Two-list output
+MAIN and CANDIDATES per §3. Candidates carry why_unverified and promote_if, no colour,
+ordered by interest. Cap 40 MAIN / 60 CANDIDATES; truncation is declared.
+MAIN < 3 with non-empty candidates => "main list thin, review candidates".
 
-## §24 Formato
-## §24 Formato
-Inglés. Razonamiento visible por defecto; --brief colapsa razonamiento y suposiciones,
-nunca el comando ni la marca [+].
-Cabecera obligatoria en md y json: target con IP resuelta, perfil, presupuesto consumido
-y total, paquetes emitidos, estimación de rastro forense, topología con sus ramas, nivel
-de honeypot, marca temporal, engagement si existe y los avisos de confianza aplicables.
-Verde SOLO en MAIN con observación directa y (señal o interés >=60), siempre con [+].
---format json|md. --no-color. --engagement <ref> opcional.
-El comando va en bloque de código de cuatro espacios, precedido de línea en blanco y con
-prefijo "$ "; el consumidor lo quita al copiar.
-## §25 No funcionales
-Tests unitarios sobre fixtures capturadas, sin red. Integración opt-in. THIRD-PARTY.md con
-binarios y licencias. doctor verifica binarios, interfaz y matriz de degradación. httpx
-siempre con -duc. GPLv3. Sin dependencias Python injustificadas.
+## §24 Format
+## §24 Format
+English. Reasoning visible by default; --brief collapses reasoning and assumptions, never
+the command nor the [+] mark.
+Mandatory header in md and json: target with resolved IP, profile, consumed and total
+budget, emitted packets, forensic trail estimate, topology with its branches, honeypot
+level, timestamp, engagement if any and the applicable confidence warnings.
+Green ONLY in MAIN with a direct observation and (signal or interest >=60), always with
+[+].
+--format json|md. --no-color. --engagement <ref> optional.
+The command goes in a four-space code block, preceded by a blank line and with a "$ "
+prefix; the consumer strips it when copying.
+## §25 Non-functional
+Unit tests over captured fixtures, without network. Opt-in integration. THIRD-PARTY.md with
+binaries and licences. doctor verifies binaries, interface and degradation matrix. httpx
+always with -duc. GPLv3. No unjustified Python dependencies.
 
-## §26 Estructura
+## §26 Structure
 egress/{cli.py,state.py,guards.py,errors.py,model/,collect/reads/,collect/probes/,analyze/,
 infer/,adapters/,plan/,report/,safety/}, data/, tests/fixtures/
 
-## §27 Inmutabilidad
-SPEC.md y tickets/ bajo CODEOWNERS. main protegida, sin push directo, aprobaciones
-obsoletas descartadas. spec.hash verificado en CI. PR de código que toque SPEC.md o
-tickets/ falla. Cambio de spec solo con etiqueta spec-change y actualización de hash.
-TRACE.md es bidireccional y obligatorio.
+## §27 Immutability
+SPEC.md and tickets/ under CODEOWNERS. main protected, no direct push, stale approvals
+discarded. spec.hash verified in CI. A code PR touching SPEC.md or tickets/ fails. A spec
+change only with the spec-change label and a hash update. TRACE.md is bidirectional and
+mandatory.
