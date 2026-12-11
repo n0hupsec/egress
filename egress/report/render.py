@@ -3,9 +3,15 @@
 Green ONLY in MAIN with a direct observation AND (signal OR interest>=60), always
 marked [+]. --no-color drops ANSI but keeps the [+] marker. Caps: 40 MAIN /
 60 CANDIDATES, with truncation declared. --format json|md.
+
+07a additions: an optional `header` dict (from build_header) is printed above
+MAIN and its warnings are printed here; `brief` omits only the hypothesis and
+assumptions of each item, never the command, never [+].
 """
 from dataclasses import dataclass
 from typing import Optional
+
+from egress.report.header import FIELDS
 
 MAIN_CAP = 40
 CANDIDATES_CAP = 60
@@ -30,7 +36,25 @@ def _green_eligible(item: dict) -> bool:
     )
 
 
-def _md_block(item: dict, *, green: bool, color: bool, candidate: bool) -> list:
+def _header_lines(header: dict) -> list:
+    """Header block. Warnings first as [!] lines, then the fixed fields."""
+    lines = [f"[!] {w}" for w in (header.get("warnings") or ())]
+    if lines:
+        lines.append("")
+    for name in FIELDS:
+        if name == "warnings":
+            continue
+        value = header.get(name)
+        if isinstance(value, (list, tuple)):
+            value = ", ".join(str(v) for v in value) if value else "-"
+        if value is None or value == "":
+            value = "-"
+        lines.append(f"{name}: {value}")
+    return lines
+
+
+def _md_block(item: dict, *, green: bool, color: bool, candidate: bool,
+              brief: bool = False) -> list:
     """One self-contained md block for an item.
 
     Layout: a head line (id, veracity, interest) with the [+] marker when green;
@@ -38,7 +62,8 @@ def _md_block(item: dict, *, green: bool, color: bool, candidate: bool) -> list:
     hypothesis or the command. Candidates always carry a why_unverified line
     ('why_unverified: -' when empty/absent). The command is on its own line,
     prefixed '$ ' inside a 4-space md code block, never ANSI-wrapped. Missing
-    fields (including id) never raise: everything is read with .get.
+    fields (including id) never raise: everything is read with .get. With brief
+    the hypothesis line is omitted; the command and [+] stay.
     """
     item_id = item.get("id", "-")
     label = f"{'[+] ' if green else ''}{item_id}"
@@ -56,7 +81,7 @@ def _md_block(item: dict, *, green: bool, color: bool, candidate: bool) -> list:
     block = [head]
     if candidate:
         block.append(f"    why_unverified: {item.get('why_unverified') or '-'}")
-    if item.get("hypothesis"):
+    if item.get("hypothesis") and not brief:
         block.append(f"    {item['hypothesis']}")
     if item.get("command"):
         # last in the item: a real md code block — a blank line, then the command
@@ -66,9 +91,12 @@ def _md_block(item: dict, *, green: bool, color: bool, candidate: bool) -> list:
     return block
 
 
-def render(main, candidates, *, fmt: str = "md", color: bool = True) -> RenderResult:
+def render(main, candidates, *, fmt: str = "md", color: bool = True,
+           brief: bool = False, header: Optional[dict] = None) -> RenderResult:
     if fmt not in ("md", "json"):
         raise ValueError(f"unknown format {fmt!r}; use 'md' or 'json'")
+    if header is not None and not isinstance(header, dict):
+        raise TypeError(f"header must be dict, got {type(header)!r}")
 
     main_shown = list(main)[:MAIN_CAP]
     cand_shown = list(candidates)[:CANDIDATES_CAP]
@@ -90,28 +118,38 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True) -> RenderRe
     )
 
     if fmt == "json":
+        def _row(item, green):
+            row = {**item, "green": green, "marker": "[+]" if green else ""}
+            if brief:
+                row.pop("hypothesis", None)
+                row.pop("assumptions", None)
+            return row
+
         data = {
-            "main": [
-                {**i, "green": g, "marker": "[+]" if g else ""}
-                for i, g in zip(main_shown, green_flags)
-            ],
-            "candidates": [{**c} for c in cand_shown],
+            "main": [_row(i, g) for i, g in zip(main_shown, green_flags)],
+            "candidates": [_row(c, False) for c in cand_shown],
             "truncation": {
                 "main_truncated": main_trunc,
                 "candidates_truncated": cand_trunc,
                 "notice": notice,
             },
         }
+        if header is not None:
+            data["header"] = header
         return RenderResult("json", green_ids, main_trunc, cand_trunc, notice, data=data)
 
-    lines = ["MAIN"]
+    lines = []
+    if header is not None:
+        lines.extend(_header_lines(header))
+        lines.append("")
+    lines.append("MAIN")
     for i, g in zip(main_shown, green_flags):
-        lines.extend(_md_block(i, green=g, color=color, candidate=False))
+        lines.extend(_md_block(i, green=g, color=color, candidate=False, brief=brief))
     lines.append("")
     lines.append("CANDIDATES")
     for c in cand_shown:
         # candidates never green (SPEC §24)
-        lines.extend(_md_block(c, green=False, color=color, candidate=True))
+        lines.extend(_md_block(c, green=False, color=color, candidate=True, brief=brief))
     if notice:
         lines.append("")
         lines.append(notice)

@@ -1,0 +1,173 @@
+# tests/test_header.py
+import re
+
+import pytest
+
+from egress.report.header import FIELDS, build_header, forensic
+
+STAMP = 1_700_000_000.0
+ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+SHORT_MAIN = "main list thin, review candidates"
+LOW_CONFIDENCE = "low-confidence run"
+
+
+class Machine:
+    def __init__(self, packets=10, budget=100):
+        self.profile = "closed"
+        self.packets = packets
+        self.budget = budget
+
+    def clock(self):
+        return STAMP
+
+
+class Topology:
+    klass = "sweep"
+    branches = ("10.0.0.0/25", "10.0.0.128/25", "10.0.1.0/24")
+
+
+class Honeypot:
+    level = "on"
+
+
+def cand(**over):
+    item = {
+        "label": "a.example",
+        "main": True,
+        "direct": True,
+        "signal": None,
+        "interest": 10,
+        "branch": "10.0.0.0/25",
+        "hypothesis": "h",
+    }
+    item.update(over)
+    return item
+
+
+def header(**over):
+    kwargs = dict(
+        machine=Machine(),
+        target="https://example.org/",
+        ip="10.0.0.1",
+        topology=Topology(),
+        honeypot=Honeypot(),
+        engagement="e-1",
+        main=["a.example", "b.example", "c.example"],
+        candidates=[cand()],
+    )
+    kwargs.update(over)
+    return build_header(**kwargs)
+
+
+# --- one case per field -----------------------------------------------------
+
+
+def test_target_is_the_url_string():
+    assert header()["target"] == "https://example.org/"
+
+
+def test_ip_is_kept():
+    assert header(ip="192.0.2.9")["ip"] == "192.0.2.9"
+
+
+def test_profile_comes_from_machine():
+    assert header()["profile"] == "closed"
+
+
+def test_budget_used_is_the_zero_placeholder():
+    assert header(machine=Machine(budget=90))["budget_used"] == 0
+
+
+def test_budget_total_comes_from_machine_budget():
+    assert header(machine=Machine(budget=90))["budget_total"] == 90.0
+
+
+def test_packets_come_from_machine():
+    assert header(machine=Machine(packets=77))["packets"] == 77
+
+
+def test_forensic_is_derived_from_packets_and_budget():
+    assert header(machine=Machine(packets=99, budget=100))["forensic"] == "<10%"
+
+
+def test_topology_emits_klass():
+    assert header()["topology"] == "sweep"
+    assert header(topology="sweep")["topology"] == "sweep"
+
+
+def test_branches_is_a_list():
+    assert header()["branches"] == list(Topology.branches)
+    assert header(topology="sweep")["branches"] == []
+
+
+def test_honeypot_emits_level():
+    assert header()["honeypot"] == "on"
+    assert header(honeypot="off")["honeypot"] == "off"
+
+
+def test_timestamp_is_iso_z_from_clock():
+    assert header()["timestamp"] == "2023-11-14T22:13:20Z"
+    assert ISO_Z.match(header()["timestamp"])
+
+
+def test_engagement_is_kept():
+    assert header(engagement="eng-7")["engagement"] == "eng-7"
+
+
+def test_warnings_is_a_list_and_empty_by_default():
+    assert header()["warnings"] == []
+
+
+def test_the_thirteen_fields_are_exactly_these_in_order():
+    assert len(FIELDS) == 13
+    assert list(header()) == list(FIELDS)
+
+
+# --- warnings ---------------------------------------------------------------
+
+
+def test_short_main_warns_with_two_elements_and_one_candidate():
+    h = header(main=["a.example", "b.example"], candidates=[cand()])
+    assert h["warnings"] == [SHORT_MAIN]
+
+
+def test_short_main_is_silent_at_three_elements():
+    h = header(main=["a", "b", "c"], candidates=[cand()])
+    assert SHORT_MAIN not in h["warnings"]
+
+
+def test_short_main_is_silent_without_candidates():
+    assert header(main=["a", "b"], candidates=[])["warnings"] == []
+
+
+def test_low_confidence_warns_with_main_three_and_total_eleven():
+    # 3 / 11 = 0.2727 < 0.3, and len(main) == 3 so the thin warning stays off.
+    h = header(main=["a", "b", "c"], candidates=[cand() for _ in range(8)])
+    assert h["warnings"] == [LOW_CONFIDENCE]
+
+
+def test_no_warnings_with_main_three_and_total_ten():
+    # 3 / 10 == 0.3, not < 0.3, and len(main) == 3.
+    h = header(main=["a", "b", "c"], candidates=[cand() for _ in range(7)])
+    assert h["warnings"] == []
+
+
+def test_low_confidence_needs_a_nonzero_total():
+    assert header(main=[], candidates=[])["warnings"] == []
+
+
+def test_header_with_both_warnings_keeps_them_in_order():
+    h = header(main=["a", "b"], candidates=[cand() for _ in range(9)])
+    assert h["warnings"] == [SHORT_MAIN, LOW_CONFIDENCE]
+
+
+# --- forensic bands ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "packets,budget,tramo",
+    [(0, 100, "<5%"), (50, 100, "<5%"), (51, 100, "<10%"), (100, 100, "<10%"),
+     (101, 100, ">=10%"), (0, 0, "<5%"), (1, 0, ">=10%")],
+)
+def test_the_three_forensic_bands(packets, budget, tramo):
+    assert forensic(packets, budget) == tramo
