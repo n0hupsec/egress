@@ -1,0 +1,260 @@
+"""Ticket 07a — CLI skeleton and wiring, fake transport. Run: python -m pytest
+
+Contract exercised here:
+  egress.cli.main(argv) -> int, no print, one sys.stdout.write on success.
+  egress.app.run(url, *, machine, transport, fmt, color) walks the state machine.
+  Fake transport lives in tests/fixtures and returns a fixed IP + 4 observations.
+"""
+import importlib.util
+import io
+import json
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+import pytest
+
+import egress.app as app
+import egress.cli as cli
+import egress.guards as guards
+from egress.errors import PartitionError
+from egress.state import Machine
+
+URL = "https://dmz.example"
+FIX = Path(__file__).parent / "fixtures"
+DATA = json.loads((FIX / "e2e_observations.json").read_text(encoding="utf-8"))
+DIRECT = next(
+    o for o in DATA["observations"]
+    if o["has_direct_observation"]
+    and not o["heuristic_only"]
+    and int(o["alternatives_unresolved"]) == 0
+)
+HEURISTIC = next(o for o in DATA["observations"] if o["heuristic_only"])
+
+
+def _fake_transport():
+    spec = importlib.util.spec_from_file_location(
+        "e2e_transport", FIX / "e2e_transport.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.FakeTransport()
+
+
+def _run_cli(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = cli.main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+def _one_line_error(err, code_name):
+    lines = err.strip().splitlines()
+    assert len(lines) == 1, err
+    assert code_name in lines[0]
+    assert "Traceback" not in err
+
+
+# --- acceptance 1/2: default report, direct item green with [+] ---------------
+def test_default_run_emits_main_and_candidates():
+    code, out, err = _run_cli([URL])
+    assert code == 0
+    assert err == ""
+    assert "MAIN" in out
+    assert "CANDIDATES" in out
+
+
+def test_direct_item_is_green_with_plus_marker():
+    code, out, _ = _run_cli([URL])
+    assert code == 0
+    line = next(ln for ln in out.splitlines() if DIRECT["id"] in ln)
+    assert "[+]" in line
+    assert "\x1b[32m" in line
+
+
+# --- acceptance 3: heuristic item is a candidate with why/promote -------------
+def test_heuristic_item_is_candidate_with_why_and_promote():
+    code, out, _ = _run_cli([URL, "--format", "json"])
+    assert code == 0
+    data = json.loads(out)
+    assert DIRECT["id"] in {i["id"] for i in data["main"]}
+    cand = next(c for c in data["candidates"] if c["id"] == HEURISTIC["id"])
+    assert cand["why_unverified"]
+    assert cand["promote_if"]
+    assert HEURISTIC["id"] not in {i["id"] for i in data["main"]}
+
+
+# --- acceptance 4/5: json and no-color ---------------------------------------
+def test_json_parses_and_keeps_both_lists():
+    code, out, _ = _run_cli([URL, "--format", "json"])
+    assert code == 0
+    data = json.loads(out)
+    assert data["main"]
+    assert data["candidates"]
+    assert "truncation" in data
+
+
+def test_no_color_drops_escapes_and_keeps_marker():
+    code, out, _ = _run_cli([URL, "--no-color"])
+    assert code == 0
+    assert "\x1b[" not in out
+    assert "[+]" in out
+
+
+# --- acceptance 6: budget 0 with --confirm still reports ---------------------
+def test_budget_zero_confirm_still_emits_report():
+    code, out, err = _run_cli([URL, "--budget", "0", "--confirm"])
+    assert code == 0
+    assert err == ""
+    assert "MAIN" in out and "CANDIDATES" in out
+
+
+# --- acceptance 7: usage errors are argparse exit 2 --------------------------
+@pytest.mark.parametrize("argv", [
+    ["dmz.example"],
+    ["ftp://dmz.example"],
+    [URL, "--format", "xml"],
+])
+def test_usage_errors_exit_2(argv):
+    err = io.StringIO()
+    with redirect_stderr(err), pytest.raises(SystemExit) as exc:
+        cli.main(argv)
+    assert exc.value.code == 2
+
+
+# --- acceptance 10: --help exits 0 without a report --------------------------
+def test_help_exits_zero_without_report():
+    out = io.StringIO()
+    with redirect_stdout(out), pytest.raises(SystemExit) as exc:
+        cli.main(["--help"])
+    assert exc.value.code == 0
+    assert "MAIN" not in out.getvalue()
+    assert "CANDIDATES" not in out.getvalue()
+
+
+# --- acceptance 8/9: exact EgressError exit codes, one-line stderr -----------
+def test_exit_3_not_root(monkeypatch):
+    monkeypatch.setattr(guards, "_real_root", lambda: False)
+    code, out, err = _run_cli([URL])
+    assert code == 3
+    assert out == ""
+    _one_line_error(err, "E_NOT_ROOT")
+
+
+def test_exit_4_no_route(monkeypatch):
+    monkeypatch.setattr(guards, "_real_default_route", lambda: False)
+    code, out, err = _run_cli([URL])
+    assert code == 4
+    assert out == ""
+    _one_line_error(err, "E_NO_ROUTE")
+
+
+def test_exit_4_no_route_json_has_empty_stdout(monkeypatch):
+    monkeypatch.setattr(guards, "_real_iface", lambda: None)
+    code, out, err = _run_cli([URL, "--format", "json"])
+    assert code == 4
+    assert out == ""
+    _one_line_error(err, "E_NO_ROUTE")
+
+
+def test_exit_5_select_empty(monkeypatch):
+    class EmptyTransport:
+        def resolve(self, url):
+            return "203.0.113.10"
+
+        def analyze(self, url, ip):
+            return []
+
+    monkeypatch.setattr(app, "load_transport", lambda name: EmptyTransport())
+    code, out, err = _run_cli([URL])
+    assert code == 5
+    assert out == ""
+    _one_line_error(err, "E_SELECT_EMPTY")
+
+
+def test_exit_5_select_empty_force_reports(monkeypatch):
+    class EmptyTransport:
+        def resolve(self, url):
+            return "203.0.113.10"
+
+        def analyze(self, url, ip):
+            return []
+
+    monkeypatch.setattr(app, "load_transport", lambda name: EmptyTransport())
+    code, out, err = _run_cli([URL, "--force"])
+    assert code == 0
+    assert err == ""
+    assert "MAIN" in out
+
+
+def test_exit_6_no_report(monkeypatch):
+    monkeypatch.setattr(app, "render", lambda *a, **k: None)
+    code, out, err = _run_cli([URL])
+    assert code == 6
+    assert out == ""
+    _one_line_error(err, "E_NO_REPORT")
+
+
+def test_exit_7_partition(monkeypatch):
+    def boom(*a, **k):
+        raise PartitionError("forced partition failure")
+
+    monkeypatch.setattr(app, "partition", boom)
+    code, out, err = _run_cli([URL])
+    assert code == 7
+    assert out == ""
+    _one_line_error(err, "E_PARTITION")
+
+
+def test_exit_8_observe_window(monkeypatch):
+    monkeypatch.setattr(Machine, "observe_host", lambda self: None)
+    code, out, err = _run_cli([URL])
+    assert code == 8
+    assert out == ""
+    _one_line_error(err, "E_OBSERVE_WINDOW")
+
+
+def test_unclassified_error_is_exit_1_without_traceback(monkeypatch):
+    class BoomTransport:
+        def resolve(self, url):
+            raise RuntimeError("boom")
+
+        def analyze(self, url, ip):
+            return []
+
+    monkeypatch.setattr(app, "load_transport", lambda name: BoomTransport())
+    code, out, err = _run_cli([URL])
+    assert code == 1
+    assert out == ""
+    _one_line_error(err, "E_GENERIC")
+
+
+# --- run() wiring: states, order of stages, report-only default --------------
+def test_run_walks_full_state_path_with_confirm():
+    machine = Machine(confirm=True, budget=10)
+    result = app.run(
+        URL, machine=machine, transport=_fake_transport(), fmt="md", color=False
+    )
+    assert result.fmt == "md"
+    assert machine.state == "EXIT"
+    assert machine.closed is True
+    states = [state for state, _ in machine.timeline]
+    assert states == [
+        "RECON_EXT", "RESOLVE", "CLASSIFY", "OBSERVE_HOST", "ANALYZE",
+        "PLAN", "PROBE", "SELECT", "REPORT", "EXIT",
+    ]
+
+
+def test_run_report_only_is_default_path():
+    machine = Machine()
+    result = app.run(
+        URL, machine=machine, transport=_fake_transport(), fmt="json", color=False
+    )
+    assert result.fmt == "json"
+    assert machine.state == "EXIT"
+    assert "PROBE" not in [state for state, _ in machine.timeline]
+
+
+# --- acceptance 11: no print( in the CLI source ------------------------------
+def test_cli_source_has_no_print_call():
+    source = Path(cli.__file__).read_text(encoding="utf-8")
+    assert "print(" not in source
