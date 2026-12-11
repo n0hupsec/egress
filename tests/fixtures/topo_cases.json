@@ -1,0 +1,68 @@
+{
+  "_doc": "SPEC §11 CLASSIFY. A: >=1 decisive A signal. B: >=4 B signals and zero A. Else unknown. Later contradiction drops to unknown. a_signals/b_signals are opaque labels; only their counts matter.",
+  "cases": [
+    {
+      "name": "one_decisive_A_is_A",
+      "a_signals": ["rfc1918_route_beyond_local"],
+      "b_signals": [],
+      "contradiction": false,
+      "expected_class": "A"
+    },
+    {
+      "name": "one_A_outranks_many_B",
+      "a_signals": ["second_iface_private"],
+      "b_signals": ["b1", "b2", "b3", "b4", "b5"],
+      "contradiction": false,
+      "expected_class": "A"
+    },
+    {
+      "name": "five_B_zero_A_is_B",
+      "a_signals": [],
+      "b_signals": ["b1", "b2", "b3", "b4", "b5"],
+      "contradiction": false,
+      "expected_class": "B"
+    },
+    {
+      "name": "exactly_four_B_is_B",
+      "a_signals": [],
+      "b_signals": ["b1", "b2", "b3", "b4"],
+      "contradiction": false,
+      "expected_class": "B"
+    },
+    {
+      "name": "two_B_is_unknown",
+      "a_signals": [],
+      "b_signals": ["b1", "b2"],
+      "contradiction": false,
+      "expected_class": "unknown"
+    },
+    {
+      "name": "three_B_is_unknown_never_B_below_four",
+      "a_signals": [],
+      "b_signals": ["b1", "b2", "b3"],
+      "contradiction": false,
+      "expected_class": "unknown"
+    },
+    {
+      "name": "no_signals_is_unknown",
+      "a_signals": [],
+      "b_signals": [],
+      "contradiction": false,
+      "expected_class": "unknown"
+    },
+    {
+      "name": "contradiction_drops_A_to_unknown",
+      "a_signals": ["rfc1918_route_beyond_local"],
+      "b_signals": [],
+      "contradiction": true,
+      "expected_class": "unknown"
+    },
+    {
+      "name": "contradiction_drops_B_to_unknown",
+      "a_signals": [],
+      "b_signals": ["b1", "b2", "b3", "b4", "b5"],
+      "contradiction": true,
+      "expected_class": "unknown"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "_doc": "SPEC §21: honeypot risk arithmetic 3/1/5, bands 1-2 low, 3-5 medium, >=6 high. high requires >=1 executed decisive signal (ruled_out:true). 0 + decisive executed => none; 0 + none executed => unknown. Signals are Observation-shaped.",
+  "cases": [
+    {"name": "empty_is_unknown", "signals": [], "expected_score": 0, "expected_level": "unknown"},
+    {
+      "name": "one_supporting_is_low",
+      "signals": [
+        {"id": "s1", "kind": "no_etag", "weight": "supporting", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null}
+      ],
+      "expected_score": 1, "expected_level": "low"
+    },
+    {
+      "name": "one_decisive_is_medium",
+      "signals": [
+        {"id": "s1", "kind": "ssh_host_key_known", "weight": "decisive", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null}
+      ],
+      "expected_score": 3, "expected_level": "medium"
+    },
+    {
+      "name": "decisive_plus_two_supporting_is_medium",
+      "signals": [
+        {"id": "s1", "kind": "ssh_host_key_known", "weight": "decisive", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "s2", "kind": "flat_latency", "weight": "supporting", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "s3", "kind": "no_ptr", "weight": "supporting", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null}
+      ],
+      "expected_score": 5, "expected_level": "medium"
+    },
+    {
+      "name": "two_decisive_is_high",
+      "signals": [
+        {"id": "s1", "kind": "ssh_host_key_known", "weight": "decisive", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "s2", "kind": "catch_all_200", "weight": "decisive", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null}
+      ],
+      "expected_score": 6, "expected_level": "high"
+    },
+    {
+      "name": "six_supporting_without_decisive_is_medium_not_high",
+      "signals": [
+        {"id": "s1", "kind": "no_etag", "weight": "supporting", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "s2", "kind": "flat_latency", "weight": "supporting", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "s3", "kind": "self_signed_prod", "weight": "supporting", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "s4", "kind": "default_creds", "weight": "supporting", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "s5", "kind": "no_ptr", "weight": "supporting", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "s6", "kind": "no_session_cookie", "weight": "supporting", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null}
+      ],
+      "expected_score": 6, "expected_level": "medium"
+    },
+    {
+      "name": "decisive_ruled_out_false_does_not_count",
+      "signals": [
+        {"id": "s1", "kind": "catch_all_200", "weight": "decisive", "ruled_out": false, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "s2", "kind": "no_etag", "weight": "supporting", "ruled_out": true, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null}
+      ],
+      "expected_score": 1, "expected_level": "low"
+    },
+    {
+      "name": "decisive_executed_not_ruled_out_is_none",
+      "signals": [
+        {"id": "s1", "kind": "catch_all_200", "weight": "decisive", "ruled_out": false, "executed": true, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null}
+      ],
+      "expected_score": 0, "expected_level": "none"
+    },
+    {
+      "name": "decisive_not_executed_is_unknown",
+      "signals": [
+        {"id": "s1", "kind": "catch_all_200", "weight": "decisive", "ruled_out": false, "executed": false, "source": "probe", "source_strength": "strong", "basis": "observed", "signal": null}
+      ],
+      "expected_score": 0, "expected_level": "unknown"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "_doc": "SPEC §19: 'Nunca >60 sin observación directa'. Each case has the same formula input, toggling only has_direct_observation.",
+  "cases": [
+    {
+      "name": "no_direct_obs_capped_at_60",
+      "input": {"base": 60, "role": "directory", "name_hints": 2, "signal": "preauth",
+                "pivot": true, "criticality": true, "intel": 25,
+                "blast_radius": "low", "honeypot": null, "has_shell": true,
+                "has_direct_observation": false},
+      "expected": 60
+    },
+    {
+      "name": "same_input_with_direct_obs_exceeds_60",
+      "input": {"base": 60, "role": "directory", "name_hints": 2, "signal": "preauth",
+                "pivot": true, "criticality": true, "intel": 25,
+                "blast_radius": "low", "honeypot": null, "has_shell": true,
+                "has_direct_observation": true},
+      "expected": 100
+    },
+    {
+      "name": "low_score_no_direct_obs_unchanged",
+      "input": {"base": 10, "role": "web", "name_hints": 0, "signal": null,
+                "pivot": false, "criticality": false, "intel": 0,
+                "blast_radius": null, "honeypot": null, "has_shell": true,
+                "has_direct_observation": false},
+      "expected": 10
+    }
+  ]
+}
