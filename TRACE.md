@@ -14,3 +14,7 @@
 | §24 formato | 07a | md por defecto, json, --no-color |
 | §25 no funcionales | 07c | doctor y matriz de degradación |
 | §12 OBSERVE_HOST | 07b | lecturas, encuadre base64, degradación |
+| §15 presupuesto | 08 | topes por perfil, ráfagas y ventana de negativas |
+| §4 barra de eficiencia | 08 | affects obligatorio y coste |
+| §15 presupuesto | 08 | topes por perfil, ráfagas y ventana de negativas |
+| §4 barra de eficiencia | 08 | affects obligatorio y coste |
