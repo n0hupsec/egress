@@ -242,7 +242,8 @@ def test_unclassified_error_is_exit_1_without_traceback(monkeypatch):
 
 
 # --- run() wiring: states, order of stages, report-only default --------------
-def test_run_walks_full_state_path_with_confirm():
+def test_run_walks_full_state_path_with_confirm(monkeypatch):
+    monkeypatch.setattr(app.probe_connect, "scan", lambda *a, **k: ((), ()))
     machine = Machine(confirm=True, budget=10)
     result = app.run(
         URL, machine=machine, transport=_fake_transport(), fmt="md", color=False
