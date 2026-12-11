@@ -20,7 +20,7 @@ class Honeypot:
     cross_cap: Optional[str] = None
     p_multiplier: float = 1.0
     budget_capped: bool = False
-    suppress: bool = False  # SPEC §21: "Nunca suprime"
+    suppress: bool = False  # SPEC §21: "never suppresses"
 
 
 def compute_honeypot(signals, *, is_target: bool = True) -> Honeypot:

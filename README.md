@@ -1,33 +1,45 @@
 # egress
 
-Mapeador de egreso desde una DMZ. Caja negra, pasivo primero, presupuesto de paquetes
-explícito. Entrada: una URL. Salida: dos listas ordenadas y falsables de hipótesis de
-cruce hacia la red interna. Aconseja, nunca explota.
+DMZ egress mapper. Black box, passive first, explicit packet budget. Input: one URL.
+Output: two ordered, falsifiable lists of crossing hypotheses towards the internal
+network. It advises, it never exploits.
 
-## Por qué
-Unas 200 herramientas de seguridad y ninguna que responda a "estoy en la DMZ, ¿por dónde
-se sale?". El 70 % del valor está en recon y analyze offline; el sondeo confirma, no
-descubre. Por eso el paquete es caro y escaso.
+## Why
 
-## Matemática de OPSEC
-Palo Alto alerta a 100 destinos en 2 s y no viene configurado por defecto; Fortinet no
-trae DoS de fábrica. El riesgo real no es contar puertos, es el WAF y GuardDuty. De ahí
-10 paquetes, 3 por ráfaga, 20 s entre ráfagas y 8 negativas por ventana de 60 s.
+Around 200 security tools and none answering "I am in the DMZ, where do I get out?".
+70 % of the value is recon and offline analyze; probing confirms, it does not discover.
+That is why the packet is expensive and scarce.
 
-## Modelo de confianza
-V0 a V4, con V4 solo para el auditor. MAIN exige observación directa y cero alternativas
-sin descartar; todo lo dudoso va a CANDIDATES con `why_unverified` y `promote_if`.
-`none` y `unknown` no se colapsan: no es lo mismo ejecutado sin resultado que no ejecutado.
+## OPSEC arithmetic
 
-## Uso
-Pendiente tras 07a.
+Palo Alto alerts on 100 destinations in 2 s and is not configured by default; Fortinet
+ships no DoS out of the box. The real risk is not counting ports, it is the WAF and
+GuardDuty. Hence 10 packets, 3 per burst, 20 s between bursts and 8 negatives per 60 s
+window.
 
-## Informe de ejemplo
-Pendiente: `examples/report.md`.
+## Trust model
 
-## Límites
-Linux en v1. Sin autenticación, sin explotación, sin túnel, sin persistencia.
-El honeypot solo se evalúa contra el host de DMZ resuelto, nunca contra subdominios.
+V0 to V4, with V4 reserved for the auditor. MAIN requires a direct observation and no
+undiscarded alternative; everything doubtful goes to CANDIDATES with `why_unverified`
+and `promote_if`. `none` and `unknown` are not collapsed: executed with no result is not
+the same as not executed.
 
-## Estado
-245 tests. Tickets 01a–06 cerrados. 07a en curso.
+## Usage
+
+    egress https://dmz.example
+    egress https://dmz.example --format json --brief
+    egress https://dmz.example --confirm --profile onprem_ngfw
+    python -m egress.doctor https://dmz.example
+
+## Example report
+
+Pending: `examples/report.md`.
+
+## Limits
+
+Linux in v1. No authentication, no exploitation, no tunnel, no persistence. The honeypot
+is only evaluated against the resolved DMZ host, never against subdomains.
+
+## Status
+
+537 tests. Tickets 01 to 21 closed. Lab validation per `LAB.md`.

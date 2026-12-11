@@ -1,4 +1,4 @@
-# Ticket 17 — fuentes pasivas externas
+# Ticket 17 — passive external sources
 
 SPEC: §7, §9
 Tier: P1
@@ -9,19 +9,19 @@ egress/collect/sources.py, tests/test_sources.py, tests/fixtures/sources_*.json,
 tests/fixtures/sources_*.txt
 
 ## Contract
-1. Cada fuente pasiva es una funcion con transporte inyectable: crt.sh, Wayback/CDX y
-   GitHub por dominio.
-2. gau y waybackurls se invocan por un ejecutor inyectable; su ausencia degrada la fuente
-   sin romper el resto.
-3. Toda URL y todo host se normalizan y se deduplican por host y ruta.
-4. Las fuentes pasivas no consumen paquetes.
-5. Un fallo de fuente se anota con su motivo y no aborta las demas.
-6. Lo recolectado pasa por el endurecimiento de §9 antes de convertirse en hallazgo.
+1. Every passive source is a function with an injectable transport: crt.sh, Wayback/CDX
+   and GitHub by domain.
+2. gau and waybackurls are invoked through an injectable executor; their absence degrades
+   the source without breaking the rest.
+3. Every URL and host is normalised and deduplicated by host and path.
+4. Passive sources consume no packets.
+5. A failing source is noted with its reason and does not abort the others.
+6. What is harvested goes through the §9 hardening before becoming a finding.
 
 ## Acceptance
-1. Cada fuente parsea su fixture y devuelve hostnames y rutas.
-2. Las URLs se deduplican por host y ruta.
-3. Un fallo de fuente queda anotado y las demas siguen.
-4. Sin gau ni waybackurls, la fuente queda degradada y no lanza.
-5. Ninguna fuente incrementa el contador de paquetes.
-6. Un hostname publico se descarta por el endurecimiento; uno interno pasa.
+1. Every source parses its fixture and returns hostnames and paths.
+2. URLs are deduplicated by host and path.
+3. A failing source is noted and the others continue.
+4. Without gau or waybackurls the source degrades and does not raise.
+5. No source increments the packet counter.
+6. A public hostname is discarded by the hardening; an internal one passes.
