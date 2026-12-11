@@ -35,3 +35,4 @@
 | §14 set de apuestas | 13 | gambles en PLAN |
 | §15 presupuesto | 13 | acciones con affects y tope |
 | §22 XSS estatico | 13 | uso del detector en el pipeline |
+| §18 veracidad | 14 | observacion directa en abierto |
