@@ -1,4 +1,4 @@
-<# TRACE.md bidireccional (SPEC §27). Falla si una pareja no resuelve. #>
+<# TRACE.md bidirectional (SPEC §27). Fails if a pair does not resolve. #>
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $trace = Get-Content (Join-Path $root 'TRACE.md') -Raw -Encoding UTF8
@@ -9,10 +9,10 @@ $rows = [regex]::Matches($trace, '(?m)^\|\s*[^0-9|]*§?([0-9]+[0-9A-Za-z.]*)[^|]
 foreach ($m in $rows) {
   $sec = $m.Groups[1].Value
   $tid = $m.Groups[2].Value
-  if ($spec -notmatch ('[^0-9]' + [regex]::Escape($sec) + '(?![0-9A-Za-z.])')) { $errors.Add("seccion inexistente: $sec") }
+  if ($spec -notmatch ('[^0-9]' + [regex]::Escape($sec) + '(?![0-9A-Za-z.])')) { $errors.Add("missing section: $sec") }
   $hit = Get-ChildItem -Path $root -Filter "ticket$tid.md" -Recurse -ErrorAction SilentlyContinue
   if (-not $hit) { $hit = Get-ChildItem -Path $root -Filter "tickets$tid.md" -Recurse -ErrorAction SilentlyContinue }
-  if (-not $hit) { $errors.Add("ticket inexistente: $tid") }
+  if (-not $hit) { $errors.Add("missing ticket: $tid") }
 }
 
 foreach ($f in Get-ChildItem -Path $root -Filter 'ticket*.md' -Recurse -ErrorAction SilentlyContinue) {
@@ -23,9 +23,9 @@ foreach ($f in Get-ChildItem -Path $root -Filter 'ticket*.md' -Recurse -ErrorAct
     $t = ($tok.Trim() -replace '[^0-9A-Za-z.]','')
     if (-not $t) { continue }
     $pat = '(?m)^\|\s*[^0-9|]*§?' + [regex]::Escape($t) + '(?![0-9A-Za-z.])[^|]*\|\s*' + [regex]::Escape($tid) + '\s*\|'
-    if ([regex]::Matches($trace, $pat).Count -eq 0) { $errors.Add("sin pareja para §$t de $tid") }
+    if ([regex]::Matches($trace, $pat).Count -eq 0) { $errors.Add("no pair for section $t of $tid") }
   }
 }
 
 if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Host $_ }; exit 1 }
-Write-Host "TRACE ok: $($rows.Count) parejas"
+Write-Host "TRACE ok: $($rows.Count) pairs"
