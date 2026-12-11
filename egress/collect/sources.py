@@ -58,6 +58,8 @@ def crt_sh(transport, domain, harvest):
     rows = _json(transport, CRT_URL.format(domain=domain), "crt.sh", harvest)
     if rows is None:
         return
+    if isinstance(rows, dict):
+        rows = [rows]
     for row in rows:
         for name in str(row.get("name_value", "")).splitlines():
             name = name.strip().lower().lstrip("*.")

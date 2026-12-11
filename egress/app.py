@@ -205,7 +205,8 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
     return hypothesis
 
 
-def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, reads=None, rdns_resolver=None):
+def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, reads=None, rdns_resolver=None,
+        sources_transport=None, executor=None):
     """Walk the state machine and return the RenderResult."""
     stamp = iso_z(machine.clock())
 
@@ -219,7 +220,9 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         b_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "B"]
         topology = classify_topology(a_signals, b_signals)
     else:
-        stages = pipeline.collect(url, transport)
+        stages = pipeline.collect(
+            url, transport, sources_transport=sources_transport, executor=executor
+        )
         ip = stages.ip
         machine._go("RESOLVE")
         machine._go("CLASSIFY")
