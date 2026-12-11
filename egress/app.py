@@ -196,7 +196,7 @@ def run(url, *, machine, transport, fmt, color):
 
     machine._go("REPORT")
     result = render(parts.main, parts.candidates, fmt=fmt, color=color)
-    if parts.thin:
+    if result is not None and parts.thin:
         result = _with_thin_notice(result, parts.notice)
     machine.set_report(result)
     machine.exit()
