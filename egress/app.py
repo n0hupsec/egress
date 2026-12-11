@@ -12,6 +12,7 @@ module under egress/ imports tests/ at import time. --all is accepted by the
 CLI and ignored here.
 """
 import importlib.util
+from dataclasses import replace
 from pathlib import Path
 
 from egress import guards
@@ -152,6 +153,13 @@ def _hypothesis_from_observation(observation, ip, index):
     return hypothesis
 
 
+def _with_thin_notice(result, notice):
+    """Attach the SPEC ?23 thin-main notice to an already rendered report."""
+    if result.fmt == "json":
+        return replace(result, data={**result.data, "notice": notice})
+    return replace(result, text=f"{result.text}\n\n{notice}")
+
+
 def run(url, *, machine, transport, fmt, color):
     """Walk the state machine and return the RenderResult.
 
@@ -188,6 +196,8 @@ def run(url, *, machine, transport, fmt, color):
 
     machine._go("REPORT")
     result = render(parts.main, parts.candidates, fmt=fmt, color=color)
+    if parts.thin:
+        result = _with_thin_notice(result, parts.notice)
     machine.set_report(result)
     machine.exit()
     return result

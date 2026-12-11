@@ -10,7 +10,7 @@
       "alternatives_unresolved": 0,
       "signal": "preauth",
       "interest": 70,
-      "veracity": "V3",
+      "veracity": "V2",
       "class": "B",
       "proto": "tcp",
       "role": "mgmt",
