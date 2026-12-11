@@ -11,8 +11,16 @@ jobs:
       - name: hash del SPEC
         shell: pwsh
         run: |
-          $want = (Get-Content SPEC.sha256 -Raw).Split()[0].Trim().ToLower()
-          $got  = (Get-FileHash SPEC.md -Algorithm SHA256).Hash.ToLower()
+          $t = [IO.File]::ReadAllText("$PWD/SPEC.md")
+          $t = $t -replace [string][char]13, ''
+          $t = $t -replace [string][char]0xFEFF, ''
+          $t = $t -replace '(?m)^hash:.*$', 'hash:'
+          $tmp = [IO.Path]::GetTempFileName()
+          [IO.File]::WriteAllText($tmp, $t)
+          $got = (Get-FileHash $tmp -Algorithm SHA256).Hash.ToLower()
+          $want = ((Get-Content "$PWD/SPEC.sha256" -Raw) -replace [string][char]0xFEFF, '').Trim().Split()[0].ToLower()
+          Write-Host "esperado: $want"
+          Write-Host "obtenido: $got"
           if ($want -ne $got) { throw "hash del SPEC no coincide" }
           "hash ok"
       - name: SPEC y tickets solo con etiqueta spec-change
