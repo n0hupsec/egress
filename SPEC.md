@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.1
 frozen: 2026-12-11
-hash: 3c4491698a5a10ef838dde8e139f7f919dbbd0731c721a33e4a72f7fd1809a49
+hash: 9d55802dcffcb51544558f59d984b9be1f959eba93f0e2f8bce4e1409ce9f36d
 
 ## §1 Objetivo
 CLI en Python para auditorías de caja negra sobre una DMZ. Entrada: UNA URL. Salida: dos
