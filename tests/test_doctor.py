@@ -1,4 +1,4 @@
-"""Ticket 07c - doctor, binarios, interfaz y degradacion. Run: python -m pytest
+"""Ticket 07c - doctor, binaries, interface and degradation. Run: python -m pytest
 
 Every check is patched, so no test touches the network, root or the real PATH.
 """
@@ -12,14 +12,14 @@ import egress.doctor as doctor
 TARGET = "https://dmz.example"
 
 ROWS = {
-    "_check_root": "sin root: sin OBSERVE_HOST completo, sin SO_BINDTODEVICE y sin UDP",
-    "_check_iface": "sin iface: sin CLASSIFY por segunda interfaz y sin ruta forzada",
-    "_check_route": "sin ruta por defecto: sin salida, RESOLVE se queda en pasivo",
-    "_check_gau": "recon_ext degradado a DNS y Wayback",
-    "_check_waybackurls": "recon_ext degradado a gau y DNS",
-    "_check_curl_cffi": "sin JA3, p pierde la huella",
-    "_check_artifacts": "sin artefactos: sin cache de HTML/JS, ANALYZE se queda en cero",
-    "_check_dns": "sin DNS del target: sin RESOLVE, solo cache",
+    "_check_root": "without root: no full OBSERVE_HOST, no SO_BINDTODEVICE and no UDP",
+    "_check_iface": "without iface: no CLASSIFY by second interface and no forced route",
+    "_check_route": "without default route: no egress, RESOLVE stays passive",
+    "_check_gau": "recon_ext degraded to DNS and Wayback",
+    "_check_waybackurls": "recon_ext degraded to gau and DNS",
+    "_check_curl_cffi": "without JA3, p loses the fingerprint",
+    "_check_artifacts": "without artifacts: no HTML/JS cache, ANALYZE stays at zero",
+    "_check_dns": "without target DNS: no RESOLVE, cache only",
 }
 
 
@@ -43,7 +43,7 @@ def _run(argv=()):
 def test_all_present_exits_0_with_full_matrix(all_ok):
     code, out = _run([TARGET])
     assert code == doctor.EXIT_OK
-    assert "ninguna ausencia" in out
+    assert "nothing missing" in out
     for row in ROWS.values():
         assert row in out
 
@@ -59,7 +59,7 @@ def test_missing_root_exits_2_and_marks_the_line(all_ok, monkeypatch):
     monkeypatch.setattr(doctor, "_check_root", lambda target=None: (False, "euid 1000"))
     code, out = _run()
     assert code == doctor.EXIT_MISSING
-    assert "FALTA root:" in out
+    assert "MISSING root:" in out
     assert "! root:" in out
 
 
@@ -81,14 +81,14 @@ def test_missing_gau_exits_1(all_ok, monkeypatch):
     monkeypatch.setattr(doctor, "_check_gau", lambda target=None: (False, "x"))
     code, out = _run()
     assert code == doctor.EXIT_DEGRADED
-    assert "recon_ext degradado a DNS y Wayback" in out
+    assert "recon_ext degraded to DNS and Wayback" in out
 
 
 def test_missing_curl_cffi_exits_1(all_ok, monkeypatch):
     monkeypatch.setattr(doctor, "_check_curl_cffi", lambda target=None: (False, "x"))
     code, out = _run()
     assert code == doctor.EXIT_DEGRADED
-    assert "sin JA3, p pierde la huella" in out
+    assert "without JA3, p loses the fingerprint" in out
 
 
 # --- acceptance 5: every matrix line has its test ----------------------------

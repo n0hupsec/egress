@@ -48,3 +48,5 @@
 | §7 RECON_EXT | 19 | fuentes en el pipeline |
 | §21 honeypot | 20 | senales derivadas de datos |
 | §21 honeypot | 20 | senales derivadas de datos |
+| §17 razonamiento | 21 | inferencia, puente y preguntas |
+| §17 razonamiento | 21 | inferencia, puente y preguntas |

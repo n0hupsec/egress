@@ -169,25 +169,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
         "requires": list(raw.get("requires") or []),
         "order": index,
         "status": "proposed",
-        "razonamiento": {
-            "observed": [
-                {
-                    "kind": "fact",
-                    "text": str(
-                        raw.get("observation")
-                        or raw.get("hypothesis")
-                        or observation.id
-                    ),
-                    "src": observation.source,
-                    "timestamp": stamp,
-                }
-            ],
-            "inference": [],
-            "bridging_assumption": None,
-            "bridge_strength": None,
-            "what_would_change_it": {"downgrade": "", "upgrade": ""},
-            "open_questions": [],
-        },
+        "razonamiento": _reasoning(raw, observation, stamp),
         "tier": "main" if eligible else "candidate",
         # Partition/render inputs (not part of the §16 TypedDict).
         "has_direct_observation": bool(raw.get("has_direct_observation")),
@@ -351,9 +333,39 @@ def _observe(reads, machine, resolver=None, extra=None):
             "has_direct_observation": False,
             "heuristic_only": True,
             "source": "rdns",
-            "hypothesis": f"vecino interno con nombre: {neighbour.name}",
+            "hypothesis": f"internal neighbour with a name: {neighbour.name}",
             "observation": f"neighbour {neighbour.ip} -> {neighbour.name}",
             "command": f"getent hosts {neighbour.name}",
             "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
         })
     return raws
+def _reasoning(raw, observation, stamp):
+    """SPEC §17: facts observed, inference with its bridge, and the questions."""
+    inference = list(raw.get("inference") or [])[:2]
+    if not inference:
+        inference = [f"the {observation.kind} seen at the edge may repeat behind the DMZ"]
+    change = raw.get("what_would_change_it") or {
+        "downgrade": "the command returns 404 from the lab",
+        "upgrade": "the command returns 200 with the same body as the edge",
+    }
+    questions = list(raw.get("open_questions") or [])
+    if not questions:
+        questions = [f"confirm {observation.kind} from the lab"]
+    return {
+        "observed": [
+            {
+                "kind": "fact",
+                "text": str(
+                    raw.get("observation") or raw.get("hypothesis") or observation.id
+                ),
+                "src": observation.source,
+                "timestamp": stamp,
+            }
+        ],
+        "inference": inference,
+        "bridging_assumption": raw.get("bridging_assumption")
+        or "the DMZ service shares its deployment with the internal one",
+        "bridge_strength": raw.get("bridge_strength") or "medium",
+        "what_would_change_it": dict(change),
+        "open_questions": questions,
+    }
