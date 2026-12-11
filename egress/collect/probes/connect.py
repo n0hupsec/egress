@@ -2,8 +2,6 @@
 import socket
 from dataclasses import dataclass
 
-STATUSES = ("open", "closed", "filtered", "skipped")
-
 
 @dataclass(frozen=True)
 class ProbeResult:

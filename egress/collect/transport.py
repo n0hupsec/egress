@@ -22,12 +22,6 @@ class Response:
     body: str = ""
 
 
-class Transport:
-    """Base for transports; subclasses implement __call__(url) -> Response."""
-
-    def __call__(self, url):
-        raise NotImplementedError
-
 
 def _open_socket(host, port, timeout, iface):
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -97,7 +91,7 @@ def _decode(raw, encoding):
     return raw[:MAX_DECOMPRESSED].decode("utf-8", "replace")
 
 
-class HttpTransport(Transport):
+class HttpTransport:
     def __init__(self, timeout=10.0, opener=None, iface=None, clock=None):
         self.timeout = timeout
         self.iface = iface

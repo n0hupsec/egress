@@ -7,7 +7,8 @@ machine end to end:
     PLAN -> PROBE -> SELECT -> REPORT -> EXIT
 
 Report-only is the default: enter_probe() jumps straight to SELECT unless
---confirm is set and budget remains. The transport is a test double in 07a.
+--confirm is set and budget remains. The transport is injected; the fake is a
+test double only.
 
 Nothing here uses a fixed timestamp: every observation is stamped from
 machine.clock(). Veracity is computed per hypothesis, interest from its explicit
@@ -20,7 +21,7 @@ from pathlib import Path
 from egress import guards, pipeline
 from egress.plan import gambles, ports
 from egress.collect.probes import connect as probe_connect
-from egress.collect import reads as reads_mod, transport, transport
+from egress.collect import reads as reads_mod, transport
 from egress.infer import honeypot_signals
 from egress.plan.budget import Budget, load_profile
 from egress.infer.topology import classify_topology
@@ -44,8 +45,8 @@ def load_transport(name, iface=None):
     """Return the transport named by --transport.
 
     The fake is a test double living in tests/fixtures; it is loaded lazily so
-    the package itself never imports the test tree. The real transport is 07b,
-    so an unavailable transport is an unclassified runtime failure (exit 1).
+    the package itself never imports the test tree. An unknown name is an
+    unclassified runtime failure (exit 1).
     """
     if name == "fake":
         root = Path(__file__).resolve().parent.parent
