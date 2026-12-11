@@ -115,7 +115,7 @@ def _interest(raw, honeypot):
             "intel": int(raw.get("intel", 0) or 0),
             "blast_radius": str(raw.get("blast_radius") or "low"),
             "honeypot": getattr(honeypot, "level", "unknown"),
-            "has_shell": bool(raw.get("has_shell")),
+            "has_shell": bool(raw.get("has_shell", True)),
             "has_direct_observation": bool(raw.get("has_direct_observation")),
         }
     )
