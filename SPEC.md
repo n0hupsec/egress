@@ -1,4 +1,4 @@
-# egress — SPEC
+﻿# egress — SPEC
 version: 3.0
 frozen:
 hash:
@@ -31,6 +31,25 @@ Sin Windows. Sin barridos de rango. Sin nuclei completo. Sin fuerza bruta.
 Root en la máquina del auditor (E_NOT_ROOT en INIT). Objetivo: el host resuelto desde la
 URL. SO_BINDTODEVICE con verificación de interfaz y ruta (E_NO_ROUTE). Artefactos en
 directorio 0750.
+
+## §5.x Mapeo de códigos de salida
+| clase                | exit | significado                                  |
+| (ninguna)            | 0    | éxito; solo si se emitió informe, o con --help |
+| E_GENERIC / sin fila | 1    | error no clasificado                         |
+| (uso)                | 2    | uso: argparse, esquema de URL, --format      |
+| E_NOT_ROOT           | 3    | INIT sin root                                |
+| E_NO_ROUTE           | 4    | INIT sin iface usable o sin ruta por defecto |
+| E_SELECT_EMPTY       | 5    | SELECT sin viables y sin --force             |
+| E_NO_REPORT          | 6    | EXIT sin informe                             |
+| E_PARTITION          | 7    | partición inválida                           |
+| E_OBSERVE_WINDOW     | 8    | invariante roto: PROBE antes de OBSERVE_HOST |
+| (reservado)          | 9-63 | futuro                                       |
+| (reservado)          | 64+  | extensión local del auditor                  |
+Reglas: códigos estables, no se renumeran ni se reutilizan; 0 exige informe salvo
+--help; 2 es de argparse y no se intercepta, para que un script distinga uso de
+entorno; el informe va a stdout y solo el informe, el error a stderr en una línea,
+sin tracebacks; añadir una subclase obliga a añadir su fila; E_OBSERVE_WINDOW va a
+8 porque es fallo de cableado.
 
 ## §6 Máquina de estados
 INIT -> RECON_EXT -> RESOLVE -> CLASSIFY -> OBSERVE_HOST -> ANALYZE -> PLAN -> PROBE ->
