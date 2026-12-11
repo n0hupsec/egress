@@ -1,4 +1,4 @@
-# Ticket 12 — XSS estático sobre caché
+# Ticket 12 — static XSS over cache
 
 SPEC: §22
 Tier: P2
@@ -8,20 +8,20 @@ Depends on: 09
 egress/analyze/xss.py, tests/test_xss.py, tests/fixtures/xss_*.html
 
 ## Contract
-1. Solo estático, sobre HTML/JS ya en caché.
-2. Niveles: login_panel, login_panel_xss_candidate, login_panel_xss_indicated.
-3. Solo `indicated` es verde.
-4. Señales: parámetro reflejado sin escapar, valor dentro de cadena JS o innerHTML,
-   document.write con location.hash, CSP ausente y autocomplete en la contraseña.
-5. `verified` solo lo asigna el auditor; la herramienta nunca lo devuelve.
-6. Sin panel de login no hay hallazgo.
+1. Static only, over HTML/JS already cached.
+2. Levels: login_panel, login_panel_xss_candidate, login_panel_xss_indicated.
+3. Only `indicated` is green.
+4. Signals: reflected parameter without escaping, value inside a JS string or innerHTML,
+   document.write with location.hash, missing CSP and autocomplete on the password.
+5. `verified` is only assigned by the auditor; the tool never returns it.
+6. No login panel, no finding.
 
 ## Acceptance
-1. Un formulario con campo de contraseña se detecta como login_panel.
-2. Reflejo sin escapar más innerHTML asciende a indicated.
-3. Una CSP presente impide indicated.
-4. document.write con location.hash asciende a indicated.
-5. autocomplete en la contraseña se reporta como señal.
-6. Solo indicated marca verde.
-7. Sin panel no hay hallazgo.
-8. La herramienta nunca devuelve verified.
+1. A form with a password field is detected as login_panel.
+2. Reflection without escaping plus innerHTML escalates to indicated.
+3. A present CSP prevents indicated.
+4. document.write with location.hash escalates to indicated.
+5. autocomplete on the password is reported as a signal.
+6. Only indicated marks green.
+7. No panel, no finding.
+8. The tool never returns verified.

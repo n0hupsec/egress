@@ -50,7 +50,7 @@ def test_all_present_exits_0_with_full_matrix(all_ok):
 
 def test_one_line_per_check(all_ok):
     _, out = _run()
-    section = out.split("\nmatriz", 1)[0].strip().splitlines()
+    section = out.split("\ndegradation matrix", 1)[0].strip().splitlines()
     assert len(section) == len(ROWS)
 
 

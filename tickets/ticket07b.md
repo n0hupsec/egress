@@ -1,4 +1,4 @@
-# Ticket 07b — lecturas reales de OBSERVE_HOST
+# Ticket 07b — real OBSERVE_HOST readings
 
 SPEC: §12
 Tier: P1
@@ -9,21 +9,21 @@ egress/collect/reads/, tests/test_reads.py, tests/test_reads_parse.py,
 tests/fixtures/reads_*.txt
 
 ## Contract
-1. Una sola invocación por lotes: script POSIX por stdin, delimitador de apertura por
-   lectura y bloque en base64 hasta el delimitador de cierre.
-2. Lecturas: rutas, interfaces, neigh, sockets, resolv.conf, dominios de búsqueda,
-   montajes, rDNS de vecinos internos, e `id` inicial.
-3. Cada lectura se parsea a estructuras tipadas; una lectura que falla no aborta el lote,
-   se anota como degradada.
-4. Degradación por permisos: sin root se pierden las lecturas que lo exigen y se marcan
-   como degradadas, nunca como vacías.
-5. El transporte es inyectable; los tests corren sobre fixtures capturadas, sin red.
+1. One batch invocation: POSIX script over stdin, an opening delimiter per reading and a
+   base64 block until the closing delimiter.
+2. Readings: routes, interfaces, neigh, sockets, resolv.conf, search domains, mounts,
+   rDNS of internal neighbours and the initial `id`.
+3. Every reading parses into typed structures; a failing reading does not abort the
+   batch, it is marked degraded.
+4. Permission degradation: without root the readings that need it are lost and marked
+   degraded, never empty.
+5. The transport is injectable; tests run on captured fixtures, no network.
 
 ## Acceptance
-1. Ida y vuelta en base64: un payload que contenga los delimitadores no rompe el encuadre.
-2. Cada lectura tiene su parser y su test con fixture.
-3. Lectura que falla produce entrada degradada, no excepción.
-4. Sin root, `sockets` y `neigh` quedan degradadas y `id` sigue saliendo.
-5. Un vecino se resuelve a rDNS solo si es RFC1918 o del dominio de búsqueda; el resto
-   queda sin nombre.
-6. `id` va siempre la primera; su ausencia degrada el lote completo.
+1. Base64 round trip: a payload containing the delimiters does not break the framing.
+2. Every reading has its parser and its fixture test.
+3. A failing reading yields a degraded entry, not an exception.
+4. Without root, `sockets` and `neigh` are degraded and `id` still comes out.
+5. A neighbour resolves to rDNS only if it is RFC1918 or in the search domain; the rest
+   stay unnamed.
+6. `id` always comes first; its absence degrades the whole batch.

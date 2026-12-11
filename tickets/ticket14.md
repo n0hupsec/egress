@@ -1,4 +1,4 @@
-# Ticket 14 — sondeo connect con presupuesto
+# Ticket 14 — connect probe with budget
 
 SPEC: §13, §15, §18
 Tier: P2
@@ -8,19 +8,20 @@ Depends on: 13
 egress/collect/probes/, tests/test_probe_connect.py
 
 ## Contract
-1. Sondeo TCP por connect con timeout configurable y funcion de conexion inyectable.
-2. Resultado por puerto: open, closed o filtered, con coste consumido y marca de
-   ejecutado.
-3. UDP solo con confirm y marcado; sin confirm queda skipped.
-4. Un puerto abierto produce una observacion directa ejecutada.
-5. No se emite nada sin pasar por el presupuesto; al agotarse, el resto queda skipped.
-6. El orden de entrada se conserva.
-7. Los tests no abren red.
+1. TCP probing by connect with a configurable timeout and an injectable connector.
+2. Result per port: open, closed or filtered, with the consumed cost and an executed mark.
+3. UDP only with confirm and marked; without confirm it stays skipped.
+4. An open port produces a direct executed observation.
+5. Nothing is emitted without going through the budget; once exhausted the rest is
+   skipped.
+6. Input order is preserved.
+7. Tests open no network.
 
 ## Acceptance
-1. open cuando la conexion establece, closed cuando rechaza, filtered cuando expira.
-2. El orden se conserva y el presupuesto solo se consume en los emitidos.
-3. Agotado el presupuesto, los restantes quedan skipped.
-4. UDP sin confirm queda skipped; con confirm se intenta.
-5. Un abierto produce observacion con executed en verdadero.
-6. El timeout se pasa tal cual a la conexion.
+1. open when the connection establishes, closed when it refuses, filtered when it times
+   out.
+2. Order is preserved and the budget is only consumed on emitted ports.
+3. Once the budget is exhausted the rest stays skipped.
+4. UDP without confirm stays skipped; with confirm it is attempted.
+5. An open port produces an observation with executed true.
+6. The timeout is passed to the connector as given.

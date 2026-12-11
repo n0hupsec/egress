@@ -1,52 +1,46 @@
-| § SPEC | Ticket | Criterios |
+| § SPEC | Ticket | Criteria |
 |---|---|---|
-| §16 objeto | 01 | campos obligatorios, rechazos |
-| §17 razonamiento | 01 | rechazos |
-| §18 veracidad | 01 | aritmética y topes |
-| §4 barra de eficiencia | 07a | sin paquete sin decisión |
-| §5.x códigos de salida | 07a | exit codes exactos, uno por clase |
-| §5.x códigos de salida | 07c | exit 0/1/2 del doctor |
-| §6 máquina de estados | 07a | recorrido completo sin red |
-| §3 barra de calidad | 07a | dos avisos de confianza en cabecera |
-| §16 objeto | 07a | hipótesis construida por validate |
-| §20 orden | 07a | orden aplicado antes de render |
-| §23 dos listas | 07a | MAIN y CANDIDATES en el informe |
-| §24 formato | 07a | md por defecto, json, --no-color |
-| §25 no funcionales | 07c | doctor y matriz de degradación |
-| §12 OBSERVE_HOST | 07b | lecturas, encuadre base64, degradación |
-| §15 presupuesto | 08 | topes por perfil, ráfagas y ventana de negativas |
-| §4 barra de eficiencia | 08 | affects obligatorio y coste |
-| §15 presupuesto | 08 | topes por perfil, ráfagas y ventana de negativas |
-| §4 barra de eficiencia | 08 | affects obligatorio y coste |
-| §8 ANALYZE | 09 | extractores offline por kind |
-| §9 endurecimiento de fuentes | 09 | secretos, js_endpoint, hostnames |
-| §7 RECON_EXT | 10 | visitante, redirecciones y clústeres |
-| §10 RESOLVE | 10 | señales origen contra borde |
-| §13 puertos por rol | 11 | fichero curado, clases y orden |
-| §14 set de apuestas | 11 | gambles por perfil |
-| §13 puertos por rol | 11 | fichero curado, clases y orden |
-| §14 set de apuestas | 11 | gambles por perfil |
-| §22 XSS estatico | 12 | niveles y senales |
-| §6 maquina de estados | 13 | encadenado desde fuentes reales |
-| §7 RECON_EXT | 13 | uso del visitante en el pipeline |
-| §8 ANALYZE | 13 | uso de extractores en el pipeline |
-| §10 RESOLVE | 13 | senales derivadas de la respuesta |
-| §13 puertos por rol | 13 | plan de puertos en PLAN |
-| §14 set de apuestas | 13 | gambles en PLAN |
-| §15 presupuesto | 13 | acciones con affects y tope |
-| §22 XSS estatico | 13 | uso del detector en el pipeline |
-| §18 veracidad | 14 | observacion directa en abierto |
-| §13 puertos por rol | 14 | sondeo de los puertos planificados |
-| §15 presupuesto | 14 | consumo por puerto emitido |
-| §18 veracidad | 15 | ejecucion marcada en evidencia |
-| §13 puertos por rol | 15 | sonda de los puertos planificados |
-| §15 presupuesto | 15 | consumo y saldo de la sonda |
-| §25 no funcionales | 16 | empaquetado y laboratorio |
-| §7 RECON_EXT | 17 | fuentes pasivas externas |
-| §9 endurecimiento de fuentes | 17 | filtro de lo recolectado |
-| §12 OBSERVE_HOST | 18 | lecturas y rDNS cableados |
-| §7 RECON_EXT | 19 | fuentes en el pipeline |
-| §21 honeypot | 20 | senales derivadas de datos |
-| §21 honeypot | 20 | senales derivadas de datos |
-| §17 razonamiento | 21 | inferencia, puente y preguntas |
-| §17 razonamiento | 21 | inferencia, puente y preguntas |
+| §16 object | 01 | mandatory fields, rejections |
+| §17 reasoning | 01 | rejections |
+| §18 veracity | 01 | arithmetic and caps |
+| §4 efficiency bar | 07a | no packet without a decision |
+| §5.x exit codes | 07a | exact codes, one per class |
+| §5.x exit codes | 07c | doctor 0/1/2 |
+| §6 state machine | 07a | full walk without network |
+| §3 quality bar | 07a | two confidence warnings in the header |
+| §16 object | 07a | hypothesis built by validate |
+| §20 order | 07a | order applied before render |
+| §23 two lists | 07a | MAIN and CANDIDATES in the report |
+| §24 format | 07a | md by default, json, --no-color |
+| §25 non functional | 07c | doctor and degradation matrix |
+| §12 OBSERVE_HOST | 07b | readings, base64 framing, degradation |
+| §15 budget | 08 | per-profile caps, bursts and negative window |
+| §4 efficiency bar | 08 | mandatory affects and cost |
+| §8 ANALYZE | 09 | offline extractors per kind |
+| §9 source hardening | 09 | secrets, js_endpoint, hostnames |
+| §7 RECON_EXT | 10 | visitor, redirects and clusters |
+| §10 RESOLVE | 10 | origin against edge signals |
+| §13 ports by role | 11 | curated file, classes and order |
+| §14 gamble set | 11 | gambles per profile |
+| §22 static XSS | 12 | levels and signals |
+| §6 state machine | 13 | chaining from real sources |
+| §7 RECON_EXT | 13 | visitor used by the pipeline |
+| §8 ANALYZE | 13 | extractors used by the pipeline |
+| §10 RESOLVE | 13 | signals derived from the response |
+| §13 ports by role | 13 | port plan in PLAN |
+| §14 gamble set | 13 | gambles in PLAN |
+| §15 budget | 13 | actions with affects and cap |
+| §22 static XSS | 13 | detector used by the pipeline |
+| §13 ports by role | 14 | probing of the planned ports |
+| §15 budget | 14 | consumption per emitted port |
+| §18 veracity | 14 | direct observation on open |
+| §13 ports by role | 15 | probing of the planned ports |
+| §15 budget | 15 | probe consumption and balance |
+| §18 veracity | 15 | execution marked on evidence |
+| §25 non functional | 16 | packaging and lab |
+| §7 RECON_EXT | 17 | passive external sources |
+| §9 source hardening | 17 | filter over what is harvested |
+| §12 OBSERVE_HOST | 18 | readings and rDNS wired |
+| §7 RECON_EXT | 19 | sources in the pipeline |
+| §21 honeypot | 20 | signals derived from data |
+| §17 reasoning | 21 | inference, bridge and questions |
