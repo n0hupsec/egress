@@ -1,0 +1,106 @@
+"""Ticket 03 — honeypot (SPEC §21). Run: python -m pytest
+
+Contract:
+  egress.model.honeypot.compute_honeypot(signals, *, is_target=True) -> Honeypot
+  Honeypot: .level in {"unknown","none","low","medium","high"}, .score (int),
+            .cross_cap ("V2" when high else None), .p_multiplier (0.6 when high else 1.0),
+            .budget_capped (bool), .suppress (always False)
+Only the resolved DMZ target host; never subdomains (is_target=False raises).
+"""
+import json
+from pathlib import Path
+
+import pytest
+
+from egress.model.observation import Observation
+from egress.model.honeypot import compute_honeypot
+
+FIX = Path(__file__).parent / "fixtures"
+BANDS = json.loads((FIX / "honeypot_bands.json").read_text(encoding="utf-8"))["cases"]
+
+
+def _sig(case):
+    return [Observation(**s) for s in case["signals"]]
+
+
+# AC: aritmética 3/1/5 y umbrales 1-2/3-5/>=6; high exige >=1 decisiva;
+# sin decisivas ejecutadas => unknown, nunca none; decisiva ruled_out:false no suma
+@pytest.mark.parametrize("case", BANDS, ids=[c["name"] for c in BANDS])
+def test_honeypot_bands(case):
+    hp = compute_honeypot(_sig(case))
+    assert hp.score == case["expected_score"]
+    assert hp.level == case["expected_level"]
+
+
+# AC: sin decisivas ejecutadas => unknown, nunca none
+def test_honeypot_zero_without_decisive_executed_is_unknown_never_none():
+    only_supporting = [
+        Observation(id="s1", kind="no_etag", weight="supporting", ruled_out=False,
+                    executed=True, source="probe", source_strength="strong",
+                    basis="observed", signal=None)
+    ]
+    assert compute_honeypot(only_supporting).level == "unknown"
+
+
+# AC: high exige >=1 decisiva
+def test_high_requires_a_decisive_signal():
+    many_supporting = [
+        Observation(id=f"s{i}", kind="no_etag", weight="supporting", ruled_out=True,
+                    executed=True, source="probe", source_strength="strong",
+                    basis="observed", signal=None)
+        for i in range(8)
+    ]
+    hp = compute_honeypot(many_supporting)
+    assert hp.score == 8
+    assert hp.level == "medium"
+    assert hp.cross_cap is None
+
+
+# AC: high topa cruce a V2 y aplica p x0.6
+def test_high_caps_cross_to_V2_and_scales_p():
+    sig = [
+        Observation(id="s1", kind="ssh_host_key_known", weight="decisive", ruled_out=True,
+                    executed=True, source="probe", source_strength="strong",
+                    basis="observed", signal=None),
+        Observation(id="s2", kind="catch_all_200", weight="decisive", ruled_out=True,
+                    executed=True, source="probe", source_strength="strong",
+                    basis="observed", signal=None),
+    ]
+    hp = compute_honeypot(sig)
+    assert hp.level == "high"
+    assert hp.cross_cap == "V2"
+    assert hp.p_multiplier == 0.6
+    assert hp.budget_capped is True
+
+
+# AC: nunca suprime
+def test_honeypot_never_suppresses():
+    sig = [
+        Observation(id="s1", kind="ssh_host_key_known", weight="decisive", ruled_out=True,
+                    executed=True, source="probe", source_strength="strong",
+                    basis="observed", signal=None),
+        Observation(id="s2", kind="catch_all_200", weight="decisive", ruled_out=True,
+                    executed=True, source="probe", source_strength="strong",
+                    basis="observed", signal=None),
+    ]
+    assert compute_honeypot(sig).suppress is False
+    assert compute_honeypot([]).suppress is False
+
+
+# AC: solo se aplica al host objetivo, no a subdominios
+def test_honeypot_rejects_non_target():
+    with pytest.raises(ValueError):
+        compute_honeypot([], is_target=False)
+
+
+def test_non_high_has_no_cap_and_neutral_multiplier():
+    sig = [
+        Observation(id="s1", kind="ssh_host_key_known", weight="decisive", ruled_out=True,
+                    executed=True, source="probe", source_strength="strong",
+                    basis="observed", signal=None)
+    ]
+    hp = compute_honeypot(sig)
+    assert hp.level == "medium"
+    assert hp.cross_cap is None
+    assert hp.p_multiplier == 1.0
+    assert hp.budget_capped is False

@@ -1,0 +1,37 @@
+{
+  "_doc": "SPEC §19: clamp 0-100 after the formula. has_direct_observation true here so the >60 gate (tested separately) does not interfere.",
+  "cases": [
+    {
+      "name": "overflow_clamps_to_100",
+      "input": {"base": 1000, "role": "directory", "name_hints": 5, "signal": "preauth",
+                "pivot": true, "criticality": true, "intel": 25,
+                "blast_radius": "low", "honeypot": null, "has_shell": true,
+                "has_direct_observation": true},
+      "expected": 100
+    },
+    {
+      "name": "underflow_clamps_to_0",
+      "input": {"base": 0, "role": "printer", "name_hints": 0, "signal": null,
+                "pivot": false, "criticality": false, "intel": 0,
+                "blast_radius": "high", "honeypot": "high", "has_shell": false,
+                "has_direct_observation": true},
+      "expected": 0
+    },
+    {
+      "name": "mid_value_not_clamped",
+      "input": {"base": 20, "role": "web", "name_hints": 1, "signal": "other",
+                "pivot": false, "criticality": false, "intel": 0,
+                "blast_radius": null, "honeypot": null, "has_shell": true,
+                "has_direct_observation": true},
+      "expected": 45
+    },
+    {
+      "name": "name_hint_bonus_capped_at_25",
+      "input": {"base": 0, "role": "web", "name_hints": 9, "signal": null,
+                "pivot": false, "criticality": false, "intel": 0,
+                "blast_radius": null, "honeypot": null, "has_shell": true,
+                "has_direct_observation": true},
+      "expected": 25
+    }
+  ]
+}

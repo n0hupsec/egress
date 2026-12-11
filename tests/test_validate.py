@@ -1,19 +1,24 @@
-"""Ticket 01 — hypothesis validation (SPEC §16, §17). Run from repo root: python -m pytest
+"""Ticket 01 / 01a — hypothesis validation (SPEC §16, §17). Run: python -m pytest
 
-Validate cases are inline (decision: ticket Allowed paths do not cover
-tests/fixtures/validate_*.json). They play the role of validate_missing.json
-and validate_reasoning.json.
-
-Contract fixed by these tests:
-  egress.plan.validate.validate_hypothesis(h: dict) -> None   (raises on reject)
-  egress.plan.validate.ValidationError(Exception) with attribute .field (str)
-  observed[] entries carry kind: "fact" | "interpretation"; only "fact" is accepted.
+Cases live in tests/fixtures/validate_missing.json and validate_reasoning.json.
 """
 import copy
+import json
+from pathlib import Path
 
 import pytest
 
-from egress.plan.validate import ValidationError, validate_hypothesis
+from egress.plan.validate import NEEDS_ENV, STATUS, ValidationError, validate_hypothesis
+
+FIX = Path(__file__).parent / "fixtures"
+
+
+def _load(name):
+    return json.loads((FIX / name).read_text(encoding="utf-8"))["cases"]
+
+
+MISSING = _load("validate_missing.json")
+REASONING = _load("validate_reasoning.json")
 
 
 def _valid():
@@ -24,13 +29,13 @@ def _valid():
         "target": "203.0.113.10",
         "proto": "tcp",
         "role": "mgmt",
-        "evidence": [{"id": "o1", "kind": "decisive", "ruled_out": True}],
+        "evidence": [{"id": "o1", "weight": "decisive", "ruled_out": True}],
         "hypothesis": "SSH reachable from DMZ to internal jump host",
         "assumptions": [],
         "refuted_by": "connect to 22/tcp times out from lab",
         "safe_check": "tcp connect without auth",
         "command": "nc -vz 10.0.0.5 22",
-        "needs_env": "lab",
+        "needs_env": "lab_linux",
         "lab_setup": "isolated VM on audit VLAN",
         "p": {"via": 0.5, "service": 0.5, "cred": 0.1},
         "confidence": "medium",
@@ -40,7 +45,7 @@ def _valid():
         "blast_radius": "low",
         "requires": [],
         "order": 1,
-        "status": "planned",
+        "status": "proposed",
         "razonamiento": {
             "observed": [
                 {"kind": "fact", "text": "route 10.0.0.0/8 via eth1",
@@ -60,68 +65,43 @@ def test_validate_accepts_complete_hypothesis():
     validate_hypothesis(_valid())
 
 
-# AC: reject if refuted_by, safe_check, command or evidence is missing
-# (inline validate_missing: one case per mandatory field)
-VALIDATE_MISSING = [
-    ("missing_refuted_by", "refuted_by", "drop"),
-    ("missing_safe_check", "safe_check", "drop"),
-    ("missing_command", "command", "drop"),
-    ("missing_evidence", "evidence", "drop"),
-    ("empty_refuted_by", "refuted_by", ""),
-    ("empty_safe_check", "safe_check", ""),
-    ("empty_command", "command", ""),
-    ("empty_evidence_list", "evidence", []),
-    ("null_command", "command", None),
-]
-
-
-@pytest.mark.parametrize(
-    "field,value", [(f, v) for _, f, v in VALIDATE_MISSING],
-    ids=[n for n, _, _ in VALIDATE_MISSING],
-)
-def test_validate_rejects_missing_mandatory(field, value):
+@pytest.mark.parametrize("case", MISSING, ids=[c["name"] for c in MISSING])
+def test_validate_rejects_missing_mandatory(case):
     h = _valid()
-    if value == "drop":
-        del h[field]
+    if case["action"] == "drop":
+        del h[case["field"]]
     else:
-        h[field] = value
+        h[case["field"]] = case["value"]
     with pytest.raises(ValidationError) as exc:
         validate_hypothesis(h)
-    assert exc.value.field == field
+    assert exc.value.field == case["field"]
 
 
-# AC: reject if observed carries interpretation or inference has no bridge
-# (inline validate_reasoning)
-def test_validate_rejects_observed_interpretation():
+@pytest.mark.parametrize("case", REASONING, ids=[c["name"] for c in REASONING])
+def test_validate_rejects_reasoning(case):
     h = _valid()
-    h["razonamiento"]["observed"].append(
-        {"kind": "interpretation", "text": "host is probably a jump box",
-         "src": "analyst", "timestamp": "2026-11-30T10:01:00Z"}
-    )
-    with pytest.raises(ValidationError) as exc:
-        validate_hypothesis(h)
-    assert exc.value.field == "razonamiento.observed"
-
-
-def test_validate_rejects_observed_without_fact_kind():
-    h = _valid()
-    del h["razonamiento"]["observed"][0]["kind"]
-    with pytest.raises(ValidationError) as exc:
-        validate_hypothesis(h)
-    assert exc.value.field == "razonamiento.observed"
-
-
-@pytest.mark.parametrize("bridge", [None, "", "drop"], ids=["null", "empty", "absent"])
-def test_validate_rejects_inference_without_bridge(bridge):
-    h = _valid()
-    h["razonamiento"]["inference"] = ["eth1 reaches internal management VLAN"]
-    if bridge == "drop":
-        del h["razonamiento"]["bridging_assumption"]
+    m = case["mutation"]
+    if m == "observed_add_interpretation":
+        h["razonamiento"]["observed"].append(
+            {"kind": "interpretation", "text": "host is probably a jump box",
+             "src": "analyst", "timestamp": "2026-11-30T10:01:00Z"}
+        )
+    elif m == "observed_drop_kind":
+        del h["razonamiento"]["observed"][0]["kind"]
+    elif m == "inference_no_bridge":
+        h["razonamiento"]["inference"] = ["eth1 reaches internal management VLAN"]
+        action = case["bridge_action"]
+        if action == "drop":
+            del h["razonamiento"]["bridging_assumption"]
+        elif action == "empty":
+            h["razonamiento"]["bridging_assumption"] = ""
+        else:
+            h["razonamiento"]["bridging_assumption"] = None
     else:
-        h["razonamiento"]["bridging_assumption"] = bridge
+        raise AssertionError(f"unknown mutation {m}")
     with pytest.raises(ValidationError) as exc:
         validate_hypothesis(h)
-    assert exc.value.field == "razonamiento.bridging_assumption"
+    assert exc.value.field == case["expected_field"]
 
 
 def test_validate_accepts_inference_with_bridge():
@@ -129,6 +109,125 @@ def test_validate_accepts_inference_with_bridge():
     h["razonamiento"]["inference"] = ["eth1 reaches internal management VLAN"]
     h["razonamiento"]["bridging_assumption"] = "routes on eth1 are not blackholed"
     h["razonamiento"]["bridge_strength"] = "medium"
+    validate_hypothesis(h)
+
+
+# SPEC §17: bridging_assumption not required when inference is empty
+def test_validate_empty_inference_needs_no_bridge():
+    h = _valid()
+    h["razonamiento"]["inference"] = []
+    h["razonamiento"]["bridging_assumption"] = None
+    validate_hypothesis(h)
+
+
+# needs_env enum
+@pytest.mark.parametrize("value", sorted(NEEDS_ENV))
+def test_validate_accepts_valid_needs_env(value):
+    h = _valid()
+    h["needs_env"] = value
+    if value == "direct":
+        h.pop("lab_setup", None)  # §16: lab_setup must be absent when needs_env is direct
+    validate_hypothesis(h)
+
+
+@pytest.mark.parametrize("bad", ["lab", "windows", "LAB_LINUX", "", "shell"])
+def test_validate_rejects_bad_needs_env(bad):
+    h = _valid()
+    h["needs_env"] = bad
+    with pytest.raises(ValidationError) as exc:
+        validate_hypothesis(h)
+    assert exc.value.field == "needs_env"
+
+
+# status enum
+@pytest.mark.parametrize("value", sorted(STATUS))
+def test_validate_accepts_valid_status(value):
+    h = _valid()
+    h["status"] = value
+    validate_hypothesis(h)
+
+
+@pytest.mark.parametrize("bad", ["planned", "open", "CONFIRMED", "", "done"])
+def test_validate_rejects_bad_status(bad):
+    h = _valid()
+    h["status"] = bad
+    with pytest.raises(ValidationError) as exc:
+        validate_hypothesis(h)
+    assert exc.value.field == "status"
+
+
+# evidence kind
+def test_validate_rejects_evidence_with_bad_kind():
+    h = _valid()
+    h["evidence"] = [{"id": "o1", "weight": "decisive", "ruled_out": True, "kind": "not_a_kind"}]
+    with pytest.raises(ValidationError) as exc:
+        validate_hypothesis(h)
+    assert exc.value.field == "evidence"
+
+
+@pytest.mark.parametrize("good", ["port_state", "dns_record", "js_endpoint", "sourcemap"])
+def test_validate_accepts_evidence_with_valid_kind(good):
+    h = _valid()
+    h["evidence"] = [{"id": "o1", "weight": "decisive", "ruled_out": True, "kind": good}]
+    validate_hypothesis(h)
+
+
+def test_validate_allows_evidence_without_kind():
+    h = _valid()
+    h["evidence"] = [{"id": "o1", "weight": "decisive", "ruled_out": True}]
+    validate_hypothesis(h)
+
+
+# Fix 4 [01a]: conditional lab_setup / tier fields
+def test_validate_rejects_lab_setup_with_direct():
+    h = _valid()
+    h["needs_env"] = "direct"
+    h["lab_setup"] = "some lab"
+    with pytest.raises(ValidationError) as exc:
+        validate_hypothesis(h)
+    assert exc.value.field == "lab_setup"
+
+
+@pytest.mark.parametrize("env", ["lab_linux", "lab_windows"])
+def test_validate_requires_lab_setup_for_lab_env(env):
+    h = _valid()
+    h["needs_env"] = env
+    h["lab_setup"] = ""
+    with pytest.raises(ValidationError) as exc:
+        validate_hypothesis(h)
+    assert exc.value.field == "lab_setup"
+
+
+def test_validate_direct_without_lab_setup_ok():
+    h = _valid()
+    h["needs_env"] = "direct"
+    h.pop("lab_setup", None)
+    validate_hypothesis(h)
+
+
+def test_validate_rejects_why_unverified_in_tier_main():
+    h = _valid()
+    h["tier"] = "main"
+    h["why_unverified"] = "x"
+    with pytest.raises(ValidationError) as exc:
+        validate_hypothesis(h)
+    assert exc.value.field == "why_unverified"
+
+
+def test_validate_rejects_promote_if_in_tier_main():
+    h = _valid()
+    h["tier"] = "main"
+    h["promote_if"] = "x"
+    with pytest.raises(ValidationError) as exc:
+        validate_hypothesis(h)
+    assert exc.value.field == "promote_if"
+
+
+def test_validate_candidate_with_why_and_promote_ok():
+    h = _valid()
+    h["tier"] = "candidate"
+    h["why_unverified"] = "no probe run yet"
+    h["promote_if"] = "a decisive probe confirms the port"
     validate_hypothesis(h)
 
 

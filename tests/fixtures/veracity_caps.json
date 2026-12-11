@@ -1,11 +1,11 @@
 {
-  "_doc": "SPEC §18 caps, one case per cap plus negative controls. Uncapped score of every positive case is 6 (would be V3).",
+  "_doc": "SPEC §18 caps, one case per cap plus negative controls. Uncapped score of every positive case is 6 (would be V3). kind is semantic; weight drives the score.",
   "cases": [
     {
       "name": "inference_only_caps_V2",
       "observations": [
-        {"id": "o1", "kind": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "inference", "signal": null},
-        {"id": "o2", "kind": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "inference", "signal": null}
+        {"id": "o1", "kind": "js_endpoint", "weight": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "inference", "signal": null},
+        {"id": "o2", "kind": "api_base", "weight": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "inference", "signal": null}
       ],
       "requires_confirmed": true, "refuted": false,
       "expected_score": 6, "expected_grade": "V2", "expected_cap": "inference_only"
@@ -13,8 +13,8 @@
     {
       "name": "single_weak_source_caps_V1",
       "observations": [
-        {"id": "o1", "kind": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "weak", "basis": "observed", "signal": null},
-        {"id": "o2", "kind": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "weak", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "html_comment", "weight": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "weak", "basis": "observed", "signal": null},
+        {"id": "o2", "kind": "html_comment", "weight": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "weak", "basis": "observed", "signal": null}
       ],
       "requires_confirmed": true, "refuted": false,
       "expected_score": 6, "expected_grade": "V1", "expected_cap": "single_weak_source"
@@ -22,8 +22,8 @@
     {
       "name": "requires_unconfirmed_caps_V2",
       "observations": [
-        {"id": "o1", "kind": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
-        {"id": "o2", "kind": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "port_state", "weight": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "o2", "kind": "dns_record", "weight": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "requires_confirmed": false, "refuted": false,
       "expected_score": 6, "expected_grade": "V2", "expected_cap": "requires_unconfirmed"
@@ -31,8 +31,8 @@
     {
       "name": "refuted_is_V0",
       "observations": [
-        {"id": "o1", "kind": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
-        {"id": "o2", "kind": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "port_state", "weight": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null},
+        {"id": "o2", "kind": "dns_record", "weight": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "requires_confirmed": true, "refuted": true,
       "expected_score": 6, "expected_grade": "V0", "expected_cap": "refuted"
@@ -40,7 +40,7 @@
     {
       "name": "refuted_overrides_none",
       "observations": [
-        {"id": "o1", "kind": "decisive", "ruled_out": false, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "port_state", "weight": "decisive", "ruled_out": false, "executed": true, "source": "a", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "requires_confirmed": true, "refuted": true,
       "expected_score": 0, "expected_grade": "V0", "expected_cap": "refuted"
@@ -48,8 +48,8 @@
     {
       "name": "lowest_cap_wins_weak_and_requires",
       "observations": [
-        {"id": "o1", "kind": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "weak", "basis": "observed", "signal": null},
-        {"id": "o2", "kind": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "weak", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "html_comment", "weight": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "weak", "basis": "observed", "signal": null},
+        {"id": "o2", "kind": "html_comment", "weight": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "weak", "basis": "observed", "signal": null}
       ],
       "requires_confirmed": false, "refuted": false,
       "expected_score": 6, "expected_grade": "V1", "expected_cap": "single_weak_source"
@@ -57,8 +57,8 @@
     {
       "name": "negative_weak_source_plus_strong_second_source_not_capped",
       "observations": [
-        {"id": "o1", "kind": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "weak", "basis": "observed", "signal": null},
-        {"id": "o2", "kind": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "html_comment", "weight": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "weak", "basis": "observed", "signal": null},
+        {"id": "o2", "kind": "port_state", "weight": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "requires_confirmed": true, "refuted": false,
       "expected_score": 6, "expected_grade": "V3", "expected_cap": null
@@ -66,8 +66,8 @@
     {
       "name": "negative_mixed_inference_and_observed_not_capped",
       "observations": [
-        {"id": "o1", "kind": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "inference", "signal": null},
-        {"id": "o2", "kind": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
+        {"id": "o1", "kind": "js_endpoint", "weight": "decisive", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "inference", "signal": null},
+        {"id": "o2", "kind": "port_state", "weight": "decisive", "ruled_out": true, "executed": true, "source": "b", "source_strength": "strong", "basis": "observed", "signal": null}
       ],
       "requires_confirmed": true, "refuted": false,
       "expected_score": 6, "expected_grade": "V3", "expected_cap": null
@@ -75,7 +75,7 @@
     {
       "name": "negative_cap_never_raises_V1",
       "observations": [
-        {"id": "o1", "kind": "supporting", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "inference", "signal": null}
+        {"id": "o1", "kind": "js_endpoint", "weight": "supporting", "ruled_out": true, "executed": true, "source": "a", "source_strength": "strong", "basis": "inference", "signal": null}
       ],
       "requires_confirmed": false, "refuted": false,
       "expected_score": 1, "expected_grade": "V1", "expected_cap": null

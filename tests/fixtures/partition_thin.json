@@ -1,0 +1,13 @@
+{
+  "_doc": "SPEC §23: MAIN < 3 with non-empty CANDIDATES => 'main list thin, review candidates'. (CONFORMANCE rule.)",
+  "items": [
+    {"id": "m1", "has_direct_observation": true, "alternatives_unresolved": 0, "heuristic_only": false},
+    {"id": "m2", "has_direct_observation": true, "alternatives_unresolved": 0, "heuristic_only": false},
+    {"id": "c1", "has_direct_observation": false, "alternatives_unresolved": 0, "heuristic_only": true,
+     "why_unverified": "heuristic only", "promote_if": "probe confirms"}
+  ],
+  "expected_main": ["m1", "m2"],
+  "expected_candidates": ["c1"],
+  "expected_thin": true,
+  "expected_notice": "main list thin, review candidates"
+}

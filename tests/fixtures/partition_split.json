@@ -1,0 +1,17 @@
+{
+  "_doc": "SPEC §3/§23. MAIN needs >=1 direct observation and zero unresolved alternatives; heuristic-only evidence is rejected from MAIN. Candidates carry why_unverified and promote_if.",
+  "items": [
+    {"id": "m1", "has_direct_observation": true, "alternatives_unresolved": 0, "heuristic_only": false},
+    {"id": "m2", "has_direct_observation": true, "alternatives_unresolved": 0, "heuristic_only": false},
+    {"id": "m3", "has_direct_observation": true, "alternatives_unresolved": 0, "heuristic_only": false},
+    {"id": "c_heuristic", "has_direct_observation": false, "alternatives_unresolved": 0, "heuristic_only": true,
+     "why_unverified": "only a name hint, no probe run", "promote_if": "a decisive probe confirms the port"},
+    {"id": "c_alt_open", "has_direct_observation": true, "alternatives_unresolved": 2, "heuristic_only": false,
+     "why_unverified": "two alternatives not yet ruled out", "promote_if": "the CDN-edge alternative is ruled out"},
+    {"id": "c_no_obs", "has_direct_observation": false, "alternatives_unresolved": 0, "heuristic_only": false,
+     "why_unverified": "no direct observation yet", "promote_if": "a direct observation is recorded"}
+  ],
+  "expected_main": ["m1", "m2", "m3"],
+  "expected_candidates": ["c_heuristic", "c_alt_open", "c_no_obs"],
+  "expected_thin": false
+}
