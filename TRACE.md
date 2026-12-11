@@ -27,3 +27,10 @@
 | §13 puertos por rol | 11 | fichero curado, clases y orden |
 | §14 set de apuestas | 11 | gambles por perfil |
 | §22 XSS estatico | 12 | niveles y senales |
+| §6 maquina de estados | 13 | encadenado desde fuentes reales |
+| §7 RECON_EXT | 13 | uso del visitante en el pipeline |
+| §8 ANALYZE | 13 | uso de extractores en el pipeline |
+| §10 RESOLVE | 13 | senales derivadas de la respuesta |
+| §13 puertos por rol | 13 | plan de puertos en PLAN |
+| §14 set de apuestas | 13 | gambles en PLAN |
+| §15 presupuesto | 13 | acciones con affects y tope |

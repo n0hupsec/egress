@@ -17,7 +17,8 @@ scales the probabilities and caps veracity at V2.
 import importlib.util
 from pathlib import Path
 
-from egress import guards
+from egress import guards, pipeline
+from egress.plan import gambles, ports
 from egress.infer.topology import classify_topology
 from egress.model.honeypot import compute_honeypot
 from egress.model.hypothesis import Hypothesis
@@ -31,6 +32,7 @@ from egress.report.partition import partition
 from egress.report.render import render
 
 _VERACITY_RANK = {"V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
+_DATA = Path(__file__).resolve().parent.parent / "data" / "ports_by_role.yaml"
 
 
 def load_transport(name):
@@ -204,15 +206,21 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None):
     stamp = iso_z(machine.clock())
 
     machine._go("RECON_EXT")
-    ip = transport.resolve(url)
-
-    machine._go("RESOLVE")
-    raws = list(transport.analyze(url, ip))
-
-    machine._go("CLASSIFY")
-    a_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "A"]
-    b_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "B"]
-    topology = classify_topology(a_signals, b_signals)
+    if hasattr(transport, "analyze"):
+        ip = transport.resolve(url)
+        machine._go("RESOLVE")
+        raws = list(transport.analyze(url, ip))
+        machine._go("CLASSIFY")
+        a_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "A"]
+        b_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "B"]
+        topology = classify_topology(a_signals, b_signals)
+    else:
+        stages = pipeline.collect(url, transport)
+        ip = stages.ip
+        machine._go("RESOLVE")
+        machine._go("CLASSIFY")
+        topology = stages.topology
+        raws = pipeline.raw_hypotheses(stages.findings, ip)
 
     machine.observe_host()
     machine._go("ANALYZE")
@@ -231,10 +239,11 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None):
     parts = partition(ordered)
 
     machine._go("PLAN")
+    actions = _actions(ordered, machine)
     if not machine.confirm or machine.budget <= 0:
         # enter_probe() jumps to SELECT without running its guard.
         guards.ensure_select_viable(ordered, machine.force)
-    machine.enter_probe([])
+    machine.enter_probe(actions)
     if machine.state == "PROBE":
         machine.select(ordered)
 
@@ -261,3 +270,21 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None):
     machine.set_report(result)
     machine.exit()
     return result
+
+def _actions(hypotheses, machine):
+    """Port list plus gambles, every action carrying affects (SPEC §4)."""
+    role = hypotheses[0]["role"] if hypotheses else "unknown"
+    ids = [hypothesis["id"] for hypothesis in hypotheses]
+    plan = ports.build(_DATA, role, confirm=machine.confirm)
+    actions = [
+        {
+            "id": f"probe-{entry.port}",
+            "affects": ids[:3],
+            "port": entry.port,
+            "proto": entry.proto,
+        }
+        for entry in plan.entries
+    ]
+    for gamble in gambles.gambles(getattr(machine, "profile", "cloud")):
+        actions.append({"id": f"gamble-{gamble.kind}", "affects": ids[:3], "path": gamble.path})
+    return actions
