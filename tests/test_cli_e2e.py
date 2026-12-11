@@ -42,6 +42,7 @@ def _fake_transport():
 
 
 def _run_cli(argv):
+    argv = list(argv) + ([] if "--transport" in argv else ["--transport", "fake"])
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
         code = cli.main(argv)

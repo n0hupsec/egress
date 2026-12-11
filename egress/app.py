@@ -20,7 +20,7 @@ from pathlib import Path
 from egress import guards, pipeline
 from egress.plan import gambles, ports
 from egress.collect.probes import connect as probe_connect
-from egress.collect import reads as reads_mod
+from egress.collect import reads as reads_mod, transport, transport
 from egress.infer import honeypot_signals
 from egress.plan.budget import Budget, load_profile
 from egress.infer.topology import classify_topology
@@ -57,7 +57,7 @@ def load_transport(name):
         spec.loader.exec_module(module)
         return module.FakeTransport()
     if name == "real":
-        raise RuntimeError("real transport is out of scope for ticket 07a")
+        return transport.HttpTransport()
     raise RuntimeError(f"unknown transport {name!r}")
 
 

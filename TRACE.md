@@ -43,4 +43,7 @@
 | §12 OBSERVE_HOST | 18 | readings and rDNS wired |
 | §7 RECON_EXT | 19 | sources in the pipeline |
 | §21 honeypot | 20 | signals derived from data |
-| §17 reasoning | 21 | inference, bridge and questions |
+| §17 reasoning | 21 | inference, bridge and questions || §7 RECON_EXT | 22 | transporte HTTP real |
+| §25 non functional | 22 | stdlib y tope de cuerpo |
+| §7 RECON_EXT | 22 | transporte HTTP real |
+| §25 non functional | 22 | stdlib y tope de cuerpo |
