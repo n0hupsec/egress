@@ -8,7 +8,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: hash del SPEC
+      - name: SPEC hash
         shell: pwsh
         run: |
           $t = [IO.File]::ReadAllText("$PWD/SPEC.md")
@@ -19,11 +19,11 @@ jobs:
           [IO.File]::WriteAllText($tmp, $t)
           $got = (Get-FileHash $tmp -Algorithm SHA256).Hash.ToLower()
           $want = ((Get-Content "$PWD/SPEC.sha256" -Raw) -replace [string][char]0xFEFF, '').Trim().Split()[0].ToLower()
-          Write-Host "esperado: $want"
-          Write-Host "obtenido: $got"
-          if ($want -ne $got) { throw "hash del SPEC no coincide" }
+          Write-Host "expected: $want"
+          Write-Host "obtained: $got"
+          if ($want -ne $got) { throw "SPEC hash mismatch" }
           "hash ok"
-      - name: SPEC y tickets solo con etiqueta spec-change
+      - name: SPEC and tickets only with the spec-change label
         shell: pwsh
         env:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
@@ -31,10 +31,10 @@ jobs:
           $changed = (git diff --name-only "origin/${{ github.base_ref }}...HEAD") -join "`n"
           if ($changed -match '(?m)^(SPEC\.md|tickets/)') {
             if (",$env:LABELS," -notmatch ',spec-change,') {
-              throw "toca SPEC.md o tickets/ sin la etiqueta spec-change"
+              throw "touches SPEC.md or tickets/ without the spec-change label"
             }
-            "spec tocado, etiqueta presente"
+            "spec touched, label present"
           }
-      - name: TRACE bidireccional
+      - name: bidirectional TRACE
         shell: pwsh
         run: ./tools/trace_check.ps1
