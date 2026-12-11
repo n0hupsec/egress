@@ -1,0 +1,88 @@
+"""Stage orchestration from real sources (SPEC §6, §7, §8, §10; ticket 13)."""
+from dataclasses import dataclass
+
+from egress.analyze import Finding, analyze
+from egress.analyze.xss import detect
+from egress.collect.dns import resolve_host
+from egress.collect.recon import visitor
+from egress.infer.resolve import resolve
+from egress.infer.topology import classify_topology
+
+KIND_MAP = {
+    "internal_hostname": ("A", "internal hostname reachable from the DMZ", "getent hosts {value}"),
+    "staging_hostname": ("A", "staging hostname pointing inside", "getent hosts {value}"),
+    "js_endpoint": ("B", "endpoint may reach the internal network", "curl -s -o /dev/null -w '%{{http_code}}' {url}"),
+    "api_base": ("B", "api base may front an internal service", "curl -s -o /dev/null -w '%{{http_code}}' {url}"),
+    "secret_candidate": ("B", "candidate secret may unlock a crossing", "grep -o {value}"),
+    "sourcemap": ("B", "source map may leak internal paths", "curl -s {url}"),
+    "disallowed_path": ("B", "disallowed path may be unprotected", "curl -s -o /dev/null -w '%{{http_code}}' {url}"),
+    "html_comment": ("B", "comment mentions an internal path", "curl -s {url}"),
+    "txt_token": ("B", "verification token confirms domain control", "dig +short TXT {host}"),
+    "spf_include": ("B", "spf include reveals a mail provider", "dig +short TXT {host}"),
+    "xss_indicated": ("B", "reflected input may cross the login panel", "curl -s {url}"),
+}
+
+
+@dataclass(frozen=True)
+class Stages:
+    ip: str
+    recon: object
+    findings: tuple
+    resolution: object
+    topology: object
+
+
+def signals(recon, ip):
+    out = []
+    for page in recon.pages:
+        lowered = {key.lower(): value for key, value in page.headers.items()}
+        if "cf-ray" in lowered or "x-akamai-request-id" in lowered:
+            out.append("cf_ray_header")
+        if "x-cache" in lowered or "via" in lowered:
+            out.append("cdn_asn")
+    if recon.out_of_scope:
+        out.append("cname_to_cdn")
+    if recon.favicon_hash and len(recon.pages) > 1:
+        out.append("same_app_by_ip")
+    return list(dict.fromkeys(out))
+
+
+def raw_hypotheses(findings, ip):
+    raws = []
+    for index, finding in enumerate(findings):
+        entry = KIND_MAP.get(finding.kind)
+        if entry is None:
+            continue
+        klass, text, command = entry
+        raws.append({
+            "id": f"h-{finding.kind}-{index}",
+            "class": klass,
+            "target": ip,
+            "kind": finding.kind,
+            "weight": "supporting",
+            "executed": False,
+            "has_direct_observation": False,
+            "heuristic_only": True,
+            "source": finding.source or "analyze",
+            "hypothesis": f"{text}: {finding.value}",
+            "observation": f"{finding.kind} = {finding.value}",
+            "command": command.format(
+                value=finding.value, url=finding.source or finding.value, host=ip
+            ),
+            "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
+        })
+    return raws
+
+
+def collect(url, transport, resolver=None):
+    ip = resolve_host(url, resolver)
+    recon = visitor(transport, url)
+    text = "\n".join(page.body for page in recon.pages)
+    headers = recon.pages[0].headers if recon.pages else {}
+    findings = list(analyze(text, source=url))
+    if detect(text, headers).level == "login_panel_xss_indicated":
+        findings.append(Finding("xss_indicated", url, url))
+    resolution = resolve(signals(recon, ip))
+    a_signals = [f.value for f in findings if KIND_MAP.get(f.kind, ("B",))[0] == "A"]
+    b_signals = [f.value for f in findings if KIND_MAP.get(f.kind, ("B",))[0] == "B"]
+    return Stages(ip, recon, tuple(findings), resolution, classify_topology(a_signals, b_signals))
