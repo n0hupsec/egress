@@ -50,3 +50,4 @@
 | §17 reasoning | 23 | reasoning rendered in md |
 | §24 format | 23 | reasoning visible by default |
 | §19 interest | 24 | interest from real findings |
+| §27 immutability | 25 | hash recomputed after the translation |
