@@ -43,7 +43,7 @@ def _run(argv=()):
 def test_all_present_exits_0_with_full_matrix(all_ok):
     code, out = _run([TARGET])
     assert code == doctor.EXIT_OK
-    assert "todo presente" in out
+    assert "ninguna ausencia" in out
     for row in ROWS.values():
         assert row in out
 
