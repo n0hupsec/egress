@@ -36,3 +36,5 @@
 | §15 presupuesto | 13 | acciones con affects y tope |
 | §22 XSS estatico | 13 | uso del detector en el pipeline |
 | §18 veracidad | 14 | observacion directa en abierto |
+| §13 puertos por rol | 14 | sondeo de los puertos planificados |
+| §15 presupuesto | 14 | consumo por puerto emitido |
