@@ -53,6 +53,29 @@ def _header_lines(header: dict) -> list:
     return lines
 
 
+def _reasoning_lines(item, block, brief):
+    """SPEC §17 and §24: reasoning visible by default, collapsed by --brief."""
+    if brief:
+        return
+    razonamiento = item.get("razonamiento") or {}
+    for fact in razonamiento.get("observed") or []:
+        block.append(
+            f"    observed: {fact.get('text')} [{fact.get('src')} {fact.get('timestamp')}]"
+        )
+    for inference in razonamiento.get("inference") or []:
+        block.append(f"    inference: {inference}")
+    bridge = razonamiento.get("bridging_assumption")
+    if bridge:
+        block.append(f"    bridge: {bridge}")
+    change = razonamiento.get("what_would_change_it") or {}
+    if change.get("downgrade"):
+        block.append(f"    downgrade: {change['downgrade']}")
+    if change.get("upgrade"):
+        block.append(f"    upgrade: {change['upgrade']}")
+    for question in razonamiento.get("open_questions") or []:
+        block.append(f"    open: {question}")
+
+
 def _md_block(item: dict, *, green: bool, color: bool, candidate: bool,
               brief: bool = False) -> list:
     """One self-contained md block for an item.
@@ -83,6 +106,7 @@ def _md_block(item: dict, *, green: bool, color: bool, candidate: bool,
         block.append(f"    why_unverified: {item.get('why_unverified') or '-'}")
     if item.get("hypothesis") and not brief:
         block.append(f"    {item['hypothesis']}")
+    _reasoning_lines(item, block, brief)
     if item.get("command"):
         # last in the item: a real md code block — a blank line, then the command
         # line indented with exactly 4 spaces and a '$ ' prefix, never ANSI-wrapped.
