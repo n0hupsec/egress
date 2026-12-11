@@ -18,3 +18,5 @@
 | §4 barra de eficiencia | 08 | affects obligatorio y coste |
 | §15 presupuesto | 08 | topes por perfil, ráfagas y ventana de negativas |
 | §4 barra de eficiencia | 08 | affects obligatorio y coste |
+| §8 ANALYZE | 09 | extractores offline por kind |
+| §9 endurecimiento de fuentes | 09 | secretos, js_endpoint, hostnames |

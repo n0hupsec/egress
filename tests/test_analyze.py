@@ -1,0 +1,138 @@
+"""Ticket 09 - offline ANALYZE, one test per kind and per hardening rule."""
+import pathlib
+
+import pytest
+
+from egress.analyze import analyze, extract
+
+FIXTURES = pathlib.Path(__file__).parent / "fixtures"
+SIBLINGS = ("corp.example",)
+KINDS = (
+    "api_base",
+    "disallowed_path",
+    "html_comment",
+    "internal_hostname",
+    "js_endpoint",
+    "secret_candidate",
+    "sourcemap",
+    "spf_include",
+    "staging_hostname",
+    "txt_token",
+)
+
+
+def _fixture(name):
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+def _corpus():
+    return "\n".join(
+        _fixture(name)
+        for name in ("analyze_page.html", "analyze_app.js", "analyze_headers.txt")
+    )
+
+
+# --- acceptance 1: every kind has an extractor and a fixture -----------------
+@pytest.mark.parametrize("kind", KINDS)
+def test_each_kind_is_extracted(kind):
+    findings = analyze(_corpus(), siblings=SIBLINGS)
+    assert any(finding.kind == kind for finding in findings)
+
+
+def test_every_finding_carries_its_source():
+    findings = analyze("/api/v1/users", source="https://dmz.example/app.js")
+    assert findings[0].source == "https://dmz.example/app.js"
+
+
+# --- acceptance 2 and 3: secrets need a prefix or entropy, plus context ------
+def test_prefixed_secret_with_context_passes():
+    values = extract.secret_candidates('api_key = "AKIAABCDEFGHIJKLMNOP"')
+    assert "AKIAABCDEFGHIJKLMNOP" in values
+
+
+def test_prefixed_secret_without_context_fails():
+    assert extract.secret_candidates("AKIAABCDEFGHIJKLMNOP") == []
+
+
+def test_placeholder_is_discarded():
+    assert extract.secret_candidates('secret = "changeme1234567890"') == []
+
+
+def test_high_entropy_token_with_context_passes():
+    values = extract.secret_candidates('token: "9f8a7b6c5d4e3f2a1b0c"')
+    assert "9f8a7b6c5d4e3f2a1b0c" in values
+
+
+def test_low_entropy_token_with_context_fails():
+    assert extract.secret_candidates('key: "aaaaaaaaaaaaaaaaaaaa"') == []
+
+
+# --- acceptance 4: library paths -------------------------------------------
+def test_library_paths_are_discarded():
+    values = extract.js_endpoints(
+        "/node_modules/x/y.js /api/v1/users https://cdn.jsdelivr.net/a.js"
+    )
+    assert "/api/v1/users" in values
+    assert not any("node_modules" in value for value in values)
+    assert not any("jsdelivr" in value for value in values)
+
+
+def test_closing_tags_are_not_paths():
+    values = extract.js_endpoints("</body></html>")
+    assert values == []
+
+
+# --- acceptance 5: source maps ---------------------------------------------
+def test_sourcemap_is_extracted():
+    findings = analyze("//# sourceMappingURL=app.js.map")
+    assert [finding.value for finding in findings if finding.kind == "sourcemap"] == [
+        "app.js.map"
+    ]
+
+
+# --- acceptance 6: comments with a marker and a path -----------------------
+def test_comment_with_marker_and_path_yields_the_path():
+    findings = analyze("<!-- TODO mover /admin/export -->")
+    assert [finding.value for finding in findings if finding.kind == "html_comment"] == [
+        "/admin/export"
+    ]
+
+
+def test_comment_without_marker_is_ignored():
+    findings = analyze("<!-- solo texto -->")
+    assert [finding for finding in findings if finding.kind == "html_comment"] == []
+
+
+# --- acceptance 7: hostnames ------------------------------------------------
+def test_private_and_local_hosts_are_internal():
+    values = [value for _, value in extract.internal_hostnames("10.1.2.3 nas.local")]
+    assert "10.1.2.3" in values
+    assert "nas.local" in values
+
+
+def test_public_domain_is_not_internal():
+    values = [value for _, value in extract.internal_hostnames("www.example.com")]
+    assert "www.example.com" not in values
+
+
+def test_bare_host_needs_a_host_context():
+    assert [value for _, value in extract.internal_hostnames('host: "db01"')] == ["db01"]
+    assert extract.internal_hostnames("var prod = 1") == []
+
+
+def test_sibling_domain_is_internal_and_staging_is_marked():
+    values = extract.internal_hostnames("staging.corp.example", SIBLINGS)
+    assert values == [("staging_hostname", "staging.corp.example")]
+
+
+# --- acceptance 8: dedupe and stable order ---------------------------------
+def test_duplicates_collapse():
+    findings = analyze("/api/v1/users /api/v1/users")
+    assert [finding.value for finding in findings if finding.kind == "js_endpoint"] == [
+        "/api/v1/users"
+    ]
+
+
+def test_output_is_sorted_by_kind_then_value():
+    findings = analyze("/b /a host: \"x1\"")
+    assert list(findings) == sorted(findings, key=lambda f: (f.kind, f.value))
