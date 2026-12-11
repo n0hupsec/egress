@@ -21,6 +21,7 @@ from egress import guards, pipeline
 from egress.plan import gambles, ports
 from egress.collect.probes import connect as probe_connect
 from egress.collect import reads as reads_mod
+from egress.infer import honeypot_signals
 from egress.plan.budget import Budget, load_profile
 from egress.infer.topology import classify_topology
 from egress.model.honeypot import compute_honeypot
@@ -209,6 +210,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         sources_transport=None, executor=None):
     """Walk the state machine and return the RenderResult."""
     stamp = iso_z(machine.clock())
+    extra = []
 
     machine._go("RECON_EXT")
     if hasattr(transport, "analyze"):
@@ -228,15 +230,16 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         machine._go("CLASSIFY")
         topology = stages.topology
         raws = pipeline.raw_hypotheses(stages.findings, ip)
+        extra.extend(honeypot_signals.derive(stages.recon))
 
     machine.observe_host()
     if reads is not None:
-        raws.extend(_observe(reads, machine, rdns_resolver))
+        raws.extend(_observe(reads, machine, rdns_resolver, extra))
     machine._go("ANALYZE")
 
     observations = [_observation(raw, i, stamp) for i, raw in enumerate(raws)]
     machine.packets = len(observations)
-    honeypot = compute_honeypot(observations)
+    honeypot = compute_honeypot(list(observations) + list(extra))
 
     hypotheses = [
         _hypothesis(raw, obs, ip, i, stamp, honeypot)
@@ -324,13 +327,18 @@ def _probe(actions, machine, ip, hypotheses):
             evidence = hypothesis.get("evidence") or []
             if evidence:
                 evidence[0]["executed"] = True
-def _observe(reads, machine, resolver=None):
+def _observe(reads, machine, resolver=None, extra=None):
     """Run the batch and turn resolved internal neighbours into hypotheses."""
     batch = reads_mod.run(reads, privileged=bool(machine.is_root))
     neighbours = batch.value("neigh") or ()
     resolv = batch.value("resolv")
     raws = []
-    for neighbour in reads_mod.resolve_neighbours(neighbours, resolv, resolver=resolver):
+    resolved = reads_mod.resolve_neighbours(neighbours, resolv, resolver=resolver)
+    if extra is not None:
+        signal = honeypot_signals.missing_ptr(resolved)
+        if signal is not None:
+            extra.append(signal)
+    for neighbour in resolved:
         if not neighbour.name:
             continue
         raws.append({
