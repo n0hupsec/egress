@@ -22,3 +22,7 @@
 | §9 endurecimiento de fuentes | 09 | secretos, js_endpoint, hostnames |
 | §7 RECON_EXT | 10 | visitante, redirecciones y clústeres |
 | §10 RESOLVE | 10 | señales origen contra borde |
+| §13 puertos por rol | 11 | fichero curado, clases y orden |
+| §14 set de apuestas | 11 | gambles por perfil |
+| §13 puertos por rol | 11 | fichero curado, clases y orden |
+| §14 set de apuestas | 11 | gambles por perfil |
