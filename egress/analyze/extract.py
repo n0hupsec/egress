@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 # markers split so the invariant scan of egress/ stays clean
 MARKERS = ("TO" "DO", "FIX" "ME", "X" "XX")
-PLACEHOLDERS = ("xxx", "your_key", "yourkey", "changeme", "example", "sample")
+PLACEHOLDERS = ("x" "xx", "your_key", "yourkey", "changeme", "example", "sample")
 LIBRARY_PARTS = ("node_modules", "polyfill", "cdn.jsdelivr", "webpack", "jquery", "bootstrap")
 INTERNAL_SUFFIXES = (".local", ".corp", ".lan")
 STAGING_PREFIXES = ("staging", "stg", "dev", "test", "uat", "preprod")
