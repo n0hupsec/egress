@@ -20,6 +20,7 @@ from pathlib import Path
 from egress import guards, pipeline
 from egress.plan import gambles, ports
 from egress.collect.probes import connect as probe_connect
+from egress.collect import reads as reads_mod
 from egress.plan.budget import Budget, load_profile
 from egress.infer.topology import classify_topology
 from egress.model.honeypot import compute_honeypot
@@ -204,7 +205,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
     return hypothesis
 
 
-def run(url, *, machine, transport, fmt, color, brief=False, engagement=None):
+def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, reads=None, rdns_resolver=None):
     """Walk the state machine and return the RenderResult."""
     stamp = iso_z(machine.clock())
 
@@ -226,6 +227,8 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None):
         raws = pipeline.raw_hypotheses(stages.findings, ip)
 
     machine.observe_host()
+    if reads is not None:
+        raws.extend(_observe(reads, machine, rdns_resolver))
     machine._go("ANALYZE")
 
     observations = [_observation(raw, i, stamp) for i, raw in enumerate(raws)]
@@ -318,3 +321,28 @@ def _probe(actions, machine, ip, hypotheses):
             evidence = hypothesis.get("evidence") or []
             if evidence:
                 evidence[0]["executed"] = True
+def _observe(reads, machine, resolver=None):
+    """Run the batch and turn resolved internal neighbours into hypotheses."""
+    batch = reads_mod.run(reads, privileged=bool(machine.is_root))
+    neighbours = batch.value("neigh") or ()
+    resolv = batch.value("resolv")
+    raws = []
+    for neighbour in reads_mod.resolve_neighbours(neighbours, resolv, resolver=resolver):
+        if not neighbour.name:
+            continue
+        raws.append({
+            "id": f"h-rdns-{neighbour.ip}",
+            "class": "A",
+            "target": neighbour.ip,
+            "kind": "rdns",
+            "weight": "supporting",
+            "executed": False,
+            "has_direct_observation": False,
+            "heuristic_only": True,
+            "source": "rdns",
+            "hypothesis": f"vecino interno con nombre: {neighbour.name}",
+            "observation": f"neighbour {neighbour.ip} -> {neighbour.name}",
+            "command": f"getent hosts {neighbour.name}",
+            "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
+        })
+    return raws

@@ -22,6 +22,12 @@ KIND_MAP = {
     "xss_indicated": ("B", "reflected input may cross the login panel", "curl -s {url}"),
 }
 
+KIND_FOR = {
+    "internal_hostname": "dns_record",
+    "staging_hostname": "dns_record",
+    "xss_indicated": "html_comment",
+}
+
 
 @dataclass(frozen=True)
 class Stages:
@@ -58,7 +64,7 @@ def raw_hypotheses(findings, ip):
             "id": f"h-{finding.kind}-{index}",
             "class": klass,
             "target": ip,
-            "kind": finding.kind,
+            "kind": KIND_FOR.get(finding.kind, finding.kind),
             "weight": "supporting",
             "executed": False,
             "has_direct_observation": False,
