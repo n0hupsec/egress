@@ -45,3 +45,4 @@
 | §7 RECON_EXT | 17 | fuentes pasivas externas |
 | §9 endurecimiento de fuentes | 17 | filtro de lo recolectado |
 | §12 OBSERVE_HOST | 18 | lecturas y rDNS cableados |
+| §7 RECON_EXT | 19 | fuentes en el pipeline |
