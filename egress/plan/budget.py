@@ -1,4 +1,4 @@
-"""Packet budget, burst pacing and negative window (SPEC §4, §15; ticket 08).
+"""Packet budget, burst pacing and negative window (SPEC 4, 15; ticket 08).
 
 The clock is always injected, never read from the system, so the whole engine is
 deterministic under test.
@@ -57,9 +57,13 @@ def load_profile(path, name):
     if name not in profiles:
         raise ValueError(f"unknown profile: {name}")
     raw = profiles[name]
+    try:
+        budget = int(raw["budget"])
+    except KeyError:
+        raise ValueError(f"profile {name} has no budget") from None
     return Profile(
         name=name,
-        budget=int(raw["budget"]),
+        budget=budget,
         burst=int(raw.get("burst", 3)),
         burst_gap_s=int(raw.get("burst_gap_s", 20)),
         negatives=int(raw.get("negatives", 8)),
@@ -79,10 +83,10 @@ class Budget:
         self._negatives = []
 
     def total(self, role="unknown"):
-        if role == "unknown":
-            base = UNKNOWN_ROLE_TOTAL
-        elif self.confirm:
+        if self.confirm:
             base = CONFIRM_TOTAL
+        elif role == "unknown":
+            base = UNKNOWN_ROLE_TOTAL
         else:
             base = self.profile.budget
         return min(base, self.hard_cap)
@@ -93,18 +97,19 @@ class Budget:
             return max(1, math.floor(total * HONEYPOT_FACTOR))
         return total
 
+    def _prune(self, now):
+        window = self.profile.negatives_window_s
+        self._negatives = [stamp for stamp in self._negatives if now - stamp < window]
+
     def admit(self, now, role="unknown"):
         if self.used >= self.limit(role):
             return False, "budget exhausted"
+        self._prune(now)
         if self._burst and self._burst_at is not None:
             if now - self._burst_at >= self.profile.burst_gap_s:
                 self._burst = 0
         if self._burst >= self.profile.burst:
             return False, "burst full, wait between bursts"
-        self._negatives = [
-            stamp for stamp in self._negatives
-            if now - stamp < self.profile.negatives_window_s
-        ]
         if len(self._negatives) >= self.profile.negatives:
             return False, "too many negatives in the window"
         if self._burst == 0:
@@ -114,4 +119,5 @@ class Budget:
         return True, ""
 
     def record_negative(self, now):
+        self._prune(now)
         self._negatives.append(now)
