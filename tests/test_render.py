@@ -18,7 +18,7 @@ FIX = Path(__file__).parent / "fixtures"
 GREEN = json.loads((FIX / "render_green.json").read_text(encoding="utf-8"))
 
 
-# AC: verde solo en MAIN con observación directa y (señal o interés >=60)
+# AC: green only in MAIN with a direct observation and (signal or interest >=60)
 def test_green_rule():
     r = render(GREEN["main"], GREEN["candidates"], fmt="md")
     assert set(r.green_ids) == set(GREEN["expected_green"])

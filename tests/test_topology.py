@@ -17,7 +17,7 @@ FIX = Path(__file__).parent / "fixtures"
 CASES = json.loads((FIX / "topo_cases.json").read_text(encoding="utf-8"))["cases"]
 
 
-# AC: 1 señal A => A; 5 B y 0 A => B; 2 B => unknown; nunca B sin >=4;
+# AC: 1 A signal => A; 5 B and 0 A => B; 2 B => unknown; never B below 4;
 #     contradicción posterior baja a unknown
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
 def test_topology_classification(case):
@@ -27,7 +27,7 @@ def test_topology_classification(case):
     assert t.klass == case["expected_class"]
 
 
-# AC: nunca B sin >=4 señales
+# AC: never B below 4 signals
 @pytest.mark.parametrize("n", [0, 1, 2, 3])
 def test_never_B_below_four_signals(n):
     t = classify_topology([], ["b"] * n)
@@ -38,7 +38,7 @@ def test_four_B_is_B_boundary():
     assert classify_topology([], ["b"] * 4).klass == "B"
 
 
-# AC: unknown emite dos ramas separadas, nunca mezcladas
+# AC: unknown emits two separate branches, never mixed
 def test_unknown_emits_two_separate_branches():
     t = classify_topology([], ["b", "b"])
     assert t.klass == "unknown"

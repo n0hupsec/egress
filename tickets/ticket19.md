@@ -1,4 +1,4 @@
-# Ticket 19 — fuentes pasivas dentro de RECON_EXT
+# Ticket 19 — passive sources inside RECON_EXT
 
 SPEC: §7
 Tier: P1
@@ -8,17 +8,17 @@ Depends on: 17
 egress/pipeline.py, egress/app.py, tests/test_pipeline_sources.py
 
 ## Contract
-1. RECON_EXT lanza las fuentes pasivas antes del visitante y sin coste de paquetes.
-2. El ejecutor es inyectable desde app.run; sin el, las herramientas quedan degradadas.
-3. Los hostnames internos recolectados entran como hipotesis de clase A.
-4. Un fallo de fuente no rompe la corrida.
-5. El visitante sigue limitado a dos peticiones y corre despues.
-6. Sin transporte de fuentes el comportamiento no cambia.
+1. RECON_EXT launches the passive sources before the visitor and at no packet cost.
+2. The executor is injectable from app.run; without it the tools stay degraded.
+3. Harvested internal hostnames enter as class A hypotheses.
+4. A failing source does not break the run.
+5. The visitor stays capped at two requests and runs afterwards.
+6. Without a sources transport the behaviour does not change.
 
 ## Acceptance
-1. Las fuentes se llaman antes que el visitante.
-2. Sin ejecutor las herramientas quedan degradadas y no lanzan.
-3. Un hostname interno recolectado produce una hipotesis A.
-4. Una fuente que falla no impide el resto.
-5. El visitante no pasa de dos peticiones.
-6. Sin transporte de fuentes no hay llamadas extra.
+1. Sources are called before the visitor.
+2. Without an executor the tools stay degraded and do not raise.
+3. A harvested internal hostname produces an A hypothesis.
+4. A failing source does not prevent the rest.
+5. The visitor does not exceed two requests.
+6. Without a sources transport there are no extra calls.

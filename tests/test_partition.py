@@ -38,7 +38,7 @@ def _ids(items):
     return [i["id"] for i in items]
 
 
-# AC: MAIN rechaza evidencia solo heurística (and no-direct-obs / open-alternative go to candidates)
+# AC: MAIN rejects heuristic-only evidence (and no-direct-obs / open-alternative go to candidates)
 def test_partition_routes_main_and_candidates():
     p = partition(SPLIT["items"])
     assert _ids(p.main) == SPLIT["expected_main"]
@@ -79,7 +79,7 @@ def test_candidate_missing_why_unverified_is_rejected():
         partition(items)
 
 
-# AC: candidatas sin color
+# AC: candidates never coloured
 def test_candidates_are_never_color_eligible():
     p = partition(SPLIT["items"])
     for c in p.candidates:

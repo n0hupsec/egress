@@ -1,4 +1,4 @@
-# Ticket 09 — ANALYZE offline y endurecimiento de fuentes
+# Ticket 09 — offline ANALYZE and source hardening
 
 SPEC: §8, §9
 Tier: P1
@@ -9,25 +9,26 @@ egress/analyze/, tests/test_analyze.py, tests/fixtures/analyze_*.html,
 tests/fixtures/analyze_*.js, tests/fixtures/analyze_*.txt
 
 ## Contract
-1. Solo sobre HTML/JS en caché, cero paquetes.
-2. Extrae hostnames internos y de staging, bases de API, rutas de endpoint,
-   sourceMappingURL y source maps, comentarios HTML y marcadores de pendiente con ruta,
-   secretos candidatos, tokens de verificación TXT, includes de SPF y rutas en Disallow.
+1. Cached HTML/JS only, zero packets.
+2. Extracts internal and staging hostnames, API bases, endpoint paths, sourceMappingURL
+   and source maps, HTML comments and pending markers with a path, candidate secrets,
+   TXT verification tokens, SPF includes and Disallow paths.
 3. Kinds: js_endpoint, api_base, html_comment, sourcemap, secret_candidate, txt_token,
    spf_include, disallowed_path.
-4. Todo alimenta interés y open_questions; nada promueve por sí solo.
-5. secret_candidate exige prefijo conocido o entropía alta, Y token de contexto, Y no
-   ser placeholder.
-6. js_endpoint exige ruta o host bien formado y no ruta de librería.
-7. internal_hostname exige sin punto, o .local/.corp/.lan, o RFC1918, o dominio hermano.
-8. Un resultado se deduplica por kind y valor; el orden de salida es estable.
+4. Everything feeds interest and open_questions; nothing promotes on its own.
+5. secret_candidate requires a known prefix or high entropy, AND a context token, AND not
+   a placeholder.
+6. js_endpoint requires a well-formed path or host and not a library path.
+7. internal_hostname requires no dot, or .local/.corp/.lan, or RFC1918, or a sibling
+   domain.
+8. A result is deduplicated by kind and value; output order is stable.
 
 ## Acceptance
-1. Cada kind tiene su extractor y su fixture.
-2. Un secreto con prefijo y contexto pasa; sin contexto no.
-3. Un placeholder conocido se descarta.
-4. Ruta de librería (node_modules, cdn.jsdelivr, webpack) se descarta como js_endpoint.
-5. sourceMappingURL se extrae y su ruta se marca como sourcemap.
-6. Un comentario con marcador de pendiente y ruta cuenta como html_comment con esa ruta.
-7. Hostname RFC1918 y .local son internos; un dominio público no.
-8. Dos apariciones del mismo valor dejan un solo resultado.
+1. Every kind has its extractor and its fixture.
+2. A prefixed secret with context passes; without context it does not.
+3. A known placeholder is discarded.
+4. A library path (node_modules, cdn.jsdelivr, webpack) is discarded as js_endpoint.
+5. sourceMappingURL is extracted and its path marked as sourcemap.
+6. A comment with a pending marker and a path counts as html_comment with that path.
+7. An RFC1918 hostname and .local are internal; a public domain is not.
+8. Two occurrences of the same value leave a single result.

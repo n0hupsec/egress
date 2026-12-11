@@ -1,4 +1,4 @@
-# Ticket 15 — sonda real en la etapa PROBE
+# Ticket 15 — real probe in the PROBE stage
 
 SPEC: §13, §15, §18
 Tier: P2
@@ -8,18 +8,18 @@ Depends on: 14
 egress/app.py, tests/test_app_probe.py
 
 ## Contract
-1. PROBE solo corre con --confirm; sin confirm el estado pasa directo a SELECT.
-2. El presupuesto de la sonda se construye del perfil y del saldo actual; cada puerto
-   emitido lo consume y nunca baja de cero.
-3. Un puerto abierto marca `executed` en la primera evidencia de cada hipotesis afectada.
-4. Un puerto cerrado no marca nada.
-5. Una hipotesis no afectada no se marca.
-6. El reloj es el de la maquina, nunca el del sistema.
+1. PROBE only runs with --confirm; without confirm the state goes straight to SELECT.
+2. The probe budget is built from the profile and the current balance; every emitted port
+   consumes it and it never drops below zero.
+3. An open port marks `executed` on the first evidence of every affected hypothesis.
+4. A closed port marks nothing.
+5. An unaffected hypothesis is left untouched.
+6. The clock is the machine's, never the system's.
 
 ## Acceptance
-1. Sin confirm no hay sondeo y se llega a SELECT.
-2. Con confirm se sondea y el saldo baja exactamente lo emitido.
-3. Un abierto deja `executed` en verdadero en la evidencia afectada.
-4. Un cerrado deja `executed` en falso.
-5. Una hipotesis fuera de `affects` queda intacta.
-6. El saldo nunca queda negativo.
+1. Without confirm there is no probing and SELECT is reached.
+2. With confirm it probes and the balance drops exactly by what was emitted.
+3. An open port leaves `executed` true on the affected evidence.
+4. A closed port leaves `executed` false.
+5. A hypothesis outside `affects` is untouched.
+6. The balance never goes negative.

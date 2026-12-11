@@ -99,7 +99,7 @@ def test_comment_with_marker_and_path_yields_the_path():
 
 
 def test_comment_without_marker_is_ignored():
-    findings = analyze("<!-- solo texto -->")
+    findings = analyze("<!-- plain text -->")
     assert [finding for finding in findings if finding.kind == "html_comment"] == []
 
 
