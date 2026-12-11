@@ -4,6 +4,7 @@ import urllib.error
 
 from egress import app
 from egress.collect.transport import MAX_BODY, HttpTransport, Response
+from egress.state import Machine
 
 
 class _Response:
@@ -17,7 +18,9 @@ class _Response:
         return self.url
 
     def read(self, size=None):
-        return self.body if size is None else self.body[:size]
+        chunk = self.body if size is None else self.body[:size]
+        self.body = self.body[len(chunk):]
+        return chunk
 
     def __enter__(self):
         return self
@@ -75,6 +78,13 @@ def test_body_is_capped():
 
 def test_real_name_resolves_to_the_http_transport():
     assert isinstance(app.load_transport("real"), HttpTransport)
+
+def test_real_transport_binds_the_interface():
+    assert app.load_transport("real", iface="eth0").iface == "eth0"
+
+def test_machine_keeps_the_resolved_interface():
+    machine = Machine(is_root=True, iface="eth0", has_route=True)
+    assert machine.iface == "eth0"
 
 
 def test_fake_name_still_resolves_to_the_double():
