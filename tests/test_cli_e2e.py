@@ -267,6 +267,19 @@ def test_run_report_only_is_default_path():
     assert "PROBE" not in [state for state, _ in machine.timeline]
 
 
+# --- acceptance: SPEC ?23 thin notice when MAIN < 3 and candidates exist -----
+def test_thin_main_notice_is_rendered_in_md():
+    code, out, _ = _run_cli([URL])
+    assert code == 0
+    assert "main list thin, review candidates" in out
+
+
+def test_thin_main_notice_is_present_in_json():
+    code, out, _ = _run_cli([URL, "--format", "json"])
+    assert code == 0
+    assert json.loads(out)["notice"] == "main list thin, review candidates"
+
+
 # --- acceptance 11: no print( in the CLI source ------------------------------
 def test_cli_source_has_no_print_call():
     source = Path(cli.__file__).read_text(encoding="utf-8")

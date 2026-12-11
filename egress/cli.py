@@ -85,7 +85,9 @@ def main(argv=None):
             budget=args.budget,
             is_root=_root_flag(),
         )
-        # --profile and --ref are stored only (ticket 07a contract 3).
+        # --profile and --ref are stored only (ticket 07a contract 3). They are
+        # configuration, set after construction and therefore outside the panic
+        # snapshot: reverting the machine must not drop them.
         machine.profile = args.profile
         machine.engagement_ref = args.ref
         transport = app.load_transport(args.transport)
