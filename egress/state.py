@@ -8,6 +8,7 @@ Report-only by default; --confirm enables PROBE. Budget 0 at PROBE jumps to SELE
 injectable so tests never sleep.
 """
 import copy
+import time
 
 from egress import guards
 
@@ -22,7 +23,7 @@ class Machine:
                  is_root=None, iface=None, has_route=None):
         # None resolves from reality (SPEC §5); tests stub the resolvers.
         guards.ensure_runtime(is_root, iface, has_route)  # E_NOT_ROOT / E_NO_ROUTE
-        self.clock = clock if clock is not None else (lambda: 0.0)
+        self.clock = clock if clock is not None else time.time
         self.confirm = confirm
         self.force = force
         self.budget = budget
