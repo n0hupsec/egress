@@ -1,0 +1,208 @@
+"""Doctor: runtime prerequisites and degradation matrix (SPEC §5, §25; ticket 07c).
+
+Checks root, usable interface, default route, gau, waybackurls, curl_cffi, the
+artifact directory permissions and DNS resolution of the target. One line per
+check, no colour off a TTY, no network beyond the DNS resolution itself.
+
+Exit: 0 everything present, 1 something degrading is missing, 2 something
+essential is missing.
+"""
+import importlib.util
+import os
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+from typing import NamedTuple
+
+EXIT_OK = 0
+EXIT_DEGRADED = 1
+EXIT_MISSING = 2
+
+GREEN = "\x1b[32m"
+RED = "\x1b[31m"
+YELLOW = "\x1b[33m"
+RESET = "\x1b[0m"
+
+ARTIFACTS_ENV = "EGRESS_ARTIFACTS"
+ARTIFACTS_DEFAULT = "artifacts"
+_ROUTE_PATH = "/proc/net/route"
+
+
+class Check(NamedTuple):
+    name: str
+    essential: bool
+    run: object
+    loss: str
+
+
+def _check_root(target=None):
+    if not hasattr(os, "geteuid"):
+        return True, "no euid on this platform, root not enforced"
+    euid = os.geteuid()
+    if euid == 0:
+        return True, f"euid {euid}"
+    return False, f"euid {euid}, run as root"
+
+
+def _check_iface(target=None):
+    try:
+        names = [name for _, name in socket.if_nameindex()]
+    except OSError as exc:
+        return False, f"cannot list interfaces: {exc}"
+    if not names:
+        return False, "no interface"
+    return True, ", ".join(names)
+
+
+def _check_route(target=None):
+    if not os.path.exists(_ROUTE_PATH):
+        return True, f"no {_ROUTE_PATH}, route not checked"
+    try:
+        with open(_ROUTE_PATH, encoding="ascii") as handle:
+            rows = handle.read().splitlines()[1:]
+    except OSError as exc:
+        return False, f"cannot read {_ROUTE_PATH}: {exc}"
+    for row in rows:
+        cols = row.split()
+        if len(cols) > 1 and cols[1] == "00000000":
+            return True, f"default via {cols[0]}"
+    return False, "no default route"
+
+
+def _version(name):
+    try:
+        proc = subprocess.run(
+            [name, "--version"], capture_output=True, text=True, timeout=5
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    lines = (proc.stdout or proc.stderr or "").strip().splitlines()
+    return lines[0].strip() if lines else ""
+
+
+def _binary(name):
+    path = shutil.which(name)
+    if not path:
+        return False, "not found in PATH"
+    version = _version(name)
+    return True, path + (f" ({version})" if version else "")
+
+
+def _check_gau(target=None):
+    return _binary("gau")
+
+
+def _check_waybackurls(target=None):
+    return _binary("waybackurls")
+
+
+def _check_curl_cffi(target=None):
+    if importlib.util.find_spec("curl_cffi") is None:
+        return False, "module not importable"
+    try:
+        import curl_cffi
+    except Exception as exc:  # noqa: BLE001 - any import failure is the finding
+        return False, f"import failed: {exc}"
+    return True, str(getattr(curl_cffi, "__version__", "present"))
+
+
+def _artifacts_dir():
+    return os.environ.get(ARTIFACTS_ENV) or ARTIFACTS_DEFAULT
+
+
+def _check_artifacts(target=None):
+    path = _artifacts_dir()
+    if not os.path.isdir(path):
+        return False, f"{path} missing"
+    if not os.access(path, os.W_OK):
+        return False, f"{path} not writable"
+    if os.name == "nt":
+        return True, path
+    mode = stat.S_IMODE(os.stat(path).st_mode)
+    if mode & 0o750 != 0o750:
+        return False, f"{path} mode {mode:o}, want 0750"
+    return True, f"{path} mode {mode:o}"
+
+
+def _host(target):
+    rest = target.split("://", 1)[-1]
+    return rest.split("/", 1)[0].split(":", 1)[0]
+
+
+def _check_dns(target=None):
+    if not target:
+        return True, "no target given, skipped"
+    host = _host(target)
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError as exc:
+        return False, f"{host}: {exc}"
+    addrs = sorted({info[4][0] for info in infos})
+    return True, f"{host} -> {', '.join(addrs[:3])}"
+
+
+def _checks(target=None):
+    """Built per call so tests can patch the individual checks."""
+    return [
+        Check("root", True, _check_root,
+              "sin root: sin OBSERVE_HOST completo, sin SO_BINDTODEVICE y sin UDP"),
+        Check("iface", True, _check_iface,
+              "sin iface: sin CLASSIFY por segunda interfaz y sin ruta forzada"),
+        Check("route", True, _check_route,
+              "sin ruta por defecto: sin salida, RESOLVE se queda en pasivo"),
+        Check("gau", False, _check_gau, "recon_ext degradado a DNS y Wayback"),
+        Check("waybackurls", False, _check_waybackurls,
+              "recon_ext degradado a gau y DNS"),
+        Check("curl_cffi", False, _check_curl_cffi,
+              "sin JA3, p pierde la huella"),
+        Check("artifacts", True, _check_artifacts,
+              "sin artefactos: sin cache de HTML/JS, ANALYZE se queda en cero"),
+        Check("dns", True, _check_dns,
+              "sin DNS del target: sin RESOLVE, solo cache"),
+    ]
+
+
+def _mark(ok, essential, color):
+    if ok:
+        return f"{GREEN}ok{RESET}" if color else "ok"
+    if essential:
+        return f"{RED}FALTA{RESET}" if color else "FALTA"
+    return f"{YELLOW}DEGRADA{RESET}" if color else "DEGRADA"
+
+
+def main(argv=None, out=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    out = sys.stdout if out is None else out
+    color = out.isatty() and "--no-color" not in argv
+    args = [arg for arg in argv if arg != "--no-color"]
+    target = args[0] if args else None
+
+    results = [(check, *check.run(target)) for check in _checks(target)]
+
+    missing = degraded = 0
+    for check, ok, detail in results:
+        out.write(f"{_mark(ok, check.essential, color)} {check.name}: {detail}\n")
+        if not ok:
+            if check.essential:
+                missing += 1
+            else:
+                degraded += 1
+
+    out.write("\nmatriz de degradacion\n")
+    for check, ok, _ in results:
+        out.write(f"{'  ' if ok else '! '}{check.name}: {check.loss}\n")
+
+    if missing:
+        out.write(f"\n{len(results)} comprobaciones, {missing} imprescindibles ausentes\n")
+        return EXIT_MISSING
+    if degraded:
+        out.write(f"\n{len(results)} comprobaciones, {degraded} degradadas\n")
+        return EXIT_DEGRADED
+    out.write(f"\n{len(results)} comprobaciones, todo presente\n")
+    return EXIT_OK
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
