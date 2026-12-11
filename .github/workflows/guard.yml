@@ -1,0 +1,40 @@
+name: guard
+on:
+  pull_request:
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: hash del SPEC
+        shell: pwsh
+        run: |
+          $t = [IO.File]::ReadAllText("$PWD/SPEC.md")
+          $t = $t -replace [string][char]13, ''
+          $t = $t -replace [string][char]0xFEFF, ''
+          $t = $t -replace '(?m)^hash:.*$', 'hash:'
+          $tmp = [IO.Path]::GetTempFileName()
+          [IO.File]::WriteAllText($tmp, $t)
+          $got = (Get-FileHash $tmp -Algorithm SHA256).Hash.ToLower()
+          $want = ((Get-Content "$PWD/SPEC.sha256" -Raw) -replace [string][char]0xFEFF, '').Trim().Split()[0].ToLower()
+          Write-Host "esperado: $want"
+          Write-Host "obtenido: $got"
+          if ($want -ne $got) { throw "hash del SPEC no coincide" }
+          "hash ok"
+      - name: SPEC y tickets solo con etiqueta spec-change
+        shell: pwsh
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          $changed = (git diff --name-only "origin/${{ github.base_ref }}...HEAD") -join "`n"
+          if ($changed -match '(?m)^(SPEC\.md|tickets/)') {
+            if (",$env:LABELS," -notmatch ',spec-change,') {
+              throw "toca SPEC.md o tickets/ sin la etiqueta spec-change"
+            }
+            "spec tocado, etiqueta presente"
+          }
+      - name: TRACE bidireccional
+        shell: pwsh
+        run: ./tools/trace_check.ps1
