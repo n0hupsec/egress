@@ -200,7 +200,7 @@ def main(argv=None, out=None):
     if degraded:
         out.write(f"\n{len(results)} comprobaciones, {degraded} degradadas\n")
         return EXIT_DEGRADED
-    out.write(f"\n{len(results)} comprobaciones, todo presente\n")
+    out.write(f"\n{len(results)} comprobaciones, ninguna ausencia\n")
     return EXIT_OK
 
 
