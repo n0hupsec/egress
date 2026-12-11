@@ -46,3 +46,5 @@
 | §9 endurecimiento de fuentes | 17 | filtro de lo recolectado |
 | §12 OBSERVE_HOST | 18 | lecturas y rDNS cableados |
 | §7 RECON_EXT | 19 | fuentes en el pipeline |
+| §21 honeypot | 20 | senales derivadas de datos |
+| §21 honeypot | 20 | senales derivadas de datos |
