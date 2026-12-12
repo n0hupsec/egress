@@ -122,6 +122,19 @@ def raw_hypotheses(findings, ip):
     return raws
 
 
+def _dedupe(findings):
+    """One finding per (kind, value); the same path on two pages is one row."""
+    seen = set()
+    out = []
+    for finding in findings:
+        key = (finding.kind, finding.value)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(finding)
+    return out
+
+
 def collect(url, transport, resolver=None, sources_transport=None, executor=None):
     ip = resolve_host(url, resolver)
     findings = []
@@ -136,6 +149,7 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
     findings.extend(analyze(text, source=url))
     if detect(text, headers).level == "login_panel_xss_indicated":
         findings.append(Finding("xss_indicated", url, url))
+    findings = _dedupe(findings)
     resolution = resolve(signals(recon, ip))
     a_signals = [f.value for f in findings if KIND_MAP.get(f.kind, ("B",))[0] == "A"]
     b_signals = [f.value for f in findings if KIND_MAP.get(f.kind, ("B",))[0] == "B"]

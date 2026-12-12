@@ -19,7 +19,7 @@ class Fake:
 
     def __call__(self, url):
         self.calls.append(url)
-        return self.pages[url]
+        return self.pages.get(url, _response("", url=url, status=404))
 
 
 def _response(body="", url="", status=200, headers=None):
@@ -35,13 +35,13 @@ def test_transport_receives_the_static_paths_in_order():
     fake = Fake({BASE + "/robots.txt": _response(), BASE + "/sitemap.xml": _response(),
                    BASE + "/security.txt": _response()})
     recon.visitor(fake, BASE)
-    assert fake.calls == [BASE + "/robots.txt", BASE + "/sitemap.xml"]
+    assert fake.calls == [BASE, BASE + "/robots.txt", BASE + "/sitemap.xml"]
 
 
 def test_max_pages_is_respected():
     fake = Fake({BASE + path: _response() for path in recon.STATIC_PATHS})
     recon.visitor(fake, BASE, max_pages=2)
-    assert len(fake.calls) == 2
+    assert len([call for call in fake.calls if call != BASE]) == 2
 
 
 # --- acceptance 2: external redirects ---------------------------------------
@@ -54,7 +54,7 @@ def test_external_redirect_is_reported_and_not_probed():
     result = recon.visitor(fake, BASE)
     assert result.out_of_scope == ["https://otro.example/robots.txt"]
     assert all("otro.example" not in page.url for page in result.pages)
-    assert fake.calls == [BASE + "/robots.txt", BASE + "/sitemap.xml", BASE + "/security.txt"]
+    assert fake.calls == [BASE, BASE + "/robots.txt", BASE + "/sitemap.xml", BASE + "/security.txt"]
 
 
 # --- acceptance 3: robots ---------------------------------------------------

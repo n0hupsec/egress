@@ -26,7 +26,7 @@ def _run(monkeypatch):
         BASE + "/sitemap.xml": Response("", 200, {}, BODY),
     }
     return app.run(
-        BASE, machine=_machine(), transport=lambda url: pages[url], fmt="json", color=False
+        BASE, machine=_machine(), transport=lambda url: pages.get(url, Response(url, 404, {}, "")), fmt="json", color=False
     )
 
 

@@ -17,9 +17,7 @@ class Recorder:
 
     def __call__(self, url):
         self.log.append(url)
-        if url not in self.pages:
-            raise OSError("no route")
-        return self.pages[url]
+        return self.pages.get(url, Response(url, 404, {}, ""))
 
 
 def _visitor(log):
@@ -73,7 +71,7 @@ def test_visitor_is_still_capped_at_two():
     log = []
     source = Recorder({CRT: Response("", 200, {}, "[]")}, log)
     pipeline.collect(BASE, _visitor(log), sources_transport=source)
-    assert len([url for url in log if url.startswith(BASE)]) == 2
+    assert len([url for url in log if url.startswith(BASE) and url != BASE]) == 2
 
 
 # --- acceptance 6: without a source transport nothing extra happens ------

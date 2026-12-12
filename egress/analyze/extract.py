@@ -7,6 +7,7 @@ from dataclasses import dataclass
 MARKERS = ("TO" "DO", "FIX" "ME", "X" "XX")
 PLACEHOLDERS = ("x" "xx", "your_key", "yourkey", "changeme", "example", "sample")
 LIBRARY_PARTS = ("node_modules", "polyfill", "cdn.jsdelivr", "webpack", "jquery", "bootstrap")
+NOISE_PARTS = ("schemas", "w3.org", "sitemaps.org", "purl.org")
 INTERNAL_SUFFIXES = (".local", ".corp", ".lan")
 STAGING_PREFIXES = ("staging", "stg", "dev", "test", "uat", "preprod")
 MAX_VALUE = 200
@@ -162,7 +163,8 @@ def js_endpoints(text):
         out.append(path)
     for match in re.finditer(r"""https?://[^\s"'<>]+""", text):
         url = match.group(0)
-        if any(part in url.lower() for part in LIBRARY_PARTS):
+        low = url.lower()
+        if any(part in low for part in LIBRARY_PARTS + NOISE_PARTS):
             continue
         out.append(url)
     return out
