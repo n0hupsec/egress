@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.1
 frozen: 2026-12-11
-hash: 8d5839cfde5f7983c877b63d5cb49f1ec9fb61281c26e16371968a78c8d79a1e
+hash: 0b1cda17a087ad69c4c1d2341fed6ad01a96c1ee51df0bcc8a276679fda5ccdf
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -32,6 +32,12 @@ range sweeps. No full nuclei. No brute force.
 Root on the auditor machine (E_NOT_ROOT at INIT). Target: the host resolved from the URL.
 SO_BINDTODEVICE with interface and route verification (E_NO_ROUTE). Artefacts in a 0750
 directory.
+
+The auditor runs on a jump box inside the perimeter, one hop from the DMZ edge, not on the
+internet. That position is the product: it needs to see the edge from the inside and it
+needs local reads that require root (ARP table, listening sockets, routing table). From
+outside you get the same page and lose the neighbour and route context that turns a
+finding into a hypothesis. No sensor, no agent, no credentials.
 
 ## §5.x Exit code mapping
 | class                | exit | meaning                                      |
