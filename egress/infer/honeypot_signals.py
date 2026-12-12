@@ -65,8 +65,8 @@ def missing_ptr(neighbours):
 def derive(recon, neighbours=()):
     out = []
     for candidate in (
-        catch_all(recon.pages),
-        missing_etag(recon.pages),
+        catch_all(list(recon.pages) + list(getattr(recon, "not_found", ()))),
+        missing_etag(list(recon.pages) + list(getattr(recon, "not_found", ()))),
         missing_ptr(neighbours),
     ):
         if candidate is not None:
