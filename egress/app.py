@@ -240,7 +240,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         guards.ensure_select_viable(ordered, machine.force)
     machine.enter_probe(actions)
     if machine.state == "PROBE":
-        _probe(actions, machine, ip, hypotheses)
+        _probe(actions, machine, ip, hypotheses, honeypot)
         machine.select(ordered)
 
     header = build_header(
@@ -284,7 +284,7 @@ def _actions(hypotheses, machine):
     for gamble in gambles.gambles(getattr(machine, "profile", "cloud")):
         actions.append({"id": f"gamble-{gamble.kind}", "affects": ids[:3], "path": gamble.path})
     return actions
-def _probe(actions, machine, ip, hypotheses):
+def _probe(actions, machine, ip, hypotheses, honeypot):
     """Run the confirmed ports through the budget and mark what opened."""
     entries = [
         ports.PortEntry(port=action["port"], cost=1, klass="web", proto=action["proto"])
@@ -295,11 +295,12 @@ def _probe(actions, machine, ip, hypotheses):
         load_profile(_OPSEC, getattr(machine, "profile", "cloud")),
         confirm=machine.confirm,
         hard_cap=max(1, machine.budget),
+        honeypot=getattr(honeypot, "level", "unknown"),
     )
     results, _ = probe_connect.scan(
         entries, ip, budget, clock=machine.clock, confirm=machine.confirm
     )
-    machine.budget = max(0, machine.budget - budget.used)
+    machine.spent += budget.used
     opened = {result.port for result in results if result.status == "open"}
     for action in actions:
         if action.get("port") not in opened:

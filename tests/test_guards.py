@@ -180,7 +180,7 @@ def test_no_sleep_in_state_or_guards_source():
 # --- Fix 6 [06]: panic from snapshot ------------------------------------------
 # A new mutable attribute outside this set trips the guardian test and must be named.
 EXPECTED_MACHINE_ATTRS = {
-    "clock", "confirm", "force", "budget", "state", "report", "iface",
+    "clock", "confirm", "force", "budget", "spent", "state", "report", "iface",
     "observe_window", "closed", "panicked", "timeline", "_snapshot",
 }
 # Operational keys compared against the snapshot after panic (panicked/closed are

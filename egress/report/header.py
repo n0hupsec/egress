@@ -69,11 +69,12 @@ def build_header(machine, target, ip, topology, honeypot, engagement, *,
     if budget_total.is_integer():
         budget_total = int(budget_total)
     packets = int(getattr(machine, "packets", 0) or 0)
+    spent = int(getattr(machine, "spent", 0) or 0)
     return {
         "target": str(target),
         "ip": str(ip),
         "profile": str(getattr(machine, "profile", "")),
-        "budget_used": 0,  # packet accounting lands with ticket 08
+        "budget_used": spent,
         "budget_total": budget_total,
         "packets": packets,
         "forensic": forensic(packets, budget_total),
