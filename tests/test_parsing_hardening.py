@@ -176,3 +176,8 @@ def test_domain_directive_is_a_search_list():
 def test_mount_escapes_are_decoded():
     mounts = parse_mounts("/dev/sda1 /mnt/my\\040disk ext4 rw 0 0\n")
     assert mounts[0].path == "/mnt/my disk"
+
+def test_absolute_and_relative_same_path_are_one_row():
+    text = '<a href="/admin">x</a><loc>https://dmz.example/admin</loc>'
+    values = [f.value for f in extract.analyze(text) if f.kind == "js_endpoint"]
+    assert len(values) == 1
