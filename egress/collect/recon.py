@@ -55,6 +55,7 @@ class ReconResult:
     disallow: list = field(default_factory=list)
     favicon_hash: str = ""
     not_found: list = field(default_factory=list)
+    cert_sans: tuple = ()
 
 
 def _host(url):
@@ -68,6 +69,8 @@ def _fetch(transport, url, base_host, result):
     except transport_mod.TransportError as exc:
         result.failed.append(f"{url}: {exc}")
         return None
+    if getattr(response, "tls", ()):
+        result.cert_sans = tuple(sorted(set(result.cert_sans) | set(response.tls)))
     final = response.url or url
     if _host(final) and _host(final) != base_host:
         result.out_of_scope.append(final)
