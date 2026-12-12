@@ -242,6 +242,14 @@ def test_unclassified_error_is_exit_1_without_traceback(monkeypatch):
     _one_line_error(err, "E_GENERIC")
 
 
+
+
+def test_negative_budget_is_a_usage_error(capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.main([URL, "--budget", "-5", "--transport", "fake"])
+    assert exc.value.code == 2
+    assert "budget" in capsys.readouterr().err
+
 # --- run() wiring: states, order of stages, report-only default --------------
 def test_run_walks_full_state_path_with_confirm(monkeypatch):
     monkeypatch.setattr(app.probe_connect, "scan", lambda *a, **k: ((), ()))
