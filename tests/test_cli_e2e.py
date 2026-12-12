@@ -292,7 +292,7 @@ import re
 from types import SimpleNamespace
 
 ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-RANKS = {"V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
+RANKS = {"unknown": -1, "none": -1, "V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
 
 
 def _json(argv):

@@ -68,9 +68,9 @@ def visitor(transport, base_url, max_pages=VISITOR_MAX):
         if fetched >= max_pages:
             break
         page = _fetch(transport, urljoin(base_url, path), base_host, result)
-        fetched += 1
         if page is None:
             continue
+        fetched += 1
         if path == "/robots.txt":
             result.disallow.extend(DISALLOW_RE.findall(page.body))
         elif path == "/favicon.ico":

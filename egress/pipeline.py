@@ -1,4 +1,5 @@
 """Stage orchestration from real sources (SPEC §6, §7, §8, §10; ticket 13)."""
+import shlex
 from dataclasses import dataclass
 
 from egress.analyze import Finding, analyze
@@ -75,6 +76,19 @@ def signals(recon, ip):
     return list(dict.fromkeys(out))
 
 
+def _target(finding):
+    """The URL a command must hit: the value when it is a path, else the source."""
+    value = finding.value
+    if value.startswith("/"):
+        parts = urlsplit(finding.source or "")
+        if parts.netloc:
+            return f"{parts.scheme}://{parts.netloc}{value}"
+        return value
+    if value.startswith("http"):
+        return value
+    return finding.source or value
+
+
 def raw_hypotheses(findings, ip):
     raws = []
     for index, finding in enumerate(findings):
@@ -88,14 +102,19 @@ def raw_hypotheses(findings, ip):
             "target": ip,
             "kind": KIND_FOR.get(finding.kind, finding.kind),
             "weight": "supporting",
+            "ruled_out": False,
             "executed": False,
+            "source_strength": "weak",
+            "basis": "inference",
             "has_direct_observation": False,
             "heuristic_only": True,
             "source": finding.source or "analyze",
             "hypothesis": f"{text}: {finding.value}",
             "observation": f"{finding.kind} = {finding.value}",
             "command": command.format(
-                value=finding.value, url=finding.source or finding.value, host=ip
+                value=shlex.quote(finding.value),
+                url=shlex.quote(_target(finding)),
+                host=shlex.quote(ip),
             ),
             "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
             **_interest_inputs(finding.kind, finding.value),

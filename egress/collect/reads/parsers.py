@@ -37,9 +37,9 @@ def parse_id(text):
 
 def parse_routes(text):
     out = []
-    for line in text.splitlines()[1:]:
+    for line in text.splitlines():
         cols = line.split()
-        if len(cols) < 4:
+        if len(cols) < 4 or cols[0].lower() == "iface":
             continue
         try:
             out.append(Route(
@@ -87,7 +87,9 @@ def parse_neigh(text):
         if not match:
             continue
         mac = match.group(3)
-        if mac == "00:00:00:00:00:00":
+        if mac.lower() == "00:00:00:00:00:00":
+            continue
+        if any(int(part) > 255 for part in match.group(1).split(".")):
             continue
         out.append(Neighbour(
             ip=match.group(1), mac=mac, iface=match.group(4), flags=match.group(2)
@@ -130,7 +132,7 @@ def parse_resolv(text):
             continue
         key, rest = cols[0], cols[1:]
         if key == "nameserver":
-            nameservers.extend(rest)
+            nameservers.extend(token.split("#", 1)[0] for token in rest)
         elif key == "search":
             search.extend(rest)
         elif key == "options":
