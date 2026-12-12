@@ -27,6 +27,7 @@ the same as not executed.
 ## Usage
 
     egress https://dmz.example
+python3 -m egress https://dmz.example   # without installing the script
     egress https://dmz.example --format json --brief
     egress https://dmz.example --confirm --profile onprem_ngfw
     python -m egress.doctor https://dmz.example
