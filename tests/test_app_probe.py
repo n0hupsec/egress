@@ -32,7 +32,7 @@ def _action(port, affects):
 
 
 def _scan(status="open"):
-    def scan(entries, host, budget, clock=None, confirm=False):
+    def scan(entries, host, budget, clock=None, confirm=False, role=None):
         results = []
         for entry in entries:
             admitted, _ = budget.admit(clock(), "unknown")
@@ -111,7 +111,7 @@ def test_budget_never_goes_negative(monkeypatch):
 def test_probe_entries_use_the_action_ports(monkeypatch):
     seen = {}
 
-    def scan(entries, host, budget, clock=None, confirm=False):
+    def scan(entries, host, budget, clock=None, confirm=False, role=None):
         seen["ports"] = [entry.port for entry in entries]
         return (), ()
 
