@@ -136,3 +136,11 @@ def test_duplicates_collapse():
 def test_output_is_sorted_by_kind_then_value():
     findings = analyze("/b /a host: \"x1\"")
     assert list(findings) == sorted(findings, key=lambda f: (f.kind, f.value))
+
+
+def test_a_long_plain_word_is_not_a_hostname():
+    assert ("internal_hostname", "operationssorter") not in extract.internal_hostnames("host: operationssorter")
+
+
+def test_a_short_bare_host_with_context_is_kept():
+    assert ("internal_hostname", "jump") in extract.internal_hostnames("host: jump")
