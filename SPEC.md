@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.1
 frozen: 2026-12-11
-hash: e86ba1fa3d29c35f8dad0b77ec3c181ff6b6d75510a3fa3fa880f13c861eb4a8
+hash: 8d5839cfde5f7983c877b63d5cb49f1ec9fb61281c26e16371968a78c8d79a1e
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -195,7 +195,7 @@ binaries and licences. doctor verifies binaries, interface and degradation matri
 always with -duc. GPLv3. No unjustified Python dependencies.
 
 ## §26 Structure
-egress/{cli.py,app.py,pipeline.py,doctor.py,state.py,guards.py,errors.py,model/,
+egress/{cli.py,__main__.py,app.py,pipeline.py,doctor.py,state.py,guards.py,errors.py,model/,
 collect/,analyze/,infer/,plan/,report/}, data/, tests/fixtures/, tools/, examples/
 
 ## §27 Immutability
