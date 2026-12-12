@@ -1,5 +1,5 @@
 
-**English** | [Spanish](https://translate.google.com/translate?sl=en&tl=es&u=https%3A%2F%2Fgithub.com%2Fn0hupsec%2Fegress%2Fblob%2Fmain%2FREADME.md)
+**English** | [Español](README.es.md)
 
 A black-box advisor for DMZ egress paths. You give it one URL at the DMZ edge.
 It reads what the edge exposes, turns that into falsifiable hypotheses about
