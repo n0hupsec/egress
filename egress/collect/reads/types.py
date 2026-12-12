@@ -16,6 +16,7 @@ class Route:
     destination: str
     gateway: str
     flags: int
+    mask: str = ""
 
 
 @dataclass(frozen=True)

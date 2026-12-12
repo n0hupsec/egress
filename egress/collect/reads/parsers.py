@@ -1,4 +1,5 @@
 """Parsers for the OBSERVE_HOST reads. Every one raises ValueError on garbage."""
+import ipaddress
 import re
 
 from egress.collect.reads.types import (
@@ -21,11 +22,25 @@ _SOCKET_RE = re.compile(
 )
 
 
+_ESCAPES = (("\\134", "\\"), ("\\040", " "), ("\\011", "\t"), ("\\012", "\n"))
+
+
 def _addr(hexaddr):
+    """Kernel hex to a printable address; 4 bytes is IPv4, 16 is IPv6."""
     raw = bytes.fromhex(hexaddr)
     if len(raw) == 4:
         return ".".join(str(byte) for byte in reversed(raw))
-    return ":".join(raw[offset:offset + 4][::-1].hex() for offset in range(0, 16, 4))
+    if len(raw) != 16:
+        raise ValueError(f"address is {len(raw)} bytes, want 4 or 16")
+    words = (raw[offset:offset + 4][::-1] for offset in range(0, 16, 4))
+    return str(ipaddress.IPv6Address(b"".join(words)))
+
+
+def _unescape(value):
+    """Undo the octal escapes /proc/mounts writes for space, tab and newline."""
+    for escape, char in _ESCAPES:
+        value = value.replace(escape, char)
+    return value
 
 
 def parse_id(text):
@@ -39,7 +54,7 @@ def parse_routes(text):
     out = []
     for line in text.splitlines():
         cols = line.split()
-        if len(cols) < 4 or cols[0].lower() == "iface":
+        if len(cols) < 8 or cols[0].lower() == "iface":
             continue
         try:
             out.append(Route(
@@ -47,6 +62,7 @@ def parse_routes(text):
                 destination=_addr(cols[1]),
                 gateway=_addr(cols[2]),
                 flags=int(cols[3], 16),
+                mask=_addr(cols[7]),
             ))
         except ValueError:
             continue
@@ -132,8 +148,8 @@ def parse_resolv(text):
             continue
         key, rest = cols[0], cols[1:]
         if key == "nameserver":
-            nameservers.extend(token.split("#", 1)[0] for token in rest)
-        elif key == "search":
+            nameservers.extend(rest)
+        elif key in ("search", "domain"):
             search.extend(rest)
         elif key == "options":
             options.extend(rest)
@@ -148,7 +164,12 @@ def parse_mounts(text):
         cols = line.split()
         if len(cols) < 4:
             continue
-        out.append(Mount(device=cols[0], path=cols[1], fstype=cols[2], options=cols[3]))
+        out.append(Mount(
+            device=_unescape(cols[0]),
+            path=_unescape(cols[1]),
+            fstype=_unescape(cols[2]),
+            options=_unescape(cols[3]),
+        ))
     if not out:
         raise ValueError("no mounts")
     return tuple(out)
