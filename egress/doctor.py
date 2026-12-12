@@ -87,8 +87,17 @@ def _version(name):
     return lines[0].strip() if lines else ""
 
 
+BINARY_DIRS = (
+    "/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin",
+    "/sbin", "/bin", "/root/go/bin",
+)
+
+
 def _binary(name):
-    path = shutil.which(name)
+    search = os.pathsep.join(
+        [os.environ.get("PATH", "")] + list(BINARY_DIRS)
+    )
+    path = shutil.which(name, path=search)
     if not path:
         return False, "not found in PATH"
     version = _version(name)

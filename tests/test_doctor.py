@@ -119,20 +119,20 @@ def test_no_colour_off_tty(all_ok):
 
 # --- individual checks -------------------------------------------------------
 def test_binary_present(monkeypatch):
-    monkeypatch.setattr(doctor.shutil, "which", lambda n: f"/usr/bin/{n}")
+    monkeypatch.setattr(doctor.shutil, "which", lambda n, path=None: f"/usr/bin/{n}")
     monkeypatch.setattr(doctor, "_version", lambda n: "1.2.3")
     ok, detail = doctor._check_gau()
     assert ok and "1.2.3" in detail
 
 
 def test_binary_missing(monkeypatch):
-    monkeypatch.setattr(doctor.shutil, "which", lambda n: None)
+    monkeypatch.setattr(doctor.shutil, "which", lambda n, path=None: None)
     ok, detail = doctor._check_gau()
     assert not ok and "PATH" in detail
 
 
 def test_curl_cffi_missing(monkeypatch):
-    monkeypatch.setattr(doctor.importlib.util, "find_spec", lambda n: None)
+    monkeypatch.setattr(doctor.importlib.util, "find_spec", lambda n, path=None: None)
     ok, detail = doctor._check_curl_cffi()
     assert not ok and "not importable" in detail
 
@@ -261,3 +261,16 @@ def test_artifacts_dir_is_created(monkeypatch, tmp_path):
     assert target.is_dir()
     if os.name != "nt":
         assert target.stat().st_mode & 0o777 == 0o750
+
+
+def test_the_standard_directories_are_searched_without_a_path(monkeypatch):
+    seen = {}
+
+    def fake_which(name, path=None):
+        seen["path"] = path
+        return None
+
+    monkeypatch.setattr("egress.doctor.shutil.which", fake_which)
+    monkeypatch.setenv("PATH", "")
+    doctor._binary("gau")
+    assert "/usr/local/bin" in seen["path"]
