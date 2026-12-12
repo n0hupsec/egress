@@ -107,9 +107,46 @@ def test_token_containing_example_survives():
     )
 
 
-def test_ambiguous_extension_host_is_kept():
-    found = extract.internal_hostnames("api.internal.txt")
-    assert ("internal_hostname", "api.internal.txt") in found
+def test_extension_suffix_is_not_internal():
+    assert extract.internal_hostnames("app.config.json") == []
+
+
+def test_ms_inside_items_is_not_a_token():
+    assert extract.txt_tokens("items=ABCDEFGHIJK") == []
+
+
+def test_include_outside_spf_is_not_a_record():
+    assert extract.spf_includes("include:jquery.min.js") == []
+
+
+def test_token_word_inside_the_value_is_not_context():
+    assert extract.secret_candidates("aB3kE9qR2tY7tokenX") == []
+
+
+def test_stripe_prefixed_key_survives_the_underscore():
+    assert "sk_test_0000000000000000" in extract.secret_candidates(
+        'api_key = "sk_test_0000000000000000"'
+    )
+
+
+def test_spaced_h_is_not_a_context_cue():
+    assert extract.internal_hostnames('h = "prod"') == []
+
+
+def test_octets_above_255_are_not_private():
+    assert extract.internal_hostnames("10.999.1.1") == []
+
+
+def test_trailing_punctuation_leaves_the_endpoint():
+    assert extract.js_endpoints("see https://api.example.com/v1.") == [
+        "https://api.example.com/v1"
+    ]
+
+
+def test_sibling_match_ignores_case():
+    assert ("internal_hostname", "db.corp.example") in extract.internal_hostnames(
+        "db.Corp.Example", ("Corp.Example",)
+    )
 
 
 def test_real_file_names_are_still_dropped():
