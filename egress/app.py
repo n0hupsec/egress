@@ -240,6 +240,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
     degraded = []
 
     machine._go("RECON_EXT")
+    recon = None
     if hasattr(transport, "analyze"):
         ip = transport.resolve(url)
         machine._go("RESOLVE")
@@ -252,6 +253,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         stages = pipeline.collect(
             url, transport, sources_transport=sources_transport, executor=executor
         )
+        recon = stages.recon
         ip = stages.ip
         machine._go("RESOLVE")
         machine._go("CLASSIFY")
@@ -292,13 +294,25 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
 
     machine._go("PLAN")
     actions = _actions(ordered, machine)
+    detail = ""
+    if recon is not None:
+        detail = (
+            f" ({len(getattr(recon, 'pages', ()))} pages, "
+            f"{len(getattr(recon, 'failed', ()))} fetch failures)"
+        )
     if not machine.confirm or machine.budget <= 0:
         # enter_probe() jumps to SELECT without running its guard.
-        guards.ensure_select_viable(ordered, machine.force)
+        detail = ""
+        if recon is not None:
+            detail = (
+                f" ({len(recon.pages)} pages, {len(recon.failed)} fetch failures)"
+            )
+        guards.ensure_select_viable(ordered, machine.force, detail)
     machine.enter_probe(actions)
     if machine.state == "PROBE":
         _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations, degraded)
         ordered = order_hypotheses(hypotheses)
+        guards.ensure_select_viable(ordered, machine.force, detail)
         machine.select(ordered)
 
     parts = partition(ordered)
