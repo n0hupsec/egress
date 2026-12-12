@@ -1,5 +1,7 @@
 """RECON_EXT as a visitor, zero packets (SPEC §7; ticket 10)."""
 import hashlib
+
+from egress.collect import transport as transport_mod
 import re
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit
@@ -41,6 +43,7 @@ class Page:
 class ReconResult:
     pages: list = field(default_factory=list)
     out_of_scope: list = field(default_factory=list)
+    failed: list = field(default_factory=list)
     disallow: list = field(default_factory=list)
     favicon_hash: str = ""
 
@@ -50,7 +53,11 @@ def _host(url):
 
 
 def _fetch(transport, url, base_host, result):
-    response = transport(url)
+    try:
+        response = transport(url)
+    except transport_mod.TransportError as exc:
+        result.failed.append(f"{url}: {exc}")
+        return None
     final = response.url or url
     if _host(final) and _host(final) != base_host:
         result.out_of_scope.append(final)
