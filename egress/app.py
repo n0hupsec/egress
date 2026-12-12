@@ -39,8 +39,14 @@ from egress.report.partition import partition
 from egress.report.render import render
 
 _VERACITY_RANK = {"V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
+_PATH_KINDS = frozenset({"disallowed_path", "api_base", "sourcemap", "html_comment"})
 _DATA = Path(__file__).resolve().parent.parent / "data" / "ports_by_role.yaml"
 _OPSEC = Path(__file__).resolve().parent.parent / "data" / "opsec.yaml"
+_PORT_ROLE = {
+    port: role
+    for role, ports_ in ports.load_roles(_DATA).items()
+    for port in ports_
+}
 
 
 def load_transport(name, iface=None):
@@ -183,6 +189,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
         "heuristic_only": bool(raw.get("heuristic_only")),
         "alternatives_unresolved": int(raw.get("alternatives_unresolved", 0) or 0),
         "signal": raw.get("signal"),
+        "kind": observation.kind,
     }
     if not eligible:
         hypothesis["why_unverified"] = str(
@@ -288,20 +295,32 @@ def _actions(hypotheses, machine):
         syn=getattr(machine, "syn", False),
         all_ports=getattr(machine, "all_ports", False),
     )
-    actions = [
-        {
+    actions = []
+    for entry in plan.entries:
+        action = {
             "id": f"probe-{entry.port}",
-            "affects": ids[:3],
             "port": entry.port,
             "proto": entry.proto,
             "cost": entry.cost,
             "klass": entry.klass,
         }
-        for entry in plan.entries
-    ]
+        action["affects"] = _affects(action, hypotheses, ids)
+        actions.append(action)
     for gamble in gambles.gambles(getattr(machine, "profile", "cloud")):
-        actions.append({"id": f"gamble-{gamble.kind}", "affects": ids[:3], "path": gamble.path})
+        action = {"id": f"gamble-{gamble.kind}", "path": gamble.path}
+        action["affects"] = _affects(action, hypotheses, ids)
+        actions.append(action)
     return actions
+
+
+def _affects(action, hypotheses, ids):
+    """Which hypotheses an action can move (SPEC 4); the first three are the fallback."""
+    if "port" in action:
+        role = _PORT_ROLE.get(action["port"])
+        matched = [h["id"] for h in hypotheses if role and h.get("role") == role]
+    else:
+        matched = [h["id"] for h in hypotheses if h.get("kind") in _PATH_KINDS]
+    return matched or ids[:3]
 def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, observations=()):
     """Run the confirmed ports through the budget and mark what opened."""
     entries = [
@@ -394,6 +413,11 @@ def _observe(reads, machine, resolver=None, extra=None):
     batch = reads_mod.run(reads, privileged=bool(machine.is_root))
     neighbours = batch.value("neigh") or ()
     resolv = batch.value("resolv")
+    machine.open_ports = tuple(sorted({
+        entry.local_port
+        for entry in (batch.value("sockets") or ())
+        if entry.state == "0A"
+    }))
     raws = []
     resolved = reads_mod.resolve_neighbours(neighbours, resolv, resolver=resolver)
     if extra is not None:
