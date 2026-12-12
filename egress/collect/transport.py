@@ -26,6 +26,7 @@ class Response:
     headers: dict
     body: str = ""
     truncated: bool = False
+    raw: bytes = b""
 
 
 def _open_socket(host, port, timeout, iface):
@@ -179,6 +180,7 @@ class HttpTransport:
                     dict(response.headers),
                     _decode(raw, response.headers.get("Content-Encoding")),
                     truncated,
+                    raw,
                 )
         except urllib.error.HTTPError as exc:
             try:
@@ -189,6 +191,7 @@ class HttpTransport:
                     dict(exc.headers or {}),
                     _decode(raw, (exc.headers or {}).get("Content-Encoding")),
                     truncated,
+                    raw,
                 )
             finally:
                 exc.close()

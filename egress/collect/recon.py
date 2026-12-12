@@ -1,10 +1,10 @@
-"""RECON_EXT as a visitor, zero packets (SPEC §7; ticket 10)."""
+"""RECON_EXT as a visitor, zero packets (SPEC 7; ticket 10)."""
 import hashlib
-
-from egress.collect import transport as transport_mod
 import re
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit
+
+from egress.collect import transport as transport_mod
 
 VISITOR_MAX = 2
 STATIC_PATHS = (
@@ -15,6 +15,10 @@ STATIC_PATHS = (
     "/.well-known/security.txt",
     "/favicon.ico",
 )
+VOLATILE_HEADERS = frozenset({
+    "date", "set-cookie", "expires", "age", "x-cache", "cf-ray", "via",
+    "server-timing", "last-modified", "etag",
+})
 DISALLOW_RE = re.compile(r"(?im)^\s*Disallow:\s*(\S+)")
 TITLE_RE = re.compile(r"(?is)<title>(.*?)</title>")
 NAME_HINTS = (
@@ -31,12 +35,14 @@ NAME_HINTS = (
 )
 
 
-@dataclass(frozen=True)
+@dataclass
 class Page:
     url: str
     status: int
     headers: dict
     body: str
+    raw: bytes = b""
+    favicon: str = ""
 
 
 @dataclass
@@ -49,7 +55,8 @@ class ReconResult:
 
 
 def _host(url):
-    return urlsplit(url).netloc.lower()
+    """Scope is the domain, never the port (SPEC 7)."""
+    return urlsplit(url).hostname or ""
 
 
 def _fetch(transport, url, base_host, result):
@@ -62,39 +69,55 @@ def _fetch(transport, url, base_host, result):
     if _host(final) and _host(final) != base_host:
         result.out_of_scope.append(final)
         return None
-    page = Page(final, response.status, dict(response.headers), response.body)
+    page = Page(final, response.status, dict(response.headers), response.body, response.raw)
     result.pages.append(page)
     return page
 
 
+def _absorb(requested, page, result):
+    """Read the special statics; the final URL decides, not the requested one."""
+    path = urlsplit(page.url).path or requested
+    if path.endswith("/robots.txt"):
+        result.disallow.extend(DISALLOW_RE.findall(page.body))
+    elif path.endswith("/favicon.ico") and page.status == 200:
+        result.favicon_hash = hashlib.sha256(page.raw).hexdigest()[:16]
+        for other in result.pages:
+            other.favicon = result.favicon_hash
+
+
 def visitor(transport, base_url, max_pages=VISITOR_MAX):
+    """The target itself plus at most max_pages static assets (SPEC 7)."""
     base_host = _host(base_url)
     result = ReconResult()
-    _fetch(transport, base_url, base_host, result)
+    root = _fetch(transport, base_url, base_host, result)
+    seen = set()
+    if root is not None:
+        _absorb("/", root, result)
+        seen.add(urlsplit(root.url).path)
     fetched = 0
     for path in STATIC_PATHS:
         if fetched >= max_pages:
             break
-        target = urljoin(base_url, path)
-        if target in {page.url for page in result.pages}:
-            continue
-        page = _fetch(transport, target, base_host, result)
-        if page is None:
+        if path in seen:
             continue
         fetched += 1
-        if path == "/robots.txt":
-            result.disallow.extend(DISALLOW_RE.findall(page.body))
-        elif path == "/favicon.ico":
-            result.favicon_hash = hashlib.sha256(
-                page.body.encode("utf-8", "surrogateescape")
-            ).hexdigest()[:16]
+        page = _fetch(transport, urljoin(base_url, path), base_host, result)
+        if page is not None:
+            _absorb(path, page, result)
+            seen.add(path)
     return result
 
 
 def fingerprint(page):
+    """Favicon, title and a stable header signature (SPEC 7)."""
     match = TITLE_RE.search(page.body)
     title = match.group(1).strip() if match else ""
-    return (title, ",".join(f"{name}={value}" for name, value in sorted(page.headers.items())))
+    stable = ",".join(
+        f"{name}={value}"
+        for name, value in sorted(page.headers.items())
+        if name.lower() not in VOLATILE_HEADERS
+    )
+    return (title, stable, page.favicon)
 
 
 def cluster(pages):
@@ -112,11 +135,17 @@ def representatives(pages):
 
 
 def score_name(host):
-    label = host.split(".")[0].lower()
-    score = sum(weight for hint, weight in NAME_HINTS if hint in label)
+    """Every label counts, and a hint must be a whole segment of it."""
+    labels = host.lower().split(".")[:-1]
+    score = 0
+    for label in labels:
+        segments = [part for part in re.split(r"[-_0-9]+", label) if part]
+        score += sum(weight for hint, weight in NAME_HINTS if hint in segments)
     return score + max(0, 10 - 2 * host.count("."))
 
 
 def rank_subdomains(hosts, limit=20):
-    ordered = sorted(set(hosts), key=lambda host: (-score_name(host), host))
+    ordered = sorted(
+        {host.lower() for host in hosts}, key=lambda host: (-score_name(host), host)
+    )
     return ordered[:limit], ordered[limit:]
