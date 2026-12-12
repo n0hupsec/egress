@@ -83,3 +83,37 @@ def test_scan_passes_the_role_to_admit():
     entries = [PortEntry(port=9, proto="tcp", cost=1, klass="gate")]
     scan(entries, "h", _Recorder(), clock=lambda: 0.0, connect=lambda *a: None, role="db")
     assert seen == ["db"]
+
+# --- second pass: profile validation, role normalisation, negatives cap ------
+def test_a_scalar_profile_is_a_value_error(tmp_path):
+    path = tmp_path / "opsec.yaml"
+    path.write_text("profiles:\n  cloud: nope\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="not a block"):
+        load_profile(path, "cloud")
+
+
+def test_a_zero_burst_is_rejected(tmp_path):
+    path = tmp_path / "opsec.yaml"
+    path.write_text("profiles:\n  cloud:\n    budget: 10\n    burst: 0\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="burst"):
+        load_profile(path, "cloud")
+
+
+def test_a_missing_role_is_the_unknown_total():
+    assert Budget(_profile()).total(None) == 6
+
+
+def test_the_honeypot_level_is_case_insensitive():
+    assert Budget(_profile(), honeypot="HIGH").limit("web") == 6
+
+
+def test_a_zero_burst_profile_does_not_deadlock():
+    ok, _ = Budget(_profile(burst=0)).admit(0.0, "web")
+    assert ok
+
+
+def test_negatives_do_not_grow_past_the_cap():
+    budget = Budget(_profile(negatives=2))
+    for stamp in (0.0, 1.0, 2.0, 3.0):
+        budget.record_negative(stamp)
+    assert len(budget._negatives) == 2
