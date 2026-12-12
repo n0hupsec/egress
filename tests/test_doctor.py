@@ -223,3 +223,14 @@ def test_dns_failure(monkeypatch):
 def test_dns_skipped_without_target():
     ok, detail = doctor._check_dns(None)
     assert ok and "skipped" in detail
+def test_many_interfaces_are_summarised(monkeypatch):
+    import socket
+
+    from egress import doctor
+
+    monkeypatch.setattr(
+        socket, "if_nameindex", lambda: [(index, f"eth{index}") for index in range(8)]
+    )
+    ok, detail = doctor._check_iface()
+    assert ok
+    assert detail.endswith("(+4 more)")

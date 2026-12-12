@@ -53,7 +53,10 @@ def _check_iface(target=None):
         return False, f"cannot list interfaces: {exc}"
     if not names:
         return False, "no interface"
-    return True, ", ".join(names)
+    shown = ", ".join(names[:4])
+    if len(names) > 4:
+        shown += f" (+{len(names) - 4} more)"
+    return True, shown
 
 
 def _check_route(target=None):
