@@ -37,8 +37,8 @@ Python 3.11 o superior. Sin dependencias de terceros.
     cd egress
     python3 -m egress --help
 
-`--transport` vale `fake` por defecto, un doble de fixture pensado para tests y
-demos. Contra un objetivo real se pasa `--transport real`.
+`--transport` vale `real` por defecto. `--transport fake` cambia a un doble de
+fixture para tests y demos, que no necesita red.
 
 ## El modelo de confianza
 

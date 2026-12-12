@@ -37,8 +37,8 @@ Python 3.11 or newer. No third-party packages.
     cd egress
     python3 -m egress --help
 
-`--transport` defaults to `fake`, a fixture double meant for tests and demos.
-Against a real target pass `--transport real`.
+`--transport` defaults to `real`. `--transport fake` swaps in a fixture double for
+tests and demos, which needs no network.
 
 ## The trust model
 
