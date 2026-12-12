@@ -174,8 +174,6 @@ every pull request.
 
 ## Known limits
 
-- The TLS chain is not captured yet, so certificate SANs are not used as
-  evidence.
 - Honeypot bands are arithmetic over local signals. They have not been
   validated against a live NGFW.
 - The lab proves the decision path end to end on one machine; it does not
