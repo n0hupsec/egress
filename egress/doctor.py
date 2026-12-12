@@ -53,10 +53,12 @@ def _check_iface(target=None):
         return False, f"cannot list interfaces: {exc}"
     if not names:
         return False, "no interface"
-    shown = ", ".join(names[:4])
-    if len(names) > 4:
-        shown += f" (+{len(names) - 4} more)"
-    return True, shown
+    from egress import guards
+
+    usable = guards._real_iface()
+    if not usable:
+        return False, f"only loopback among {len(names)} interfaces"
+    return True, f"{usable} of {len(names)} interfaces"
 
 
 def _check_route(target=None):
@@ -118,7 +120,12 @@ def _artifacts_dir():
 def _check_artifacts(target=None):
     path = _artifacts_dir()
     if not os.path.isdir(path):
-        return False, f"{path} missing"
+        try:
+            os.makedirs(path, mode=0o750, exist_ok=True)
+            os.chmod(path, 0o750)
+        except OSError as exc:
+            return False, f"{path} missing and cannot be created: {exc}"
+        return True, f"{path} created 0750"
     if not os.access(path, os.W_OK):
         return False, f"{path} not writable"
     if os.name == "nt":

@@ -182,7 +182,7 @@ def test_artifacts_ok(monkeypatch, tmp_path):
 def test_artifacts_missing(monkeypatch, tmp_path):
     monkeypatch.setenv(doctor.ARTIFACTS_ENV, str(tmp_path / "nope"))
     ok, detail = doctor._check_artifacts()
-    assert not ok and "missing" in detail
+    assert ok and "created" in detail
 
 
 @pytest.mark.skipif(os.name == "nt", reason="mode bits are synthetic on Windows")
@@ -223,14 +223,41 @@ def test_dns_failure(monkeypatch):
 def test_dns_skipped_without_target():
     ok, detail = doctor._check_dns(None)
     assert ok and "skipped" in detail
-def test_many_interfaces_are_summarised(monkeypatch):
+def test_iface_names_the_usable_interface(monkeypatch):
     import socket
 
-    from egress import doctor
+    from egress import doctor, guards
 
     monkeypatch.setattr(
         socket, "if_nameindex", lambda: [(index, f"eth{index}") for index in range(8)]
     )
+    monkeypatch.setattr(guards, "_real_iface", lambda: "eth0")
     ok, detail = doctor._check_iface()
     assert ok
-    assert detail.endswith("(+4 more)")
+    assert detail.startswith("eth0")
+
+
+def test_only_loopback_is_missing(monkeypatch):
+    import socket
+
+    from egress import doctor, guards
+
+    monkeypatch.setattr(socket, "if_nameindex", lambda: [(1, "lo")])
+    monkeypatch.setattr(guards, "_real_iface", lambda: None)
+    ok, detail = doctor._check_iface()
+    assert ok is False
+    assert "loopback" in detail
+
+
+def test_artifacts_dir_is_created(monkeypatch, tmp_path):
+    import os
+
+    from egress import doctor
+
+    target = tmp_path / "artifacts"
+    monkeypatch.setenv(doctor.ARTIFACTS_ENV, str(target))
+    ok, detail = doctor._check_artifacts()
+    assert ok is True
+    assert target.is_dir()
+    if os.name != "nt":
+        assert target.stat().st_mode & 0o777 == 0o750
