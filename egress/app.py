@@ -16,7 +16,9 @@ input dict, the honeypot exactly once over the target, and a "high" honeypot
 scales the probabilities and caps veracity at V2.
 """
 import importlib.util
+from dataclasses import replace
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
 from egress import guards, pipeline
 from egress.plan import gambles, ports
@@ -104,22 +106,25 @@ def _cap_veracity(grade, honeypot):
     return grade
 
 
+def _interest_inputs(raw):
+    return {
+        "base": int(raw.get("base", 0) or 0),
+        "role": str(raw.get("role") or "unknown"),
+        "name_hints": int(raw.get("name_hints", 0) or 0),
+        "signal": raw.get("signal"),
+        "pivot": bool(raw.get("pivot")),
+        "criticality": bool(raw.get("criticality")),
+        "intel": int(raw.get("intel", 0) or 0),
+        "blast_radius": str(raw.get("blast_radius") or "low"),
+        "has_shell": bool(raw.get("has_shell", True)),
+        "has_direct_observation": bool(raw.get("has_direct_observation")),
+    }
+
+
 def _interest(raw, honeypot):
-    return compute_interest(
-        {
-            "base": int(raw.get("base", 0) or 0),
-            "role": str(raw.get("role") or "unknown"),
-            "name_hints": int(raw.get("name_hints", 0) or 0),
-            "signal": raw.get("signal"),
-            "pivot": bool(raw.get("pivot")),
-            "criticality": bool(raw.get("criticality")),
-            "intel": int(raw.get("intel", 0) or 0),
-            "blast_radius": str(raw.get("blast_radius") or "low"),
-            "honeypot": getattr(honeypot, "level", "unknown"),
-            "has_shell": bool(raw.get("has_shell", True)),
-            "has_direct_observation": bool(raw.get("has_direct_observation")),
-        }
-    )
+    inputs = _interest_inputs(raw)
+    inputs["honeypot"] = getattr(honeypot, "level", "unknown")
+    return compute_interest(inputs)
 
 
 def _hypothesis(raw, observation, ip, index, stamp, honeypot):
@@ -165,6 +170,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
         "confidence": str(raw.get("confidence") or "low"),
         "veracity": grade,
         "interest": _interest(raw, honeypot),
+        "interest_inputs": _interest_inputs(raw),
         "cost": dict(raw.get("cost") or {"packets": 0}),
         "blast_radius": str(raw.get("blast_radius") or "low"),
         "requires": list(raw.get("requires") or []),
@@ -221,7 +227,6 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
     machine._go("ANALYZE")
 
     observations = [_observation(raw, i, stamp) for i, raw in enumerate(raws)]
-    machine.packets = len(observations)
     honeypot = compute_honeypot(list(observations) + list(extra))
 
     hypotheses = [
@@ -240,7 +245,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         guards.ensure_select_viable(ordered, machine.force)
     machine.enter_probe(actions)
     if machine.state == "PROBE":
-        _probe(actions, machine, ip, hypotheses, honeypot)
+        _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations)
         machine.select(ordered)
 
     header = build_header(
@@ -269,25 +274,42 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
 
 def _actions(hypotheses, machine):
     """Port list plus gambles, every action carrying affects (SPEC §4)."""
-    role = hypotheses[0]["role"] if hypotheses else "unknown"
+    role = next(
+        (h.get("role") for h in hypotheses if h.get("role") not in (None, "", "unknown")),
+        "unknown",
+    )
     ids = [hypothesis["id"] for hypothesis in hypotheses]
-    plan = ports.build(_DATA, role, confirm=machine.confirm)
+    plan = ports.build(
+        _DATA,
+        role,
+        open_ports=getattr(machine, "open_ports", ()),
+        confirm=machine.confirm,
+        syn=getattr(machine, "syn", False),
+        all_ports=getattr(machine, "all_ports", False),
+    )
     actions = [
         {
             "id": f"probe-{entry.port}",
             "affects": ids[:3],
             "port": entry.port,
             "proto": entry.proto,
+            "cost": entry.cost,
+            "klass": entry.klass,
         }
         for entry in plan.entries
     ]
     for gamble in gambles.gambles(getattr(machine, "profile", "cloud")):
         actions.append({"id": f"gamble-{gamble.kind}", "affects": ids[:3], "path": gamble.path})
     return actions
-def _probe(actions, machine, ip, hypotheses, honeypot):
+def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, observations=()):
     """Run the confirmed ports through the budget and mark what opened."""
     entries = [
-        ports.PortEntry(port=action["port"], cost=1, klass="web", proto=action["proto"])
+        ports.PortEntry(
+            port=action["port"],
+            cost=int(action.get("cost", 1)),
+            klass=str(action.get("klass", "web")),
+            proto=action["proto"],
+        )
         for action in actions
         if "port" in action
     ]
@@ -297,20 +319,68 @@ def _probe(actions, machine, ip, hypotheses, honeypot):
         hard_cap=max(1, machine.budget),
         honeypot=getattr(honeypot, "level", "unknown"),
     )
+    role = next(
+        (h.get("role") for h in hypotheses if h.get("role") not in (None, "", "unknown")),
+        "unknown",
+    )
     results, _ = probe_connect.scan(
-        entries, ip, budget, clock=machine.clock, confirm=machine.confirm
+        entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
     )
     machine.spent += budget.used
+    gamble_hits = _gambles(actions, machine, url, transport, hypotheses, observations, honeypot)
+    executed = [result for result in results if result.status != "skipped"]
+    machine.packets = len(executed) + gamble_hits
     opened = {result.port for result in results if result.status == "open"}
+    if opened:
+        machine.open_ports = tuple(sorted(set(machine.open_ports) | opened))
     for action in actions:
-        if action.get("port") not in opened:
+        if action.get("port") in opened:
+            _confirm(action, machine, hypotheses, observations, honeypot)
+
+
+def _gambles(actions, machine, url, transport, hypotheses, observations, honeypot):
+    """The SPEC 14 betting set: paths that cost no budget and answer a lot."""
+    if transport is None or not url:
+        return 0
+    parts = urlsplit(url)
+    origin = f"{parts.scheme}://{parts.netloc}"
+    hits = 0
+    for action in actions:
+        if "path" not in action:
             continue
-        for hypothesis in hypotheses:
-            if hypothesis["id"] not in action["affects"]:
-                continue
-            evidence = hypothesis.get("evidence") or []
-            if evidence:
-                evidence[0]["executed"] = True
+        try:
+            response = transport(urljoin(origin, action["path"]))
+        except Exception:  # noqa: BLE001 - a dead gamble is not a run failure
+            continue
+        if response.status != 200 or not response.body:
+            continue
+        hits += 1
+        _confirm(action, machine, hypotheses, observations, honeypot)
+    return hits
+
+
+def _confirm(action, machine, hypotheses, observations, honeypot):
+    """Mark the affected evidence and re-grade it."""
+    for index, hypothesis in enumerate(hypotheses):
+        if hypothesis["id"] not in action.get("affects", ()):
+            continue
+        evidence = hypothesis.get("evidence") or []
+        if evidence:
+            evidence[0]["executed"] = True
+        if index < len(observations):
+            _regrade(hypothesis, observations[index], honeypot)
+
+
+def _regrade(hypothesis, observation, honeypot):
+    """A confirmation moves the grade: the alternative is ruled out (SPEC 18)."""
+    confirmed = replace(observation, executed=True, ruled_out=True)
+    hypothesis["veracity"] = _cap_veracity(
+        compute_veracity([confirmed]).grade, honeypot
+    )
+    inputs = dict(hypothesis.get("interest_inputs") or {})
+    inputs["has_direct_observation"] = True
+    inputs["honeypot"] = getattr(honeypot, "level", "unknown")
+    hypothesis["interest"] = compute_interest(inputs)
 def _observe(reads, machine, resolver=None, extra=None):
     """Run the batch and turn resolved internal neighbours into hypotheses."""
     batch = reads_mod.run(reads, privileged=bool(machine.is_root))

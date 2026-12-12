@@ -54,6 +54,9 @@ def test_syn_method_is_marked():
     assert ports.build(DATA, "web", syn=True).method == "syn"
 
 
-def test_unknown_role_raises():
-    with pytest.raises(ValueError):
-        ports.load_role(DATA, "nope")
+def test_unknown_role_falls_back_to_unknown():
+    assert len(ports.load_role(DATA, "nope")) == ports.UNKNOWN_COUNT
+
+
+def test_all_ports_lifts_the_unknown_cap():
+    assert len(ports.load_role(DATA, "nope", all_ports=True)) == len(ports.load_roles(DATA)["unknown"])
