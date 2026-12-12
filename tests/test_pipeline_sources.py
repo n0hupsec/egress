@@ -79,3 +79,21 @@ def test_without_sources_no_extra_calls():
     log = []
     pipeline.collect(BASE, _visitor(log))
     assert all(url.startswith(BASE) for url in log)
+
+
+def test_a_secret_command_is_runnable():
+    from egress.analyze.extract import Finding
+
+    raw = pipeline.raw_hypotheses([Finding("secret_candidate", "abc123", "u")], "10.0.0.1")[0]
+    assert raw["command"].startswith("grep -ro 'abc123' .")
+
+
+def test_the_same_value_keeps_the_richer_kind():
+    from egress.analyze.extract import Finding
+
+    findings = [
+        Finding("js_endpoint", "/admin", "u"),
+        Finding("disallowed_path", "/admin", "u"),
+    ]
+    raws = pipeline.raw_hypotheses(findings, "10.0.0.1")
+    assert [raw["kind"] for raw in raws] == ["disallowed_path"]
