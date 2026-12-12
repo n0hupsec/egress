@@ -1,5 +1,5 @@
 
-# Egress
+**English** | [Spanish](https://translate.google.com/translate?sl=en&tl=es&u=https%3A%2F%2Fgithub.com%2Fn0hupsec%2Fegress%2Fblob%2Fmain%2FREADME.md)
 
 A black-box advisor for DMZ egress paths. You give it one URL at the DMZ edge.
 It reads what the edge exposes, turns that into falsifiable hypotheses about
@@ -21,7 +21,6 @@ hypothesis. Root is enforced (`E_NOT_ROOT`), as is a default route
 (`E_NO_ROUTE`).
 
 It does not need a sensor, an agent, a cloud account or credentials.
-
 ## What it does not do
 
 - No exploitation and no authentication attempts.
@@ -34,20 +33,18 @@ It does not need a sensor, an agent, a cloud account or credentials.
 
 Python 3.11 or newer. No third-party packages.
 
-```
-git clone https://github.com/n0hupsec/egress
-cd egress
-python3 -m egress --help
-```
+    git clone https://github.com/n0hupsec/egress
+    cd egress
+    python3 -m egress --help
 
-`--transport` defaults to `fake`, a fixture double meant for tests and
-demos. Against a real target pass `--transport real`.
+`--transport` defaults to `fake`, a fixture double meant for tests and demos.
+Against a real target pass `--transport real`.
 
 ## The trust model
 
-This is the part worth reading. egress is not a scanner that prints
-everything it saw; it is a decision model over evidence, and most of the code
-exists to keep unproven things out of the top of the report.
+This is the part worth reading. egress is not a scanner that prints everything
+it saw; it is a decision model over evidence, and most of the code exists to
+keep unproven things out of the top of the report.
 
 Every hypothesis carries a veracity grade:
 
@@ -99,15 +96,16 @@ topology: B
 honeypot: low
 
 MAIN
-[+] h-api_base-1  V1  interest=70
-    api base may front an internal service: http://db01.corp.internal:5432/v1/orders
-    observed: api_base = http://db01.corp.internal:5432/v1/orders
-    inference: the api_base seen at the edge may repeat behind the DMZ
-    bridge: the DMZ service shares its deployment with the internal one
-    downgrade: the command returns 404 from the lab
-    upgrade: the command returns 200 with the same body as the edge
+[+] h-api_base-1 V1 interest=70
+api base may front an internal service: http://db01.corp.internal:5432/v1/orders
+observed: api_base = http://db01.corp.internal:5432/v1/orders
+inference: the api_base seen at the edge may repeat behind the DMZ
+bridge: the DMZ service shares its deployment with the internal one
+downgrade: the command returns 404 from the lab
+upgrade: the command returns 200 with the same body as the edge
 
-    $ curl -s -o /dev/null -w '%{http_code}' http://db01.corp.internal:5432/v1/orders
+$ curl -s -o /dev/null -w '%{http_code}' http://db01.corp.internal:5432/v1/orders
+
 ```
 
 Three things to notice. The gambles that 404 are reported as degradations
@@ -167,10 +165,8 @@ engagement.
 
 ## Tests
 
-```
-py -3 -m pytest -q      # Windows
-python3 -m pytest -q    # Linux
-```
+    py -3 -m pytest -q      # Windows
+    python3 -m pytest -q    # Linux
 
 662 tests, one skipped. `verify.ps1` runs 217 structural invariants including
 the frozen SPEC hash and the trace table. CI runs both operating systems on
@@ -186,7 +182,3 @@ every pull request.
   validated against a live NGFW.
 - The lab proves the decision path end to end on one machine; it does not
   prove behaviour across a real firewall.
-'@)
-git add README.md
-git commit -m "docs: rewrite the README around the trust model and the real run"
-git push
