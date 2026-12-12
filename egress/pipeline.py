@@ -17,7 +17,7 @@ KIND_MAP = {
     "staging_hostname": ("A", "staging hostname pointing inside", "getent hosts {value}"),
     "js_endpoint": ("B", "endpoint may reach the internal network", "curl -s -o /dev/null -w '%{{http_code}}' {url}"),
     "api_base": ("B", "api base may front an internal service", "curl -s -o /dev/null -w '%{{http_code}}' {url}"),
-    "secret_candidate": ("B", "candidate secret may unlock a crossing", "grep -o {value}"),
+    "secret_candidate": ("B", "candidate secret may unlock a crossing", "grep -ro '{value}' ."),
     "sourcemap": ("B", "source map may leak internal paths", "curl -s {url}"),
     "disallowed_path": ("B", "disallowed path may be unprotected", "curl -s -o /dev/null -w '%{{http_code}}' {url}"),
     "html_comment": ("B", "comment mentions an internal path", "curl -s {url}"),
@@ -91,9 +91,29 @@ def _target(finding):
     return finding.source or value
 
 
+VALUE_PRIORITY = {
+    "internal_hostname": 0,
+    "staging_hostname": 0,
+    "api_base": 1,
+    "disallowed_path": 2,
+    "html_comment": 3,
+    "sourcemap": 4,
+    "secret_candidate": 5,
+    "js_endpoint": 6,
+    "txt_token": 7,
+    "spf_include": 8,
+    "xss_indicated": 9,
+}
+
+
 def raw_hypotheses(findings, ip):
     raws = []
-    for index, finding in enumerate(findings):
+    seen = set()
+    ordered = sorted(findings, key=lambda item: VALUE_PRIORITY.get(item.kind, 99))
+    for index, finding in enumerate(ordered):
+        if finding.value in seen:
+            continue
+        seen.add(finding.value)
         entry = KIND_MAP.get(finding.kind)
         if entry is None:
             continue
