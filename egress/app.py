@@ -33,20 +33,38 @@ from egress.model.interest import compute_interest
 from egress.model.observation import Observation
 from egress.model.veracity import compute_veracity
 from egress.plan.order import order_hypotheses
-from egress.plan.validate import validate_hypothesis
+from egress.plan.validate import ValidationError, validate_hypothesis
 from egress.report.header import build_header, iso_z
 from egress.report.partition import partition
 from egress.report.render import render
 
 _VERACITY_RANK = {"V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
 _PATH_KINDS = frozenset({"disallowed_path", "api_base", "sourcemap", "html_comment"})
-_DATA = Path(__file__).resolve().parent.parent / "data" / "ports_by_role.yaml"
-_OPSEC = Path(__file__).resolve().parent.parent / "data" / "opsec.yaml"
-_PORT_ROLE = {
-    port: role
-    for role, ports_ in ports.load_roles(_DATA).items()
-    for port in ports_
-}
+_DATA_DIRS = (
+    Path(__file__).resolve().parent / "data",
+    Path(__file__).resolve().parent.parent / "data",
+)
+
+
+def _data(name):
+    """Data ships beside the package first, then from the source checkout."""
+    for directory in _DATA_DIRS:
+        candidate = directory / name
+        if candidate.is_file():
+            return candidate
+    return _DATA_DIRS[-1] / name
+
+
+_PORT_ROLES = {}
+
+
+def _port_role(port):
+    """Role for a port; loaded on first use so import never reads the disk."""
+    if not _PORT_ROLES:
+        for role, numbers in ports.load_roles(_data("ports_by_role.yaml")).items():
+            for number in numbers:
+                _PORT_ROLES.setdefault(number, role)
+    return _PORT_ROLES.get(port)
 
 
 def load_transport(name, iface=None):
@@ -79,12 +97,23 @@ def _main_eligible(item):
     )
 
 
+def _num(value, default=0.0):
+    """A probability that is not a number still yields a number (SPEC 19)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    if number != number:
+        return default
+    return number
+
+
 def _p(raw):
     p = raw.get("p") or {}
     return {
-        "via": float(p.get("via", 0.0) or 0.0),
-        "service": float(p.get("service", 0.0) or 0.0),
-        "cred": float(p.get("cred", 0.0) or 0.0),
+        "via": _num(p.get("via")),
+        "service": _num(p.get("service")),
+        "cred": _num(p.get("cred")),
     }
 
 
@@ -112,7 +141,8 @@ def _cap_veracity(grade, honeypot):
     return grade
 
 
-def _interest_inputs(raw):
+def _interest_inputs(raw, honeypot=None):
+    """The frozen snapshot a re-grade recomputes from (SPEC 19)."""
     return {
         "base": int(raw.get("base", 0) or 0),
         "role": str(raw.get("role") or "unknown"),
@@ -124,13 +154,12 @@ def _interest_inputs(raw):
         "blast_radius": str(raw.get("blast_radius") or "low"),
         "has_shell": bool(raw.get("has_shell", True)),
         "has_direct_observation": bool(raw.get("has_direct_observation")),
+        "honeypot": getattr(honeypot, "level", "unknown"),
     }
 
 
 def _interest(raw, honeypot):
-    inputs = _interest_inputs(raw)
-    inputs["honeypot"] = getattr(honeypot, "level", "unknown")
-    return compute_interest(inputs)
+    return compute_interest(_interest_inputs(raw, honeypot))
 
 
 def _hypothesis(raw, observation, ip, index, stamp, honeypot):
@@ -142,6 +171,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
     if getattr(honeypot, "level", None) == "high":
         factor = float(getattr(honeypot, "p_multiplier", 1.0) or 1.0)
         p = {k: v * factor for k, v in p.items()}
+    p = {k: min(1.0, max(0.0, v)) for k, v in p.items()}
 
     hypothesis: Hypothesis = {
         "id": observation.id,
@@ -176,7 +206,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
         "confidence": str(raw.get("confidence") or "low"),
         "veracity": grade,
         "interest": _interest(raw, honeypot),
-        "interest_inputs": _interest_inputs(raw),
+        "interest_inputs": _interest_inputs(raw, honeypot),
         "cost": dict(raw.get("cost") or {"packets": 0}),
         "blast_radius": str(raw.get("blast_radius") or "low"),
         "requires": list(raw.get("requires") or []),
@@ -207,6 +237,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
     """Walk the state machine and return the RenderResult."""
     stamp = iso_z(machine.clock())
     extra = []
+    degraded = []
 
     machine._go("RECON_EXT")
     if hasattr(transport, "analyze"):
@@ -240,8 +271,23 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         _hypothesis(raw, obs, ip, i, stamp, honeypot)
         for i, (raw, obs) in enumerate(zip(raws, observations))
     ]
+    seen_ids = set()
     for hypothesis in hypotheses:
-        validate_hypothesis(hypothesis)
+        base = hypothesis["id"]
+        candidate = base
+        suffix = 2
+        while candidate in seen_ids:
+            candidate = f"{base}-{suffix}"
+            suffix += 1
+        hypothesis["id"] = candidate
+        seen_ids.add(candidate)
+    for hypothesis in hypotheses:
+        try:
+            validate_hypothesis(hypothesis)
+        except (ValidationError, KeyError, TypeError):
+            # One bad row must not cost the report for every other row.
+            hypothesis["tier"] = "candidate"
+            hypothesis["why_unverified"] = "failed validation"
     ordered = order_hypotheses(hypotheses)
 
     machine._go("PLAN")
@@ -251,7 +297,8 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         guards.ensure_select_viable(ordered, machine.force)
     machine.enter_probe(actions)
     if machine.state == "PROBE":
-        _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations)
+        _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations, degraded)
+        ordered = order_hypotheses(hypotheses)
         machine.select(ordered)
 
     parts = partition(ordered)
@@ -265,6 +312,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         engagement,
         main=parts.main,
         candidates=parts.candidates,
+        degraded=degraded,
     )
 
     machine._go("REPORT")
@@ -288,7 +336,7 @@ def _actions(hypotheses, machine):
     )
     ids = [hypothesis["id"] for hypothesis in hypotheses]
     plan = ports.build(
-        _DATA,
+        _data("ports_by_role.yaml"),
         role,
         open_ports=getattr(machine, "open_ports", ()),
         confirm=machine.confirm,
@@ -316,12 +364,12 @@ def _actions(hypotheses, machine):
 def _affects(action, hypotheses, ids):
     """Which hypotheses an action can move (SPEC 4); the first three are the fallback."""
     if "port" in action:
-        role = _PORT_ROLE.get(action["port"])
+        role = _port_role(action["port"])
         matched = [h["id"] for h in hypotheses if role and h.get("role") == role]
     else:
         matched = [h["id"] for h in hypotheses if h.get("kind") in _PATH_KINDS]
     return matched or ids[:3]
-def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, observations=()):
+def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, observations=(), degraded=None):
     """Run the confirmed ports through the budget and mark what opened."""
     entries = [
         ports.PortEntry(
@@ -334,9 +382,9 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
         if "port" in action
     ]
     budget = Budget(
-        load_profile(_OPSEC, getattr(machine, "profile", "cloud")),
+        load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud")),
         confirm=machine.confirm,
-        hard_cap=max(1, machine.budget),
+        hard_cap=max(1, machine.budget - getattr(machine, "spent", 0)),
         honeypot=getattr(honeypot, "level", "unknown"),
     )
     role = next(
@@ -347,7 +395,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
         entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
     )
     machine.spent += budget.used
-    gamble_hits = _gambles(actions, machine, url, transport, hypotheses, observations, honeypot)
+    gamble_hits = _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded)
     executed = [result for result in results if result.status != "skipped"]
     machine.packets = len(executed) + gamble_hits
     opened = {result.port for result in results if result.status == "open"}
@@ -358,10 +406,11 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
             _confirm(action, machine, hypotheses, observations, honeypot)
 
 
-def _gambles(actions, machine, url, transport, hypotheses, observations, honeypot):
+def _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded):
     """The SPEC 14 betting set: paths that cost no budget and answer a lot."""
     if transport is None or not url:
         return 0
+    degraded = [] if degraded is None else degraded
     parts = urlsplit(url)
     origin = f"{parts.scheme}://{parts.netloc}"
     hits = 0
@@ -370,9 +419,11 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
             continue
         try:
             response = transport(urljoin(origin, action["path"]))
-        except Exception:  # noqa: BLE001 - a dead gamble is not a run failure
+        except Exception as exc:  # noqa: BLE001 - a dead gamble is not a run failure
+            degraded.append(f"{action['path']}: {type(exc).__name__}")
             continue
         if response.status != 200 or not response.body:
+            degraded.append(f"{action['path']}: status {response.status}")
             continue
         hits += 1
         _confirm(action, machine, hypotheses, observations, honeypot)
@@ -413,11 +464,14 @@ def _observe(reads, machine, resolver=None, extra=None):
     batch = reads_mod.run(reads, privileged=bool(machine.is_root))
     neighbours = batch.value("neigh") or ()
     resolv = batch.value("resolv")
-    machine.open_ports = tuple(sorted({
+    listening = {
         entry.local_port
         for entry in (batch.value("sockets") or ())
         if entry.state == "0A"
-    }))
+    }
+    machine.open_ports = tuple(
+        sorted(set(getattr(machine, "open_ports", ())) | listening)
+    )
     raws = []
     resolved = reads_mod.resolve_neighbours(neighbours, resolv, resolver=resolver)
     if extra is not None:
