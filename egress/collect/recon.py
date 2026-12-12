@@ -15,6 +15,8 @@ STATIC_PATHS = (
     "/.well-known/security.txt",
     "/favicon.ico",
 )
+BASELINE_PATH = "/egress-404-baseline"
+
 VOLATILE_HEADERS = frozenset({
     "date", "set-cookie", "expires", "age", "x-cache", "cf-ray", "via",
     "server-timing", "last-modified", "etag",
@@ -52,6 +54,7 @@ class ReconResult:
     failed: list = field(default_factory=list)
     disallow: list = field(default_factory=list)
     favicon_hash: str = ""
+    not_found: list = field(default_factory=list)
 
 
 def _host(url):
@@ -105,6 +108,10 @@ def visitor(transport, base_url, max_pages=VISITOR_MAX):
         if page is not None:
             _absorb(path, page, result)
             seen.add(path)
+    baseline = _fetch(transport, urljoin(base_url, BASELINE_PATH), base_host, result)
+    if baseline is not None:
+        result.pages.remove(baseline)
+        result.not_found.append(baseline)
     return result
 
 

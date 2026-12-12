@@ -35,13 +35,13 @@ def test_transport_receives_the_static_paths_in_order():
     fake = Fake({BASE + "/robots.txt": _response(), BASE + "/sitemap.xml": _response(),
                    BASE + "/security.txt": _response()})
     recon.visitor(fake, BASE)
-    assert fake.calls == [BASE, BASE + "/robots.txt", BASE + "/sitemap.xml"]
+    assert fake.calls == [BASE, BASE + "/robots.txt", BASE + "/sitemap.xml", BASE + "/egress-404-baseline"]
 
 
 def test_max_pages_is_respected():
     fake = Fake({BASE + path: _response() for path in recon.STATIC_PATHS})
     recon.visitor(fake, BASE, max_pages=2)
-    assert len([call for call in fake.calls if call != BASE]) == 2
+    assert len([call for call in fake.calls if call not in (BASE, BASE + recon.BASELINE_PATH)]) == 2
 
 
 # --- acceptance 2: external redirects ---------------------------------------
@@ -54,7 +54,7 @@ def test_external_redirect_is_reported_and_not_probed():
     result = recon.visitor(fake, BASE)
     assert result.out_of_scope == ["https://otro.example/robots.txt"]
     assert all("otro.example" not in page.url for page in result.pages)
-    assert fake.calls == [BASE, BASE + "/robots.txt", BASE + "/sitemap.xml"]
+    assert fake.calls == [BASE, BASE + "/robots.txt", BASE + "/sitemap.xml", BASE + "/egress-404-baseline"]
 
 
 # --- acceptance 3: robots ---------------------------------------------------
@@ -129,7 +129,7 @@ def test_a_root_landing_on_robots_is_still_read():
     })
     result = recon.visitor(fake, BASE, max_pages=2)
     assert result.disallow == ["/admin"]
-    assert fake.calls == [BASE, BASE + "/sitemap.xml", BASE + "/security.txt"]
+    assert fake.calls == [BASE, BASE + "/sitemap.xml", BASE + "/security.txt", BASE + "/egress-404-baseline"]
 
 
 def test_the_favicon_is_hashed_from_bytes():
@@ -159,3 +159,25 @@ def test_ranking_lowercases_and_dedupes():
     shown, rest = recon.rank_subdomains(["DB.example", "db.example", "api.example"])
     assert shown == ["db.example", "api.example"]
     assert rest == []
+
+
+# --- the 404 baseline (SPEC 7) ----------------------------------------------
+def test_the_baseline_is_fetched_and_kept_apart():
+    fake = Fake({BASE: _response("<html>home</html>")})
+    result = recon.visitor(fake, BASE, max_pages=0)
+    assert len(result.not_found) == 1
+    assert result.not_found[0].url.endswith(recon.BASELINE_PATH)
+    assert all(page.url != result.not_found[0].url for page in result.pages)
+
+
+def test_identical_home_and_baseline_raise_catch_all():
+    from egress.infer import honeypot_signals
+
+    fake = Fake({
+        BASE: _response("same body"),
+        BASE + recon.BASELINE_PATH: _response("same body", status=404),
+    })
+    result = recon.visitor(fake, BASE, max_pages=0)
+    signal = honeypot_signals.catch_all(list(result.pages) + list(result.not_found))
+    assert signal is not None
+    assert "catch-all" in signal.explanation
