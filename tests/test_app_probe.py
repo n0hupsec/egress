@@ -8,6 +8,8 @@ from egress.collect.probes.connect import ProbeResult
 from egress.collect.transport import Response
 from egress.state import Machine
 
+_HP = SimpleNamespace(level="low")
+
 BASE = "https://dmz.example"
 
 
@@ -68,22 +70,23 @@ def test_without_confirm_the_scan_is_not_called(monkeypatch):
 def test_confirm_probes_and_spends_the_budget(monkeypatch):
     monkeypatch.setattr(app.probe_connect, "scan", _scan("closed"))
     machine = _machine(budget=10)
-    app._probe([_action(80, ["h1"]), _action(443, ["h1"])], machine, "ip", [_hypothesis("h1")])
-    assert machine.budget == 8
+    app._probe([_action(80, ["h1"]), _action(443, ["h1"])], machine, "ip", [_hypothesis("h1")], _HP)
+    assert machine.budget == 10
+    assert machine.spent == 2
 
 
 # --- acceptance 3, 4 and 5: evidence marking -------------------------------
 def test_open_marks_the_affected_evidence(monkeypatch):
     monkeypatch.setattr(app.probe_connect, "scan", _scan("open"))
     hypothesis = _hypothesis("h1")
-    app._probe([_action(80, ["h1"])], _machine(), "ip", [hypothesis])
+    app._probe([_action(80, ["h1"])], _machine(), "ip", [hypothesis], _HP)
     assert hypothesis["evidence"][0]["executed"] is True
 
 
 def test_closed_leaves_the_evidence_false(monkeypatch):
     monkeypatch.setattr(app.probe_connect, "scan", _scan("closed"))
     hypothesis = _hypothesis("h1")
-    app._probe([_action(80, ["h1"])], _machine(), "ip", [hypothesis])
+    app._probe([_action(80, ["h1"])], _machine(), "ip", [hypothesis], _HP)
     assert hypothesis["evidence"][0]["executed"] is False
 
 
@@ -91,7 +94,7 @@ def test_unaffected_hypothesis_is_untouched(monkeypatch):
     monkeypatch.setattr(app.probe_connect, "scan", _scan("open"))
     touched = _hypothesis("h1")
     other = _hypothesis("h2")
-    app._probe([_action(80, ["h1"])], _machine(), "ip", [touched, other])
+    app._probe([_action(80, ["h1"])], _machine(), "ip", [touched, other], _HP)
     assert other["evidence"][0]["executed"] is False
 
 
@@ -100,8 +103,9 @@ def test_budget_never_goes_negative(monkeypatch):
     monkeypatch.setattr(app.probe_connect, "scan", _scan("closed"))
     machine = _machine(budget=2)
     actions = [_action(port, ["h1"]) for port in (80, 443, 8080, 8443, 8000)]
-    app._probe(actions, machine, "ip", [_hypothesis("h1")])
-    assert machine.budget == 0
+    app._probe(actions, machine, "ip", [_hypothesis("h1")], _HP)
+    assert machine.budget == 2
+    assert machine.spent == 2
 
 
 def test_probe_entries_use_the_action_ports(monkeypatch):
@@ -112,5 +116,5 @@ def test_probe_entries_use_the_action_ports(monkeypatch):
         return (), ()
 
     monkeypatch.setattr(app.probe_connect, "scan", scan)
-    app._probe([_action(80, ["h1"])], _machine(), "ip", [_hypothesis("h1")])
+    app._probe([_action(80, ["h1"])], _machine(), "ip", [_hypothesis("h1")], _HP)
     assert seen["ports"] == [80]

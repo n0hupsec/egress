@@ -27,6 +27,7 @@ class Machine:
         self.confirm = confirm
         self.force = force
         self.budget = budget
+        self.spent = 0
         self.state = "INIT"
         self.report = None
         self.observe_window = False
