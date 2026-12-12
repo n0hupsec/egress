@@ -69,6 +69,8 @@ def signals(recon, ip):
             out.append("cf_ray_header")
         if "x-cache" in lowered or "via" in lowered:
             out.append("cdn_asn")
+    if ip in getattr(recon, "cert_sans", ()):
+        out.append("cert_san_on_ip")
     if recon.out_of_scope:
         out.append("cname_to_cdn")
     if recon.favicon_hash and len(recon.pages) > 1:
