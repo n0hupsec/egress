@@ -1,6 +1,7 @@
 """Offline extraction over cached HTML/JS (SPEC §8, §9; ticket 09)."""
 import math
 import re
+from urllib.parse import urlsplit
 from dataclasses import dataclass
 
 # markers split so the invariant scan of egress/ stays clean
@@ -206,6 +207,13 @@ def disallowed_paths(text):
     return [match.group(1) for match in DISALLOW_RE.finditer(text)]
 
 
+def _dedupe_key(finding):
+    """The path of an absolute URL, so /x and https://host/x are one row."""
+    if finding.kind in ("js_endpoint", "api_base") and "://" in finding.value:
+        return urlsplit(finding.value).path or finding.value
+    return finding.value
+
+
 def _wrap(kind, values, source):
     return [Finding(kind, value[:MAX_VALUE], source) for value in values]
 
@@ -225,7 +233,7 @@ def analyze(text, source="", siblings=()):
     seen = set()
     unique = []
     for finding in findings:
-        key = (finding.kind, finding.value)
+        key = (finding.kind, _dedupe_key(finding))
         if key in seen:
             continue
         seen.add(key)
