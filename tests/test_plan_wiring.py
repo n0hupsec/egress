@@ -112,3 +112,28 @@ def test_open_port_regrades_the_hypothesis(monkeypatch):
     assert hypothesis["evidence"][0]["executed"] is True
     assert hypothesis["tier"] == "main"
     assert "why_unverified" not in hypothesis
+def test_affects_follows_the_port_role():
+    hypotheses = [{"id": "a", "role": "web"}, {"id": "b", "role": "db"}]
+    assert app._affects({"port": 5432}, hypotheses, ["a", "b"]) == ["b"]
+
+
+def test_affects_falls_back_to_the_first_three():
+    assert app._affects({"port": 5432}, [{"id": "a", "role": "web"}], ["a"]) == ["a"]
+
+
+def test_observe_records_listening_ports(monkeypatch):
+    from egress.collect.reads.types import ReadBatch, ReadEntry, Socket
+
+    socks = (
+        Socket("tcp", "0.0.0.0", 22, "0.0.0.0", 0, "0A"),
+        Socket("tcp", "0.0.0.0", 9999, "0.0.0.0", 0, "01"),
+    )
+    batch = ReadBatch((
+        ReadEntry("id", True, False, "", None),
+        ReadEntry("sockets", True, False, "", socks),
+    ))
+    monkeypatch.setattr(app.reads_mod, "run", lambda *a, **k: batch)
+    machine = _machine()
+    machine.is_root = True
+    app._observe(object(), machine)
+    assert machine.open_ports == (22,)
