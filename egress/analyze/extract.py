@@ -12,7 +12,6 @@ NOISE_PARTS = ("schemas", "w3.org", "sitemaps.org", "purl.org")
 INTERNAL_SUFFIXES = (".local", ".corp", ".lan")
 STAGING_PREFIXES = ("staging", "stg", "dev", "test", "uat", "preprod")
 MAX_VALUE = 200
-AMBIGUOUS_EXT = frozenset({"txt", "json", "xml", "html", "htm"})
 FILE_EXT = frozenset({
     "js", "css", "map", "png", "jpg", "jpeg", "gif", "svg", "json", "html", "htm",
     "php", "txt", "woff", "woff2", "ico", "xml", "pdf",
@@ -25,7 +24,7 @@ STOP = frozenset({
 
 CONTEXT_RE = re.compile(r"(?i)(api|token|key|secret|auth|bearer|passw)")
 PREFIX_RE = re.compile(
-    r"\b(AKIA[0-9A-Z]{16}|sk_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,})"
+    r"\b(AKIA[0-9A-Z]{16}|sk_[A-Za-z0-9_]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,})"
 )
 TOKEN_RE = re.compile(r"[A-Za-z0-9_\-]{16,}")
 HOST_RE = re.compile(
@@ -41,11 +40,14 @@ SOURCEMAP_RE = re.compile(r"sourceMappingURL=([^\s*\"']+)")
 DISALLOW_RE = re.compile(r"(?im)^\s*Disallow:\s*(\S+)")
 SPF_RE = re.compile(r"(?i)include:([a-z0-9._-]+)")
 TXT_TOKEN_RE = re.compile(
-    r"(?i)(?:google-site-verification|ms=|verification|site-verification)"
+    r"(?i)(?:google-site-verification|\bms=|verification|site-verification)"
     r"[\"']?\s*(?:content\s*=\s*)?[=:]?\s*[\"']?([A-Za-z0-9_\-]{10,})"
 )
 IPV4_RE = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3})\b")
-HOST_CONTEXT_RE = re.compile(r"""(?i)(?<![a-z])(?:host|hostname|server|h)\s*[:=]\s*["']?$|//$""")
+HOST_CONTEXT_RE = re.compile(
+    r"""(?i)(?<![a-z])(?:host|hostname|server)\s*[:=]\s*["']?$"""
+    r"""|(?<![a-z])h[:=]\s*["']?$|//$"""
+)
 
 
 @dataclass(frozen=True)
@@ -67,6 +69,8 @@ def entropy(value):
 
 def _private(address):
     parts = [int(part) for part in address.split(".")]
+    if any(part > 255 for part in parts):
+        return False
     if parts[0] == 10:
         return True
     if parts[0] == 172 and 16 <= parts[1] <= 31:
@@ -89,7 +93,8 @@ def _placeholder(value):
 
 
 def _context_ok(text, start, end, window=40):
-    return bool(CONTEXT_RE.search(text[max(0, start - window):end + window]))
+    around = text[max(0, start - window):start] + " " + text[end:end + window]
+    return bool(CONTEXT_RE.search(around))
 
 
 def _host_kind(host, siblings):
@@ -105,27 +110,20 @@ def _host_kind(host, siblings):
 
 
 def _looks_like_file(host):
-    ext = host.rsplit(".", 1)[-1]
-    if ext not in FILE_EXT:
-        return False
-    if ext not in AMBIGUOUS_EXT:
-        return True
-    return host.rsplit(".", 1)[0].rsplit(".", 1)[-1] in FILE_EXT
+    return host.rsplit(".", 1)[-1] in FILE_EXT
 
 
 def internal_hostnames(text, siblings=()):
     out = []
     lowered = text.lower()
+    siblings = tuple(sibling.lower() for sibling in siblings)
     for match in HOST_RE.finditer(lowered):
         host = match.group(1)
         if _looks_like_file(host):
             continue
         kind = _host_kind(host, siblings)
         if kind is None:
-            if host.count(".") >= 2 and host.rsplit(".", 1)[-1] in AMBIGUOUS_EXT:
-                kind = "internal_hostname"
-            else:
-                continue
+            continue
         out.append((kind, host))
     for match in BARE_RE.finditer(lowered):
         host = match.group(1)
@@ -163,7 +161,7 @@ def js_endpoints(text):
             continue
         out.append(path)
     for match in re.finditer(r"""https?://[^\s"'<>]+""", text):
-        url = match.group(0)
+        url = match.group(0).rstrip(".,;)")
         low = url.lower()
         if any(part in low for part in LIBRARY_PARTS + NOISE_PARTS):
             continue
@@ -200,6 +198,8 @@ def txt_tokens(text):
 
 
 def spf_includes(text):
+    if "v=spf1" not in text:
+        return []
     return [match.group(1) for match in SPF_RE.finditer(text)]
 
 
