@@ -1,48 +1,192 @@
-# egress
 
-DMZ egress mapper. Black box, passive first, explicit packet budget. Input: one URL.
-Output: two ordered, falsifiable lists of crossing hypotheses towards the internal
-network. It advises, it never exploits.
+# Egress
 
-## Why
+A black-box advisor for DMZ egress paths. You give it one URL at the DMZ edge.
+It reads what the edge exposes, turns that into falsifiable hypotheses about
+what is reachable behind it, and prints two ordered lists: what the evidence
+supports, and what is still a guess. It advises; it never exploits.
 
-Around 200 security tools and none answering "I am in the DMZ, where do I get out?".
-70 % of the value is recon and offline analyze; probing confirms, it does not discover.
-That is why the packet is expensive and scarce.
+Status: reference implementation, 662 tests, CI on Linux and Windows, 217
+invariant checks in `verify.ps1`.
 
-## OPSEC arithmetic
+## Where you run it
 
-Palo Alto alerts on 100 destinations in 2 s and is not configured by default; Fortinet
-ships no DoS out of the box. The real risk is not counting ports, it is the WAF and
-GuardDuty. Hence 10 packets, 3 per burst, 20 s between bursts and 8 negatives per 60 s
-window.
+On a jump box **inside the perimeter, one hop from the DMZ edge**, as root.
 
-## Trust model
+That position is the whole point. The tool needs to see the edge from the
+inside and it needs local reads that require root: the ARP table, listening
+sockets and the routing table. From the public internet you get the same page
+but you lose the neighbour and route context that turns a finding into a
+hypothesis. Root is enforced (`E_NOT_ROOT`), as is a default route
+(`E_NO_ROUTE`).
 
-V0 to V4, with V4 reserved for the auditor. MAIN requires a direct observation and no
-undiscarded alternative; everything doubtful goes to CANDIDATES with `why_unverified`
-and `promote_if`. `none` and `unknown` are not collapsed: executed with no result is not
-the same as not executed.
+It does not need a sensor, an agent, a cloud account or credentials.
 
-## Usage
+## What it does not do
 
-    egress https://dmz.example
-python3 -m egress https://dmz.example   # without installing the script
-    egress https://dmz.example --format json --brief
-    egress https://dmz.example --confirm --profile onprem_ngfw
-    python -m egress.doctor https://dmz.example
+- No exploitation and no authentication attempts.
+- No XSS work; that is the auditor's job, the tool only leaves a candidate.
+- No packet capture; every reading is a request it made or a local file.
+- No claim of reachability it did not observe. Everything unproven goes to
+  CANDIDATES with the reason.
 
-## Example report
+## Install
 
-[`examples/report.md`](examples/report.md) is a real run against the public lab fixture at
-`https://n0hupsec.github.io/`, confirmed with a budget of 6. The fixture is a static site
-with robots rules, a sitemap, internal hostnames, an endpoint and a candidate secret.
+Python 3.11 or newer. No third-party packages.
 
-## Limits
+```
+git clone https://github.com/n0hupsec/egress
+cd egress
+python3 -m egress --help
+```
 
-Linux in v1. No authentication, no exploitation, no tunnel, no persistence. The honeypot
-is only evaluated against the resolved DMZ host, never against subdomains.
+`--transport` defaults to `fake`, a fixture double meant for tests and
+demos. Against a real target pass `--transport real`.
 
-## Status
+## The trust model
 
-537 tests. Tickets 01 to 21 closed. Lab validation per `LAB.md`.
+This is the part worth reading. egress is not a scanner that prints
+everything it saw; it is a decision model over evidence, and most of the code
+exists to keep unproven things out of the top of the report.
+
+Every hypothesis carries a veracity grade:
+
+| Grade | Meaning |
+| --- | --- |
+| V0 | Refuted by a decisive observation |
+| V1 | One weak source, or inference only |
+| V2 | Two to three sources, or an unconfirmed requirement |
+| V3 | Four or five sources |
+| V4 | Six or more; never assigned by the tool itself |
+
+Grades are capped, not averaged, and only the binding cap is recorded. Two
+absences are distinguished on purpose: `none` is a decisive check that ran and
+found nothing, `unknown` is a check that never ran. Collapsing them is how
+scanners end up lying.
+
+The report is split by what it can defend:
+
+- **MAIN** requires a direct observation, zero unresolved alternatives and no
+  purely heuristic evidence. A MAIN item is green-marked `[+]` only when it
+  also has a signal or an interest of at least 60.
+- **CANDIDATES** is everything else, and every candidate must carry
+  `why_unverified` and `promote_if`, the exact check that would move it up.
+
+A thin MAIN with candidates present emits `main list thin, review candidates`
+rather than padding. The tool would rather show three defended findings than
+thirty undefended ones.
+
+## A real run
+
+`lab/` builds a two-host lab on one machine: a DMZ page that leaks an internal
+host in a comment and a JS constant, and listeners on the internal side. Run
+`sudo bash lab/dmz_demo.sh` from the repo root. The full transcript is in
+[`lab/demo-output.txt`](lab/demo-output.txt); this is the top of it:
+
+```
+[!] degraded: /.git/HEAD: status 404
+[!] degraded: /.env: status 404
+[!] degraded: /backup.zip: status 404
+
+target: http://10.0.2.24:8080/
+ip: 10.0.2.24
+profile: onprem_ngfw
+budget_used: 3
+budget_total: 6
+packets: 3
+forensic: <5%
+topology: B
+honeypot: low
+
+MAIN
+[+] h-api_base-1  V1  interest=70
+    api base may front an internal service: http://db01.corp.internal:5432/v1/orders
+    observed: api_base = http://db01.corp.internal:5432/v1/orders
+    inference: the api_base seen at the edge may repeat behind the DMZ
+    bridge: the DMZ service shares its deployment with the internal one
+    downgrade: the command returns 404 from the lab
+    upgrade: the command returns 200 with the same body as the edge
+
+    $ curl -s -o /dev/null -w '%{http_code}' http://db01.corp.internal:5432/v1/orders
+```
+
+Three things to notice. The gambles that 404 are reported as degradations
+rather than silently dropped. The two hypotheses that a probe confirmed moved
+to MAIN with `[+]`; the four that did not stayed in CANDIDATES with their
+reason. And the run stopped at three packets, because the burst pacing allows
+three before it wants a gap, even with budget left.
+
+## Budget
+
+Probing is the only thing that touches the target, so it is capped twice.
+
+| Limit | Default | With `--confirm` |
+| --- | --- | --- |
+| Packets per run | 10 | 30 |
+| Packets, role unknown | 6 | 6 |
+| Packets per burst | 3 | 3 |
+| Seconds between bursts | 20 | 20 |
+| Negatives per window | 8 | 8 |
+| Window | 60 s | 60 s |
+
+A high honeypot signal multiplies the packet budget by 0.6 and caps the
+crossing at V2. `--budget N` lowers the run ceiling and is a hard cap: the
+engine is handed what is left, not the total. Budget zero at PROBE jumps to
+SELECT instead of aborting.
+
+The numbers are a starting point chosen for a quiet assessment, not a
+measurement. They live in `data/opsec.yaml` and are meant to be edited per
+engagement.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Report produced |
+| 1 | Unclassified failure |
+| 2 | Usage error |
+| 3 | Not root |
+| 4 | No usable default route |
+| 5 | Nothing viable at SELECT and no `--force` |
+| 6 | EXIT reached without a report |
+| 7 | Partition failure |
+| 8 | PROBE before the observe window |
+
+## Architecture
+
+| Module | Responsibility |
+| --- | --- |
+| `collect/` | Fetching: transport, recon visitor, external sources, local reads |
+| `collect/probes/` | Executing a probe over the wire |
+| `analyze/` | Offline extraction from cached HTML and JS |
+| `infer/` | Topology, honeypot signals, origin against edge |
+| `model/` | Observation, hypothesis, veracity, interest |
+| `plan/` | Ports, gambles, ordering, budget, validation |
+| `report/` | Partition, header, render |
+| `app.py`, `pipeline.py`, `state.py` | Orchestration, stages, state machine |
+
+## Tests
+
+```
+py -3 -m pytest -q      # Windows
+python3 -m pytest -q    # Linux
+```
+
+662 tests, one skipped. `verify.ps1` runs 217 structural invariants including
+the frozen SPEC hash and the trace table. CI runs both operating systems on
+every pull request.
+
+## Known limits
+
+- The TLS chain is not captured yet, so certificate SANs are not used as
+  evidence.
+- The 404 baseline page is not fetched yet, so a catch-all that answers
+  everything is not detected automatically.
+- Honeypot bands are arithmetic over local signals. They have not been
+  validated against a live NGFW.
+- The lab proves the decision path end to end on one machine; it does not
+  prove behaviour across a real firewall.
+'@)
+git add README.md
+git commit -m "docs: rewrite the README around the trust model and the real run"
+git push
