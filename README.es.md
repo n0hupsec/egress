@@ -32,7 +32,7 @@ No necesita sensor, ni agente, ni cuenta en la nube, ni credenciales.
 - No captura trÃ¡fico; cada lectura es una peticiÃ³n que hizo o un fichero local.
 - No afirma alcanzabilidad que no haya observado. Todo lo no probado va a
   CANDIDATAS con su motivo.
-## Instalación
+## Instalaciï¿½n
 
 Python 3.11 o superior. Sin dependencias de terceros.
 
@@ -45,43 +45,43 @@ demos. Contra un objetivo real se pasa `--transport real`.
 
 ## El modelo de confianza
 
-Esta es la parte que merece leerse. egress no es un escáner que imprime todo lo
-que vio; es un modelo de decisión sobre evidencia, y la mayor parte del código
+Esta es la parte que merece leerse. egress no es un escï¿½ner que imprime todo lo
+que vio; es un modelo de decisiï¿½n sobre evidencia, y la mayor parte del cï¿½digo
 existe para mantener lo no probado fuera de la cabecera del informe.
 
-Toda hipótesis lleva una nota de veracidad:
+Toda hipï¿½tesis lleva una nota de veracidad:
 
 | Nota | Significado |
 | --- | --- |
-| V0 | Refutada por una observación decisiva |
-| V1 | Una única fuente débil, o solo inferencia |
+| V0 | Refutada por una observaciï¿½n decisiva |
+| V1 | Una ï¿½nica fuente dï¿½bil, o solo inferencia |
 | V2 | Dos o tres fuentes, o un requisito sin confirmar |
 | V3 | Cuatro o cinco fuentes |
-| V4 | Seis o más; la herramienta nunca la asigna |
+| V4 | Seis o mï¿½s; la herramienta nunca la asigna |
 
 Las notas se topan, no se promedian, y solo se registra el tope que ata. Se
-distinguen dos ausencias a propósito: `none` es una comprobación decisiva que se
-ejecutó y no encontró nada, `unknown` es una comprobación que nunca se ejecutó.
-Colapsarlas es como los escáneres acaban mintiendo.
+distinguen dos ausencias a propï¿½sito: `none` es una comprobaciï¿½n decisiva que se
+ejecutï¿½ y no encontrï¿½ nada, `unknown` es una comprobaciï¿½n que nunca se ejecutï¿½.
+Colapsarlas es como los escï¿½neres acaban mintiendo.
 
 El informe se separa por lo que puede defender:
 
-- **MAIN** exige una observación directa, cero alternativas sin resolver y nada
-  de evidencia solo heurística. Un elemento MAIN se marca en verde `[+]` solo si
-  además tiene una señal o un interés de al menos 60.
-- **CANDIDATAS** es todo lo demás, y toda candidata debe llevar
-  `why_unverified` y `promote_if`, la comprobación exacta que la subiría.
+- **MAIN** exige una observaciï¿½n directa, cero alternativas sin resolver y nada
+  de evidencia solo heurï¿½stica. Un elemento MAIN se marca en verde `[+]` solo si
+  ademï¿½s tiene una seï¿½al o un interï¿½s de al menos 60.
+- **CANDIDATAS** es todo lo demï¿½s, y toda candidata debe llevar
+  `why_unverified` y `promote_if`, la comprobaciï¿½n exacta que la subirï¿½a.
 
 Un MAIN corto con candidatas presentes emite `main list thin, review
 candidates` en vez de rellenar. La herramienta prefiere tres hallazgos
 defendidos a treinta sin defender.
 
-## Una ejecución real
+## Una ejecuciï¿½n real
 
-`lab/` monta un laboratorio de dos hosts en una máquina: una página de DMZ que
+`lab/` monta un laboratorio de dos hosts en una mï¿½quina: una pï¿½gina de DMZ que
 filtra un host interno en un comentario y en una constante JS, y escuchas en el
-lado interno. Se lanza con `sudo bash lab/dmz_demo.sh` desde la raíz del repo.
-La transcripción completa está en
+lado interno. Se lanza con `sudo bash lab/dmz_demo.sh` desde la raï¿½z del repo.
+La transcripciï¿½n completa estï¿½ en
 [`lab/demo-output.txt`](lab/demo-output.txt); esto es el principio:
 [!] degraded: /.git/HEAD: status 404
 [!] degraded: /.env: status 404
@@ -109,35 +109,35 @@ upgrade: the command returns 200 with the same body as the edge
 $ curl -s -o /dev/null -w '%{http_code}' http://db01.corp.internal:5432/v1/orders
 
 Hay tres cosas que mirar. Las apuestas que devuelven 404 se reportan como
-degradaciones en vez de desaparecer. Las dos hipótesis que un sondeo confirmó
+degradaciones en vez de desaparecer. Las dos hipï¿½tesis que un sondeo confirmï¿½
 subieron a MAIN con `[+]`; las cuatro que no, se quedaron en CANDIDATAS con su
-motivo. Y la ejecución se paró a los tres paquetes, porque el ritmo de ráfaga
+motivo. Y la ejecuciï¿½n se parï¿½ a los tres paquetes, porque el ritmo de rï¿½faga
 permite tres antes de pedir una pausa, aunque quedara presupuesto.
 
 ## Presupuesto
 
-El sondeo es lo único que toca el objetivo, así que está topado dos veces.
+El sondeo es lo ï¿½nico que toca el objetivo, asï¿½ que estï¿½ topado dos veces.
 
-| Límite | Por defecto | Con `--confirm` |
+| Lï¿½mite | Por defecto | Con `--confirm` |
 | --- | --- | --- |
-| Paquetes por ejecución | 10 | 30 |
+| Paquetes por ejecuciï¿½n | 10 | 30 |
 | Paquetes, rol desconocido | 6 | 6 |
-| Paquetes por ráfaga | 3 | 3 |
-| Segundos entre ráfagas | 20 | 20 |
+| Paquetes por rï¿½faga | 3 | 3 |
+| Segundos entre rï¿½fagas | 20 | 20 |
 | Negativas por ventana | 8 | 8 |
 | Ventana | 60 s | 60 s |
 
-Una señal alta de honeypot multiplica el presupuesto por 0,6 y topa el cruce en
-V2. `--budget N` baja el techo de la ejecución y es un tope duro: al motor se le
+Una seï¿½al alta de honeypot multiplica el presupuesto por 0,6 y topa el cruce en
+V2. `--budget N` baja el techo de la ejecuciï¿½n y es un tope duro: al motor se le
 pasa lo que queda, no el total. Presupuesto cero en PROBE salta a SELECT en vez
 de abortar.
 
-Las cifras son un punto de partida elegido para una evaluación silenciosa, no
-una medición. Viven en `data/opsec.yaml` y están para editarlas por encargo.
+Las cifras son un punto de partida elegido para una evaluaciï¿½n silenciosa, no
+una mediciï¿½n. Viven en `data/opsec.yaml` y estï¿½n para editarlas por encargo.
 
-## Códigos de salida
+## Cï¿½digos de salida
 
-| Código | Significado |
+| Cï¿½digo | Significado |
 | --- | --- |
 | 0 | Informe emitido |
 | 1 | Fallo no clasificado |
@@ -146,21 +146,21 @@ una medición. Viven en `data/opsec.yaml` y están para editarlas por encargo.
 | 4 | Sin ruta por defecto utilizable |
 | 5 | Nada viable en SELECT y sin `--force` |
 | 6 | EXIT sin informe |
-| 7 | Fallo de partición |
-| 8 | PROBE antes de la ventana de observación |
+| 7 | Fallo de particiï¿½n |
+| 8 | PROBE antes de la ventana de observaciï¿½n |
 
 ## Arquitectura
 
-| Módulo | Responsabilidad |
+| Mï¿½dulo | Responsabilidad |
 | --- | --- |
-| `collect/` | Obtención: transporte, visitante de recon, fuentes externas, lecturas locales |
+| `collect/` | Obtenciï¿½n: transporte, visitante de recon, fuentes externas, lecturas locales |
 | `collect/probes/` | Ejecutar un sondeo sobre la red |
-| `analyze/` | Extracción offline de HTML y JS en caché |
-| `infer/` | Topología, señales de honeypot, origen contra borde |
-| `model/` | Observación, hipótesis, veracidad, interés |
-| `plan/` | Puertos, apuestas, orden, presupuesto, validación |
-| `report/` | Partición, cabecera, render |
-| `app.py`, `pipeline.py`, `state.py` | Orquestación, etapas, máquina de estados |
+| `analyze/` | Extracciï¿½n offline de HTML y JS en cachï¿½ |
+| `infer/` | Topologï¿½a, seï¿½ales de honeypot, origen contra borde |
+| `model/` | Observaciï¿½n, hipï¿½tesis, veracidad, interï¿½s |
+| `plan/` | Puertos, apuestas, orden, presupuesto, validaciï¿½n |
+| `report/` | Particiï¿½n, cabecera, render |
+| `app.py`, `pipeline.py`, `state.py` | Orquestaciï¿½n, etapas, mï¿½quina de estados |
 
 ## Tests
 
@@ -171,10 +171,10 @@ una medición. Viven en `data/opsec.yaml` y están para editarlas por encargo.
 incluido el hash congelado de la SPEC y la tabla de trazas. La CI corre ambos
 sistemas en cada pull request.
 
-## Límites conocidos
+## Lï¿½mites conocidos
 
-- Las bandas de honeypot son aritmética sobre señales locales. No se han
+- Las bandas de honeypot son aritmï¿½tica sobre seï¿½ales locales. No se han
   validado contra un NGFW real.
-- El laboratorio prueba el camino de decisión de punta a punta en una máquina;
-  no prueba el comportamiento a través de un cortafuegos real.
-- Las SANs del certificado se capturan, pero todavía no se usan como evidencia.
+- El laboratorio prueba el camino de decisiï¿½n de punta a punta en una mï¿½quina;
+  no prueba el comportamiento a travï¿½s de un cortafuegos real.
+- Las SANs del certificado se capturan, pero todavï¿½a no se usan como evidencia.
