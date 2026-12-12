@@ -231,3 +231,9 @@ def test_panic_timeline_is_append_only():
     m.panic()
     assert m.timeline[: len(before)] == before  # nothing removed/rewritten
     assert m.timeline[-1][0] == "PANIC"
+
+
+def test_select_empty_detail_reaches_the_message():
+    with pytest.raises(E_SELECT_EMPTY) as raised:
+        guards.ensure_select_viable([], False, " (0 pages, 3 fetch failures)")
+    assert "3 fetch failures" in str(raised.value)
