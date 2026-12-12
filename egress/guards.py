@@ -116,10 +116,12 @@ def ensure_observe_window(window_open: bool) -> None:
         raise E_OBSERVE_WINDOW("PROBE entered before the OBSERVE_HOST window")
 
 
-def ensure_select_viable(viable, force: bool) -> None:
+def ensure_select_viable(viable, force: bool, detail: str = "") -> None:
     """SELECT with zero viable and no --force => E_SELECT_EMPTY."""
     if not list(viable) and not force:
-        raise E_SELECT_EMPTY("SELECT has zero viable actions and --force is not set")
+        raise E_SELECT_EMPTY(
+        f"SELECT has zero viable actions and --force is not set{detail}"
+    )
 
 
 def ensure_report(report) -> None:
