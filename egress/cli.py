@@ -58,6 +58,7 @@ def _parser():
     parser.add_argument("--confirm", action="store_true", help="enable PROBE")
     parser.add_argument("--force", action="store_true", help="allow empty SELECT")
     parser.add_argument("--all", action="store_true", help="rank every subdomain, not only 20")
+    parser.add_argument("--syn", action="store_true", help="label the plan as SYN instead of connect")
     parser.add_argument("--format", dest="fmt", choices=("md", "json"), default="md")
     parser.add_argument("--no-color", dest="color", action="store_false")
     parser.add_argument("--brief", action="store_true", help="compact report")
@@ -95,6 +96,8 @@ def main(argv=None):
             force=args.force,
             budget=args.budget,
             is_root=_root_flag(),
+            syn=args.syn,
+            all_ports=args.all,
         )
         # --profile and --ref are stored only (ticket 07a contract 3). They are
         # configuration, set after construction and therefore outside the panic

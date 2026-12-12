@@ -9,6 +9,7 @@ injectable so tests never sleep.
 """
 import copy
 import time
+import time
 
 from egress import guards
 
@@ -20,7 +21,7 @@ STATES = [
 
 class Machine:
     def __init__(self, *, confirm=False, force=False, budget=10, clock=None,
-                 is_root=None, iface=None, has_route=None):
+                 is_root=None, iface=None, has_route=None, syn=False, all_ports=False):
         # None resolves from reality (SPEC §5); tests stub the resolvers.
         self.iface = guards.ensure_runtime(is_root, iface, has_route)  # E_NOT_ROOT / E_NO_ROUTE
         self.clock = clock if clock is not None else time.time
@@ -28,6 +29,10 @@ class Machine:
         self.force = force
         self.budget = budget
         self.spent = 0
+        self.syn = syn
+        self.all_ports = all_ports
+        self.open_ports = ()
+        self.packets = 0
         self.state = "INIT"
         self.report = None
         self.observe_window = False
