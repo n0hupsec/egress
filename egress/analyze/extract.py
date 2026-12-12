@@ -9,6 +9,8 @@ PLACEHOLDERS = ("x" "xx", "your_key", "yourkey", "changeme", "example", "sample"
 LIBRARY_PARTS = ("node_modules", "polyfill", "cdn.jsdelivr", "webpack", "jquery", "bootstrap")
 INTERNAL_SUFFIXES = (".local", ".corp", ".lan")
 STAGING_PREFIXES = ("staging", "stg", "dev", "test", "uat", "preprod")
+MAX_VALUE = 200
+AMBIGUOUS_EXT = frozenset({"txt", "json", "xml", "html", "htm"})
 FILE_EXT = frozenset({
     "js", "css", "map", "png", "jpg", "jpeg", "gif", "svg", "json", "html", "htm",
     "php", "txt", "woff", "woff2", "ico", "xml", "pdf",
@@ -19,7 +21,7 @@ STOP = frozenset({
     "function", "return", "const", "async", "await", "var", "let", "import", "export",
 })
 
-CONTEXT_RE = re.compile(r"(?i)(api|token|key|secret|auth|bearer|pass)")
+CONTEXT_RE = re.compile(r"(?i)(api|token|key|secret|auth|bearer|passw)")
 PREFIX_RE = re.compile(
     r"\b(AKIA[0-9A-Z]{16}|sk_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,})"
 )
@@ -34,7 +36,6 @@ API_RE = re.compile(
     r"""/(?:api|rest|graphql|v\d+)/[A-Za-z0-9._/-]+"""
 )
 SOURCEMAP_RE = re.compile(r"sourceMappingURL=([^\s*\"']+)")
-COMMENT_RE = re.compile(r"<!--(.*?)-->", re.S)
 DISALLOW_RE = re.compile(r"(?im)^\s*Disallow:\s*(\S+)")
 SPF_RE = re.compile(r"(?i)include:([a-z0-9._-]+)")
 TXT_TOKEN_RE = re.compile(
@@ -73,7 +74,16 @@ def _private(address):
 
 def _placeholder(value):
     low = value.lower()
-    return any(marker in low for marker in PLACEHOLDERS)
+    if low in PLACEHOLDERS or re.fullmatch(r"x{3,}", low):
+        return True
+    for marker in PLACEHOLDERS:
+        if marker == "xxx":
+            continue
+        if re.match(rf"{re.escape(marker)}[0-9]*$", low):
+            return True
+        if re.search(rf"(?:^|[_-]){re.escape(marker)}(?:[_-]|$)", low):
+            return True
+    return False
 
 
 def _context_ok(text, start, end, window=40):
@@ -92,16 +102,29 @@ def _host_kind(host, siblings):
     return None
 
 
+def _looks_like_file(host):
+    ext = host.rsplit(".", 1)[-1]
+    if ext not in FILE_EXT:
+        return False
+    if ext not in AMBIGUOUS_EXT:
+        return True
+    return host.rsplit(".", 1)[0].rsplit(".", 1)[-1] in FILE_EXT
+
+
 def internal_hostnames(text, siblings=()):
     out = []
     lowered = text.lower()
     for match in HOST_RE.finditer(lowered):
         host = match.group(1)
-        if host.rsplit(".", 1)[-1] in FILE_EXT:
+        if _looks_like_file(host):
             continue
         kind = _host_kind(host, siblings)
-        if kind:
-            out.append((kind, host))
+        if kind is None:
+            if host.count(".") >= 2 and host.rsplit(".", 1)[-1] in AMBIGUOUS_EXT:
+                kind = "internal_hostname"
+            else:
+                continue
+        out.append((kind, host))
     for match in BARE_RE.finditer(lowered):
         host = match.group(1)
         if host in STOP or host in siblings:
@@ -155,8 +178,13 @@ def sourcemaps(text):
 
 def html_comments(text):
     out = []
-    for match in COMMENT_RE.finditer(text):
-        body = match.group(1)
+    start = text.find("<!--")
+    while start != -1:
+        end = text.find("-->", start + 4)
+        if end == -1:
+            break
+        body = text[start + 4:end]
+        start = text.find("<!--", end + 3)
         if not any(marker in body for marker in MARKERS):
             continue
         path = PATH_RE.search(body)
@@ -177,7 +205,7 @@ def disallowed_paths(text):
 
 
 def _wrap(kind, values, source):
-    return [Finding(kind, value, source) for value in values]
+    return [Finding(kind, value[:MAX_VALUE], source) for value in values]
 
 
 def analyze(text, source="", siblings=()):
