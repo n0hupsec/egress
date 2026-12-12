@@ -33,7 +33,9 @@ the same as not executed.
 
 ## Example report
 
-Pending: `examples/report.md`.
+[`examples/report.md`](examples/report.md) is a real run against the public lab fixture at
+`https://n0hupsec.github.io/`, confirmed with a budget of 6. The fixture is a static site
+with robots rules, a sitemap, internal hostnames, an endpoint and a candidate secret.
 
 ## Limits
 

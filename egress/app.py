@@ -236,7 +236,6 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
     for hypothesis in hypotheses:
         validate_hypothesis(hypothesis)
     ordered = order_hypotheses(hypotheses)
-    parts = partition(ordered)
 
     machine._go("PLAN")
     actions = _actions(ordered, machine)
@@ -247,6 +246,8 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
     if machine.state == "PROBE":
         _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations)
         machine.select(ordered)
+
+    parts = partition(ordered)
 
     header = build_header(
         machine,
@@ -381,6 +382,13 @@ def _regrade(hypothesis, observation, honeypot):
     inputs["has_direct_observation"] = True
     inputs["honeypot"] = getattr(honeypot, "level", "unknown")
     hypothesis["interest"] = compute_interest(inputs)
+    hypothesis["has_direct_observation"] = True
+    hypothesis["heuristic_only"] = False
+    hypothesis["alternatives_unresolved"] = 0
+    if _main_eligible(hypothesis):
+        hypothesis["tier"] = "main"
+        hypothesis.pop("why_unverified", None)
+        hypothesis.pop("promote_if", None)
 def _observe(reads, machine, resolver=None, extra=None):
     """Run the batch and turn resolved internal neighbours into hypotheses."""
     batch = reads_mod.run(reads, privileged=bool(machine.is_root))
