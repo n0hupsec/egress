@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Acme DMZ portal</title>
+</head>
+<body>
+  <h1>Acme partner portal</h1>
+  <!-- TODO: move /admin/export off this box, it lives on db01.corp.internal -->
+  <a href="/admin/export">Export</a>
+  <script>
+    var ORDERS = "http://db01.corp.internal:5432/v1/orders";
+    fetch("/api/v1/session");
+  </script>
+</body>
+</html>
