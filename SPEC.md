@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.1
 frozen: 2026-12-11
-hash: 46a8924cab5cedc82cd25369989204ec19f99803a0cb793a8b60ac9000191a14
+hash: fc7b3c5fdc550f26bb3a0ac2d16d6317a722771a30bba8770d789408665f3bf8
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -13,7 +13,6 @@ No authentication attempts. No exploitation. No tunnel. No persistence on the ta
 shell staging in v1. No dashboard. No bundled binaries. No multi-host. No Windows. No
 range sweeps. No full nuclei. No brute force.
 
-## §3 Quality bar (non-negotiable)
 ## §3 Quality bar (non-negotiable)
 - Every MAIN element has >=1 direct observation and no undiscarded alternative.
 - Heuristic-only evidence in MAIN is a validation error.
@@ -179,7 +178,6 @@ MAIN and CANDIDATES per §3. Candidates carry why_unverified and promote_if, no 
 ordered by interest. Cap 40 MAIN / 60 CANDIDATES; truncation is declared.
 MAIN < 3 with non-empty candidates => "main list thin, review candidates".
 
-## §24 Format
 ## §24 Format
 English. Reasoning visible by default; --brief collapses reasoning and assumptions, never
 the command nor the [+] mark.
