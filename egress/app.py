@@ -518,7 +518,8 @@ def _reasoning(raw, observation, stamp):
     """SPEC §17: facts observed, inference with its bridge, and the questions."""
     inference = list(raw.get("inference") or [])[:2]
     if not inference:
-        inference = [f"the {observation.kind} seen at the edge may repeat behind the DMZ"]
+        label = raw.get("kind") or observation.kind
+        inference = [f"the {label} seen at the edge may repeat behind the DMZ"]
     change = raw.get("what_would_change_it") or {
         "downgrade": "the command returns 404 from the lab",
         "upgrade": "the command returns 200 with the same body as the edge",
