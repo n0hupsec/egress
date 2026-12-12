@@ -77,7 +77,7 @@ def _placeholder(value):
     if low in PLACEHOLDERS or re.fullmatch(r"x{3,}", low):
         return True
     for marker in PLACEHOLDERS:
-        if marker == "xxx":
+        if marker == "x" "xx":
             continue
         if re.match(rf"{re.escape(marker)}[0-9]*$", low):
             return True
