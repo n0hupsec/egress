@@ -1,6 +1,13 @@
 """Transport hardening: wall-clock deadline, fd hygiene, gzip, interface bind."""
 import gzip
+import http.client
+import socket
 import urllib.error
+import urllib.request
+
+import pytest
+
+from egress.collect import transport as transport_mod
 
 from egress.collect.transport import HttpTransport
 
@@ -46,6 +53,8 @@ class _Error(urllib.error.HTTPError):
     def read(self, size=-1):
         return self._body.pop(0) if self._body else b""
 
+    read1 = read
+
     def close(self):
         self.closed = True
 
@@ -89,3 +98,132 @@ def test_iface_installs_a_binding_handler():
     transport = HttpTransport(iface="eth0")
     assert transport.iface == "eth0"
     assert [handler for handler in transport._opener.handlers if hasattr(handler, "_conn")]
+class _Drip:
+    """One byte per read1, pushing the clock past the timeout each time."""
+
+    def __init__(self, clock, step):
+        self._clock = clock
+        self._step = step
+        self.status = 200
+        self.headers = {}
+
+    def read1(self, size):
+        self._clock[0] += self._step
+        return b"a"
+
+    def geturl(self):
+        return "http://x/"
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_deadline_bites_inside_a_single_chunk():
+    clock = [0.0]
+    transport = HttpTransport(
+        timeout=10.0, opener=_Opener(_Drip(clock, 9.0)), clock=lambda: clock[0]
+    )
+    out = transport("http://x/")
+    assert out.truncated is True
+    assert len(out.body) == 2
+
+
+def test_complete_body_is_not_flagged():
+    clock = [0.0]
+    transport, _ = _transport(clock, 0.0, [b"abc"])
+    out = transport("http://x/")
+    assert out.truncated is False
+
+
+def test_redirect_handler_caps_every_code():
+    handler = transport_mod._CappedRedirect
+    base = urllib.request.HTTPRedirectHandler
+    assert handler.http_error_302 is not base.http_error_302
+    for code in ("301", "303", "307", "308"):
+        assert getattr(handler, f"http_error_{code}") is handler.http_error_302
+
+
+def test_bad_status_line_is_a_transport_error():
+    transport = HttpTransport(opener=_Opener(http.client.BadStatusLine("x")))
+    with pytest.raises(transport_mod.TransportError):
+        transport("http://x/")
+
+
+def test_https_tunnels_through_a_proxy(monkeypatch):
+    calls = []
+
+    class _Sock:
+        def settimeout(self, value):
+            pass
+
+        def connect(self, address):
+            calls.append(address)
+
+    class _Context:
+        def wrap_socket(self, sock, server_hostname=None):
+            calls.append(("tls", server_hostname))
+            return sock
+
+    monkeypatch.setattr(transport_mod, "_open_socket", lambda *a: _Sock())
+    conn = transport_mod._BoundHTTPS("proxy.example", 443, context=_Context())
+    conn._tunnel_host = "dmz.example"
+    conn._tunnel = lambda: calls.append("tunnel")
+    conn.connect()
+    assert "tunnel" in calls
+    assert ("tls", "proxy.example") in calls
+
+
+def test_ipv6_literals_use_the_right_family(monkeypatch):
+    seen = {}
+
+    class _Sock:
+        def setsockopt(self, *args):
+            pass
+
+        def settimeout(self, value):
+            pass
+
+        def connect(self, address):
+            seen["address"] = address
+
+        def close(self):
+            pass
+
+    def fake_socket(family, socktype, proto):
+        seen["family"] = family
+        return _Sock()
+
+    monkeypatch.setattr(transport_mod.socket, "socket", fake_socket)
+    transport_mod._open_socket("::1", 80, 1.0, None)
+    assert seen["family"] == socket.AF_INET6
+
+
+def test_overflow_closes_the_socket(monkeypatch):
+    closed = []
+
+    class _Sock:
+        def setsockopt(self, *args):
+            pass
+
+        def settimeout(self, value):
+            pass
+
+        def connect(self, address):
+            raise OverflowError("port too large")
+
+        def close(self):
+            closed.append(True)
+
+    monkeypatch.setattr(transport_mod.socket, "socket", lambda *a: _Sock())
+    with pytest.raises(OverflowError):
+        transport_mod._open_socket("127.0.0.1", 80, 1.0, None)
+    assert closed == [True]
+
+
+@pytest.mark.parametrize("value", [None, 0, -1])
+def test_bad_timeout_is_rejected(value):
+    with pytest.raises(ValueError):
+        HttpTransport(timeout=value)

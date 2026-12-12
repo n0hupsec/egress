@@ -12,6 +12,11 @@ MAX_DECOMPRESSED = 2 * 1024 * 1024
 CHUNK = 64 * 1024
 USER_AGENT = "egress/0.1 (+black-box DMZ advisor)"
 _BIND_OPT = getattr(socket, "SO_BINDTODEVICE", None)
+_FAILURES = (urllib.error.URLError, http.client.HTTPException, OSError, ValueError)
+
+
+class TransportError(Exception):
+    """One documented failure type for every way a fetch can go wrong."""
 
 
 @dataclass(frozen=True)
@@ -20,17 +25,20 @@ class Response:
     status: int
     headers: dict
     body: str = ""
-
+    truncated: bool = False
 
 
 def _open_socket(host, port, timeout, iface):
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    family, socktype, proto, _, address = socket.getaddrinfo(
+        host, port, type=socket.SOCK_STREAM
+    )[0]
+    sock = socket.socket(family, socktype, proto)
     try:
         if iface and _BIND_OPT is not None:
             sock.setsockopt(socket.SOL_SOCKET, _BIND_OPT, iface.encode() + b"\x00")
         sock.settimeout(timeout)
-        sock.connect((host, port))
-    except OSError:
+        sock.connect(address)
+    except (OSError, OverflowError):
         sock.close()
         raise
     return sock
@@ -48,7 +56,24 @@ class _BoundHTTPS(http.client.HTTPSConnection):
 
     def connect(self):
         sock = _open_socket(self.host, self.port, self.timeout, self.iface)
+        if self._tunnel_host:
+            self.sock = sock
+            self._tunnel()
+            sock = self.sock
         self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
+class _CappedRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib reads a redirect body in full before following it; cap it."""
+
+    def http_error_302(self, request, fp, code, msg, headers):
+        try:
+            fp.read(MAX_BODY)
+        except _FAILURES:
+            pass
+        return super().http_error_302(request, fp, code, msg, headers)
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
 
 
 class _HTTPHandler(urllib.request.HTTPHandler):
@@ -72,13 +97,30 @@ class _HTTPSHandler(urllib.request.HTTPSHandler):
 def _bound_opener(iface):
     http = type("BoundHTTP", (_BoundHTTP,), {"iface": iface})
     https = type("BoundHTTPS", (_BoundHTTPS,), {"iface": iface})
-    return urllib.request.build_opener(_HTTPHandler(http), _HTTPSHandler(https))
+    return urllib.request.build_opener(
+        _CappedRedirect(), _HTTPHandler(http), _HTTPSHandler(https)
+    )
+
+
+def _socket_of(response):
+    for path in ("fp.raw._sock", "fp.fp.raw._sock"):
+        node = response
+        for part in path.split("."):
+            node = getattr(node, part, None)
+            if node is None:
+                break
+        if node is not None:
+            return node
+    return None
 
 
 def _retime(response, seconds):
+    sock = _socket_of(response)
+    if sock is None:
+        return
     try:
-        response.fp.raw._sock.settimeout(seconds)
-    except AttributeError:
+        sock.settimeout(seconds)
+    except OSError:
         pass
 
 
@@ -93,7 +135,9 @@ def _decode(raw, encoding):
 
 class HttpTransport:
     def __init__(self, timeout=10.0, opener=None, iface=None, clock=None):
-        self.timeout = timeout
+        if timeout is None or float(timeout) <= 0:
+            raise ValueError("timeout must be a positive number of seconds")
+        self.timeout = float(timeout)
         self.iface = iface
         self._clock = clock or time.monotonic
         if opener is not None:
@@ -101,22 +145,25 @@ class HttpTransport:
         elif iface:
             self._opener = _bound_opener(iface)
         else:
-            self._opener = urllib.request.build_opener()
+            self._opener = urllib.request.build_opener(_CappedRedirect())
 
     def _read(self, response, deadline):
+        """Read one chunk per underlying recv so the deadline actually bites."""
+        read = getattr(response, "read1", None) or response.read
         chunks = []
         size = 0
-        while size < MAX_BODY:
+        while True:
+            if size >= MAX_BODY:
+                return b"".join(chunks), True
             remaining = deadline - self._clock()
             if remaining <= 0:
-                break
+                return b"".join(chunks), True
             _retime(response, remaining)
-            chunk = response.read(min(CHUNK, MAX_BODY - size))
+            chunk = read(min(CHUNK, MAX_BODY - size))
             if not chunk:
-                break
+                return b"".join(chunks), False
             chunks.append(chunk)
             size += len(chunk)
-        return b"".join(chunks)
 
     def __call__(self, url):
         request = urllib.request.Request(
@@ -125,19 +172,25 @@ class HttpTransport:
         deadline = self._clock() + self.timeout
         try:
             with self._opener.open(request, timeout=self.timeout) as response:
-                body = _decode(
-                    self._read(response, deadline),
-                    response.headers.get("Content-Encoding"),
-                )
+                raw, truncated = self._read(response, deadline)
                 return Response(
-                    response.geturl(), response.status, dict(response.headers), body
+                    response.geturl(),
+                    response.status,
+                    dict(response.headers),
+                    _decode(raw, response.headers.get("Content-Encoding")),
+                    truncated,
                 )
         except urllib.error.HTTPError as exc:
             try:
-                body = _decode(
-                    self._read(exc, deadline),
-                    (exc.headers or {}).get("Content-Encoding"),
+                raw, truncated = self._read(exc, deadline)
+                return Response(
+                    exc.geturl() or url,
+                    exc.code,
+                    dict(exc.headers or {}),
+                    _decode(raw, (exc.headers or {}).get("Content-Encoding")),
+                    truncated,
                 )
-                return Response(exc.geturl() or url, exc.code, dict(exc.headers or {}), body)
             finally:
                 exc.close()
+        except _FAILURES as exc:
+            raise TransportError(f"{type(exc).__name__}: {exc}") from None
