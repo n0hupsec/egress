@@ -87,5 +87,5 @@ def test_signals_are_added_before_computing_the_level(monkeypatch):
     machine.is_root = True
     machine.iface = "eth0"
     machine.has_route = True
-    app.run(BASE, machine=machine, transport=lambda url: pages[url], fmt="json", color=False)
+    app.run(BASE, machine=machine, transport=lambda url: pages.get(url, Response(url, 404, {}, "")), fmt="json", color=False)
     assert seen["signals"]

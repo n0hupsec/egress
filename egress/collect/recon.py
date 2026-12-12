@@ -63,11 +63,15 @@ def _fetch(transport, url, base_host, result):
 def visitor(transport, base_url, max_pages=VISITOR_MAX):
     base_host = _host(base_url)
     result = ReconResult()
+    _fetch(transport, base_url, base_host, result)
     fetched = 0
     for path in STATIC_PATHS:
         if fetched >= max_pages:
             break
-        page = _fetch(transport, urljoin(base_url, path), base_host, result)
+        target = urljoin(base_url, path)
+        if target in {page.url for page in result.pages}:
+            continue
+        page = _fetch(transport, target, base_host, result)
         if page is None:
             continue
         fetched += 1

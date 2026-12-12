@@ -4,6 +4,7 @@ import time
 import pytest
 
 from egress.analyze import extract
+from egress import pipeline
 from egress.app import _observation
 from egress.collect.reads.parsers import parse_neigh, parse_resolv, parse_routes
 from egress.collect.recon import visitor
@@ -121,3 +122,24 @@ def test_out_of_scope_fetch_does_not_burn_the_budget():
     result = visitor(_Redirect(), "https://dmz.example/")
     assert result.out_of_scope == ["https://other.example/x"]
     assert result.pages
+# --- the target page is the corpus, not only the static paths --------------
+def test_base_url_is_fetched_first():
+    calls = []
+
+    def transport(url):
+        calls.append(url)
+        return Response(url, 200, {}, "ok")
+
+    visitor(transport, "https://dmz.example/")
+    assert calls[0] == "https://dmz.example/"
+
+
+def test_namespace_urls_are_not_endpoints():
+    text = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+    assert extract.js_endpoints(text) == []
+
+
+def test_same_finding_on_two_pages_is_one_row():
+    first = extract.Finding("disallowed_path", "/admin", "https://a/")
+    second = extract.Finding("disallowed_path", "/admin", "https://b/")
+    assert pipeline._dedupe([first, second]) == [first]
