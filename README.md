@@ -1,4 +1,3 @@
-# egress
 
 **English** | [Spanish](https://translate.google.com/translate?sl=en&tl=es&u=https%3A%2F%2Fgithub.com%2Fn0hupsec%2Fegress%2Fblob%2Fmain%2FREADME.md)
 
