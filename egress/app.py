@@ -517,8 +517,8 @@ def _observe(reads, machine, resolver=None, extra=None):
 def _reasoning(raw, observation, stamp):
     """SPEC §17: facts observed, inference with its bridge, and the questions."""
     inference = list(raw.get("inference") or [])[:2]
+    label = raw.get("label") or observation.kind
     if not inference:
-        label = raw.get("kind") or observation.kind
         inference = [f"the {label} seen at the edge may repeat behind the DMZ"]
     change = raw.get("what_would_change_it") or {
         "downgrade": "the command returns 404 from the lab",
@@ -526,7 +526,7 @@ def _reasoning(raw, observation, stamp):
     }
     questions = list(raw.get("open_questions") or [])
     if not questions:
-        questions = [f"confirm {observation.kind} from the lab"]
+        questions = [f"confirm {label} from the lab"]
     return {
         "observed": [
             {

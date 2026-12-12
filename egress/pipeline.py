@@ -132,6 +132,7 @@ def raw_hypotheses(findings, ip):
             "heuristic_only": True,
             "source": finding.source or "analyze",
             "hypothesis": f"{text}: {finding.value}",
+            "label": finding.kind,
             "observation": f"{finding.kind} = {finding.value}",
             "command": command.format(
                 value=shlex.quote(finding.value),
