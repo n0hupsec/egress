@@ -22,8 +22,8 @@ class Fake:
         return self.pages.get(url, _response("", url=url, status=404))
 
 
-def _response(body="", url="", status=200, headers=None):
-    return Response(url, status, headers or {}, body)
+def _response(body="", url="", status=200, headers=None, raw=b""):
+    return Response(url, status, headers or {}, body, raw=raw)
 
 
 def _page(url, fixture, server="nginx"):
@@ -54,7 +54,7 @@ def test_external_redirect_is_reported_and_not_probed():
     result = recon.visitor(fake, BASE)
     assert result.out_of_scope == ["https://otro.example/robots.txt"]
     assert all("otro.example" not in page.url for page in result.pages)
-    assert fake.calls == [BASE, BASE + "/robots.txt", BASE + "/sitemap.xml", BASE + "/security.txt"]
+    assert fake.calls == [BASE, BASE + "/robots.txt", BASE + "/sitemap.xml"]
 
 
 # --- acceptance 3: robots ---------------------------------------------------
@@ -100,4 +100,62 @@ def test_ranking_orders_by_interest_and_all_exposes_the_rest():
 def test_ranking_deduplicates():
     shown, rest = recon.rank_subdomains(["a.example.com", "a.example.com"])
     assert shown == ["a.example.com"]
+    assert rest == []
+
+# --- the root, the port, the favicon and the labels -------------------------
+def test_the_root_is_fetched_first():
+    fake = Fake({BASE: _response("<html></html>"), BASE + "/robots.txt": _response()})
+    result = recon.visitor(fake, BASE, max_pages=1)
+    assert fake.calls[0] == BASE
+    assert result.pages[0].url == BASE
+
+
+def test_a_default_port_redirect_stays_in_scope():
+    base = "http://dmz.example/"
+    fake = Fake({
+        base: _response(),
+        base + "robots.txt": _response(url="http://dmz.example:80/robots.txt"),
+    })
+    result = recon.visitor(fake, base, max_pages=1)
+    assert result.out_of_scope == []
+    assert any(page.url.endswith(":80/robots.txt") for page in result.pages)
+
+
+def test_a_root_landing_on_robots_is_still_read():
+    fake = Fake({
+        BASE: _response("Disallow: /admin", url=BASE + "/robots.txt"),
+        BASE + "/sitemap.xml": _response(),
+        BASE + "/security.txt": _response(),
+    })
+    result = recon.visitor(fake, BASE, max_pages=2)
+    assert result.disallow == ["/admin"]
+    assert fake.calls == [BASE, BASE + "/sitemap.xml", BASE + "/security.txt"]
+
+
+def test_the_favicon_is_hashed_from_bytes():
+    raw = b"\x00\xff"
+    fake = Fake({BASE + path: _response() for path in recon.STATIC_PATHS})
+    fake.pages[BASE] = _response()
+    fake.pages[BASE + "/favicon.ico"] = _response("\x00\xff", raw=raw)
+    result = recon.visitor(fake, BASE, max_pages=6)
+    assert result.favicon_hash == recon.hashlib.sha256(raw).hexdigest()[:16]
+
+
+def test_volatile_headers_do_not_split_clusters():
+    left = recon.Page("u1", 200, {"server": "nginx", "date": "1"}, "x")
+    right = recon.Page("u2", 200, {"server": "nginx", "date": "2"}, "x")
+    assert recon.fingerprint(left) == recon.fingerprint(right)
+
+
+def test_a_hint_must_be_a_whole_label_segment():
+    assert recon.score_name("db.example") > recon.score_name("adblock.example")
+
+
+def test_a_later_label_scores():
+    assert recon.score_name("api.vpn.example") > recon.score_name("api.example")
+
+
+def test_ranking_lowercases_and_dedupes():
+    shown, rest = recon.rank_subdomains(["DB.example", "db.example", "api.example"])
+    assert shown == ["db.example", "api.example"]
     assert rest == []
