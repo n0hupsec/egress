@@ -2,6 +2,8 @@
 
 **English** · [Español](https://translate.google.com/translate?sl=en&tl=es&u=https%3A%2F%2Fgithub.com%2Fn0hupsec%2Fegress%2Fblob%2Fmain%2FREADME.md)
 
+**English** · [Español](https://translate.google.com/translate?sl=en&tl=es&u=https%3A%2F%2Fgithub.com%2Fn0hupsec%2Fegress%2Fblob%2Fmain%2FREADME.md)
+
 DMZ egress mapper. Black box, passive first, explicit packet budget. Input: one URL.
 Output: two ordered, falsifiable lists of crossing hypotheses towards the internal
 network. It advises, it never exploits.
