@@ -28,6 +28,11 @@ def _hyp(identifier, role="unknown"):
         "interest": 10,
         "veracity": "unknown",
         "interest_inputs": {"base": 10, "role": role},
+        "has_direct_observation": False,
+        "heuristic_only": True,
+        "alternatives_unresolved": 0,
+        "tier": "candidate",
+        "why_unverified": "nothing ran",
     }
 
 
@@ -105,3 +110,5 @@ def test_open_port_regrades_the_hypothesis(monkeypatch):
     )
     assert hypothesis["veracity"] != "unknown"
     assert hypothesis["evidence"][0]["executed"] is True
+    assert hypothesis["tier"] == "main"
+    assert "why_unverified" not in hypothesis
