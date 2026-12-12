@@ -16,6 +16,8 @@ FILE_EXT = frozenset({
     "js", "css", "map", "png", "jpg", "jpeg", "gif", "svg", "json", "html", "htm",
     "php", "txt", "woff", "woff2", "ico", "xml", "pdf",
 })
+BARE_NAMES = frozenset({"localhost"})
+
 STOP = frozenset({
     "the", "and", "for", "div", "span", "body", "html", "head", "script", "style",
     "href", "src", "class", "true", "false", "null", "none", "this", "with", "from",
@@ -128,6 +130,10 @@ def internal_hostnames(text, siblings=()):
     for match in BARE_RE.finditer(lowered):
         host = match.group(1)
         if host in STOP or host in siblings:
+            continue
+        if ("." not in host and len(host) > 12
+                and not any(ch.isdigit() or ch == "-" for ch in host)
+                and host not in BARE_NAMES):
             continue
         if not HOST_CONTEXT_RE.search(lowered[max(0, match.start() - 24):match.start()]):
             continue
