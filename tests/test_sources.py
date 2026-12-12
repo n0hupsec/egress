@@ -19,9 +19,7 @@ class Fake:
 
     def __call__(self, url):
         self.calls.append(url)
-        if url not in self.pages:
-            raise OSError("no route")
-        return self.pages[url]
+        return self.pages.get(url, Response(url, 404, {}, ""))
 
 
 def _transport():

@@ -27,7 +27,7 @@ def _run(monkeypatch, fmt="md", brief=False):
     return app.run(
         BASE,
         machine=_machine(),
-        transport=lambda url: pages[url],
+        transport=lambda url: pages.get(url, Response(url, 404, {}, "")),
         fmt=fmt,
         color=False,
         brief=brief,

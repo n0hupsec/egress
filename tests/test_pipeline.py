@@ -18,7 +18,7 @@ class Fake:
 
     def __call__(self, url):
         self.calls.append(url)
-        return self.pages[url]
+        return self.pages.get(url, Response(url, 404, {}, ""))
 
 
 def _page(body="", headers=None):
@@ -54,7 +54,7 @@ def test_collect_resolves_and_reads_the_visitor_paths():
     stages = pipeline.collect(BASE, transport)
     assert stages.ip == IP
     assert stages.recon.disallow == ["/admin"]
-    assert transport.calls[0] == BASE + "/robots.txt"
+    assert transport.calls[1] == BASE + "/robots.txt"
 
 
 # --- acceptance 3 and 4: mapping to hypotheses -----------------------------

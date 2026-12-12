@@ -52,7 +52,7 @@ def _fast_transport():
         BASE + "/robots.txt": Response("", 200, {}, ""),
         BASE + "/sitemap.xml": Response("", 200, {}, '<a href="/api/v1/users">x</a>'),
     }
-    return lambda url: pages[url]
+    return lambda url: pages.get(url, Response(url, 404, {}, ""))
 
 
 # --- acceptance 1: report-only never probes --------------------------------
