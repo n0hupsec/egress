@@ -27,6 +27,7 @@ class Response:
     body: str = ""
     truncated: bool = False
     raw: bytes = b""
+    tls: tuple = ()
 
 
 def _open_socket(host, port, timeout, iface):
@@ -125,6 +126,19 @@ def _retime(response, seconds):
         pass
 
 
+def _peer_sans(response):
+    """DNS names in the peer certificate; empty when there is no TLS."""
+    try:
+        cert = response.fp.raw._sock.getpeercert() or {}
+    except (AttributeError, ValueError):
+        return ()
+    return tuple(
+        value.lower()
+        for kind, value in cert.get("subjectAltName", ())
+        if kind == "DNS"
+    )
+
+
 def _decode(raw, encoding):
     if "gzip" in (encoding or "").lower():
         try:
@@ -181,6 +195,7 @@ class HttpTransport:
                     _decode(raw, response.headers.get("Content-Encoding")),
                     truncated,
                     raw,
+                    _peer_sans(response),
                 )
         except urllib.error.HTTPError as exc:
             try:
@@ -192,6 +207,7 @@ class HttpTransport:
                     _decode(raw, (exc.headers or {}).get("Content-Encoding")),
                     truncated,
                     raw,
+                    _peer_sans(exc),
                 )
             finally:
                 exc.close()

@@ -1,5 +1,5 @@
 
-**English** | [Spanish](https://translate.google.com/translate?sl=en&tl=es&u=https%3A%2F%2Fgithub.com%2Fn0hupsec%2Fegress%2Fblob%2Fmain%2FREADME.md)
+**English** | [Español](README.es.md)
 
 A black-box advisor for DMZ egress paths. You give it one URL at the DMZ edge.
 It reads what the edge exposes, turns that into falsifiable hypotheses about
@@ -174,8 +174,6 @@ every pull request.
 
 ## Known limits
 
-- The TLS chain is not captured yet, so certificate SANs are not used as
-  evidence.
 - Honeypot bands are arithmetic over local signals. They have not been
   validated against a live NGFW.
 - The lab proves the decision path end to end on one machine; it does not
