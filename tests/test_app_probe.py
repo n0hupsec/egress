@@ -118,3 +118,12 @@ def test_probe_entries_use_the_action_ports(monkeypatch):
     monkeypatch.setattr(app.probe_connect, "scan", scan)
     app._probe([_action(80, ["h1"])], _machine(), "ip", [_hypothesis("h1")], _HP)
     assert seen["ports"] == [80]
+
+
+def test_every_admitted_packet_is_counted(monkeypatch):
+    monkeypatch.setattr(app.probe_connect, "scan", _scan("closed"))
+    machine = _machine(budget=5)
+    actions = [_action(port, ["h1"]) for port in (80, 443, 8080, 8443, 8000)]
+    app._probe(actions, machine, "ip", [_hypothesis("h1")], _HP)
+    assert machine.packets == machine.spent
+    assert machine.spent == 3  # burst of three at one instant
