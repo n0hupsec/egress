@@ -1,5 +1,6 @@
 """Offline extraction over cached HTML/JS (SPEC §8, §9; ticket 09)."""
 import math
+import ipaddress
 import re
 from urllib.parse import urlsplit
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ FILE_EXT = frozenset({
     "php", "txt", "woff", "woff2", "ico", "xml", "pdf",
 })
 BARE_NAMES = frozenset({"localhost"})
+PAGE_EXT = frozenset({"html", "htm", "xml"})
 
 STOP = frozenset({
     "the", "and", "for", "div", "span", "body", "html", "head", "script", "style",
@@ -46,6 +48,7 @@ TXT_TOKEN_RE = re.compile(
     r"[\"']?\s*(?:content\s*=\s*)?[=:]?\s*[\"']?([A-Za-z0-9_\-]{10,})"
 )
 IPV4_RE = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3})\b")
+IPV6_RE = re.compile(r"\[([0-9a-f:]{2,39})\](?::\d+)?")
 HOST_CONTEXT_RE = re.compile(
     r"""(?i)(?<![a-z])(?:host|hostname|server)\s*[:=]\s*["']?$"""
     r"""|(?<![a-z])h[:=]\s*["']?$|//$"""
@@ -127,6 +130,14 @@ def internal_hostnames(text, siblings=()):
         if kind is None:
             continue
         out.append((kind, host))
+    for match in IPV6_RE.finditer(lowered):
+        address = match.group(1)
+        try:
+            parsed = ipaddress.IPv6Address(address)
+        except ValueError:
+            continue
+        if parsed.is_private or parsed.is_link_local:
+            out.append(("internal_hostname", address))
     for match in BARE_RE.finditer(lowered):
         host = match.group(1)
         if host in STOP or host in siblings:
@@ -156,6 +167,15 @@ def secret_candidates(text):
     return out
 
 
+def _page_path(low):
+    """A page is not an endpoint: a bare word, or a page at the first levels."""
+    tail = low.rsplit("/", 1)[-1]
+    extension = tail.rsplit(".", 1)[-1] if "." in tail else ""
+    if low.count("/") <= 1:
+        return extension in PAGE_EXT or not extension
+    return low.count("/") == 2 and extension in PAGE_EXT
+
+
 def js_endpoints(text):
     out = []
     for match in PATH_RE.finditer(text):
@@ -165,13 +185,18 @@ def js_endpoints(text):
             continue
         if len(low) < 4:
             continue
-        out.append(path)
-    for match in re.finditer(r"""https?://[^\s"'<>]+""", text):
-        url = match.group(0).rstrip(".,;)")
-        low = url.lower()
-        if any(part in low for part in LIBRARY_PARTS + NOISE_PARTS):
+        if _page_path(low):
             continue
-        out.append(url)
+        out.append(path)
+    for match in re.finditer(r"https?://[^\s\"'<>]+", text):
+        for url in re.split(r"(?=https?://)", match.group(0)):
+            url = url.rstrip(".,;)")
+            if not url:
+                continue
+            low = url.lower()
+            if any(part in low for part in LIBRARY_PARTS + NOISE_PARTS):
+                continue
+            out.append(url)
     return out
 
 

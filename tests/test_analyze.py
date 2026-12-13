@@ -144,3 +144,30 @@ def test_a_long_plain_word_is_not_a_hostname():
 
 def test_a_short_bare_host_with_context_is_kept():
     assert ("internal_hostname", "jump") in extract.internal_hostnames("host: jump")
+
+
+def test_a_first_level_page_is_not_an_endpoint():
+    found = extract.js_endpoints('<a href="/public">x</a><a href="/about.html">y</a>')
+    assert "/public" not in found
+    assert "/about.html" not in found
+
+
+def test_an_asset_and_a_deep_route_are_endpoints():
+    found = extract.js_endpoints('<script src="/app.js"></script><a href="/api/v1/users">x</a>')
+    assert "/app.js" in found
+    assert "/api/v1/users" in found
+
+
+def test_a_concatenated_sitemap_is_split_into_urls():
+    text = "https://a.example/x.htmlhttps://a.example/y.htmlhttps://a.example/z"
+    found = extract.js_endpoints(text)
+    assert len([url for url in found if url.startswith("https://")]) == 3
+
+
+def test_a_private_ipv6_literal_is_an_internal_hostname():
+    assert ("internal_hostname", "fd00::1") in extract.internal_hostnames("host: [fd00::1]:8080")
+
+
+def test_a_public_ipv6_literal_is_not_an_internal_hostname():
+    found = extract.internal_hostnames("host: [2606:4700::1]")
+    assert not [value for _, value in found if value.startswith("2606")]
