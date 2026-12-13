@@ -65,7 +65,7 @@ def build_header(machine, target, ip, topology, honeypot, engagement, *,
     """The §24 header. main and candidates are the real lists, not labels."""
     main = list(main)
     candidates = list(candidates)
-    budget_total = float(getattr(machine, "budget", 0) or 0)
+    budget_total = float(getattr(machine, "budget_total", None) or getattr(machine, "budget", 0) or 0)
     if budget_total.is_integer():
         budget_total = int(budget_total)
     packets = int(getattr(machine, "packets", 0) or 0)

@@ -89,6 +89,22 @@ def load_transport(name, iface=None):
     raise RuntimeError(f"unknown transport {name!r}")
 
 
+def _hard_cap(machine):
+    """--budget caps only when given; None lets the profile decide (SPEC 15)."""
+    if getattr(machine, "budget_given", None) is False:
+        return None
+    cap = int(getattr(machine, "budget", 0) or 0)
+    return max(0, cap - int(getattr(machine, "spent", 0) or 0))
+
+
+def _role(hypotheses):
+    """The first real role; unknown when every row lacks one."""
+    return next(
+        (h.get("role") for h in hypotheses if h.get("role") not in (None, "", "unknown")),
+        "unknown",
+    )
+
+
 def _main_eligible(item):
     """Mirror of the §3 partition rule, used only to set the tier pre-validate."""
     return (
@@ -320,6 +336,12 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
                 f" ({len(recon.pages)} pages, {len(recon.failed)} fetch failures)"
             )
         guards.ensure_select_viable(ordered, machine.force, detail)
+    machine.budget_total = Budget(
+        load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud")),
+        confirm=machine.confirm,
+        hard_cap=_hard_cap(machine),
+        honeypot=getattr(honeypot, "level", "unknown"),
+    ).total(_role(ordered))
     machine.enter_probe(actions)
     if machine.state == "PROBE":
         _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations, degraded, recon)
@@ -356,10 +378,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
 
 def _actions(hypotheses, machine):
     """Port list plus gambles, every action carrying affects (SPEC §4)."""
-    role = next(
-        (h.get("role") for h in hypotheses if h.get("role") not in (None, "", "unknown")),
-        "unknown",
-    )
+    role = _role(hypotheses)
     ids = [hypothesis["id"] for hypothesis in hypotheses]
     plan = ports.build(
         _data("ports_by_role.yaml"),
@@ -410,13 +429,10 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     budget = Budget(
         load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud")),
         confirm=machine.confirm,
-        hard_cap=max(1, machine.budget - getattr(machine, "spent", 0)),
+        hard_cap=_hard_cap(machine),
         honeypot=getattr(honeypot, "level", "unknown"),
     )
-    role = next(
-        (h.get("role") for h in hypotheses if h.get("role") not in (None, "", "unknown")),
-        "unknown",
-    )
+    role = _role(hypotheses)
     results, _ = probe_connect.scan(
         entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
     )

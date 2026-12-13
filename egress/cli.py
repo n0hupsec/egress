@@ -134,6 +134,7 @@ def main(argv=None):
         # configuration, set after construction and therefore outside the panic
         # snapshot: reverting the machine must not drop them.
         machine.profile = args.profile
+        machine.budget_given = args.budget is not None
         machine.engagement_ref = args.ref
         transport = app.load_transport(args.transport, iface=machine.iface)
         result = app.run(
