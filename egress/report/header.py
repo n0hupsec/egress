@@ -14,6 +14,10 @@ FIELDS = (
     "budget_total",
     "packets",
     "forensic",
+    "requests_passive",
+    "requests_directed",
+    "hosts_contacted",
+    "footprint",
     "topology",
     "branches",
     "honeypot",
@@ -97,6 +101,10 @@ def build_header(machine, target, ip, topology, honeypot, engagement, *,
     packets = int(getattr(machine, "packets", 0) or 0)
     spent = int(getattr(machine, "spent", 0) or 0)
     admitted = getattr(machine, "admitted", None)
+    passive = int(getattr(machine, "requests_passive", 0) or 0)
+    directed = int(getattr(machine, "requests_directed", 0) or 0)
+    hosts = len(getattr(machine, "hosts", ()) or ())
+    plural = "" if hosts == 1 else "s"
     return {
         "target": str(target),
         "ip": str(ip),
@@ -105,6 +113,10 @@ def build_header(machine, target, ip, topology, honeypot, engagement, *,
         "budget_total": budget_total,
         "packets": packets,
         "forensic": forensic(packets, budget_total),
+        "requests_passive": passive,
+        "requests_directed": directed,
+        "hosts_contacted": hosts,
+        "footprint": f"{passive} passive, {directed} directed, {hosts} host{plural}",
         "topology": getattr(topology, "klass", topology),
         "branches": _branches(topology),
         "honeypot": getattr(honeypot, "level", honeypot),

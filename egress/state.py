@@ -34,6 +34,9 @@ class Machine:
         self.all_ports = all_ports
         self.open_ports = ()
         self.packets = 0
+        self.requests_passive = 0
+        self.requests_directed = 0
+        self.hosts = set()
         self.state = "INIT"
         self.report = None
         self.observe_window = False

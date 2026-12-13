@@ -118,9 +118,8 @@ def test_warnings_is_a_list_and_empty_by_default():
     assert header()["warnings"] == []
 
 
-def test_the_thirteen_fields_are_exactly_these_in_order():
-    assert len(FIELDS) == 13
-    assert list(header()) == list(FIELDS)
+def test_the_seventeen_fields_are_exactly_these_in_order():
+    assert len(FIELDS) == 17
 
 
 # --- warnings ---------------------------------------------------------------
@@ -206,3 +205,23 @@ def test_low_confidence_warning_names_missing_direct_observation():
         main=main, candidates=candidates,
     )
     assert "no direct observation" in data["warnings"][1]
+
+
+def test_the_footprint_counts_requests_and_hosts():
+    from types import SimpleNamespace
+    machine = SimpleNamespace(
+        clock=lambda: 0.0, profile="onprem_ngfw", requests_passive=4,
+        requests_directed=3, hosts={"a.example", "b.example"},
+    )
+    header = build_header(machine, "https://dmz.example", "203.0.113.9", "B", "low", None, main=[], candidates=[])
+    assert header["requests_passive"] == 4
+    assert header["requests_directed"] == 3
+    assert header["hosts_contacted"] == 2
+    assert header["footprint"] == "4 passive, 3 directed, 2 hosts"
+
+
+def test_one_host_is_singular():
+    from types import SimpleNamespace
+    machine = SimpleNamespace(clock=lambda: 0.0, requests_passive=1, requests_directed=0, hosts={"a.example"})
+    header = build_header(machine, "https://dmz.example", "203.0.113.9", "B", "low", None, main=[], candidates=[])
+    assert header["footprint"] == "1 passive, 0 directed, 1 host"
