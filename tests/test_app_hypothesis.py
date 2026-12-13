@@ -85,3 +85,23 @@ def test_promote_if_uses_the_kind_check():
 
 def test_promote_if_falls_back_without_a_check():
     assert "direct observation" in app._promote_if({})
+
+def test_a_regrade_stores_the_direct_observation_in_the_inputs():
+    from types import SimpleNamespace
+
+    from egress.model.observation import Observation
+
+    observation = Observation(
+        id="ev-1",
+        kind="port_state",
+        weight="decisive",
+        ruled_out=False,
+        executed=False,
+        source="test",
+        source_strength="weak",
+        basis="observed",
+    )
+    hypothesis = {"interest_inputs": {"has_direct_observation": False, "base": 30}, "interest": 0}
+    app._regrade(hypothesis, observation, SimpleNamespace(level="low"))
+    assert hypothesis["interest_inputs"]["has_direct_observation"] is True
+    assert hypothesis["interest"] > 0
