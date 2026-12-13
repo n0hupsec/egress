@@ -54,7 +54,12 @@ def _branches(topology) -> list:
 
 def _why(machine, main):
     """The most likely cause, from what the run actually did."""
-    if not int(getattr(machine, "packets", 0) or 0):
+    attempted = (
+        int(getattr(machine, "admitted", 0) or 0)
+        or int(getattr(machine, "spent", 0) or 0)
+        or int(getattr(machine, "packets", 0) or 0)
+    )
+    if not attempted:
         return "; no packet was sent"
     if main and all(isinstance(item, dict) and item.get("heuristic_only") for item in main):
         return "; no direct observation"

@@ -104,3 +104,49 @@ def test_non_high_has_no_cap_and_neutral_multiplier():
     assert hp.cross_cap is None
     assert hp.p_multiplier == 1.0
     assert hp.budget_capped is False
+
+
+def test_a_router_fallback_is_supporting_not_decisive():
+    from types import SimpleNamespace
+
+    from egress.infer import honeypot_signals as hs
+
+    root = SimpleNamespace(url="http://x/", body="shell", status=200)
+    missing = SimpleNamespace(url="http://x/zzz", body="shell", status=200)
+    signal = hs.catch_all([root], [missing])
+    assert signal.weight == "supporting"
+    assert "router fallback" in signal.explanation
+
+
+def test_a_real_404_with_the_root_body_is_decisive():
+    from types import SimpleNamespace
+
+    from egress.infer import honeypot_signals as hs
+
+    root = SimpleNamespace(url="http://x/", body="shell", status=200)
+    missing = SimpleNamespace(url="http://x/zzz", body="shell", status=404)
+    assert hs.catch_all([root], [missing]).weight == "decisive"
+
+
+def test_a_bundle_does_not_break_the_comparison():
+    from types import SimpleNamespace
+
+    from egress.infer import honeypot_signals as hs
+
+    root = SimpleNamespace(url="http://x/", body="shell", status=200)
+    bundle = SimpleNamespace(url="http://x/main.abc12345.js", body="code", status=200)
+    missing = SimpleNamespace(url="http://x/zzz", body="shell", status=200)
+    assert hs.catch_all([root, bundle], [missing]) is not None
+
+
+def test_a_single_page_app_stays_low():
+    from types import SimpleNamespace
+
+    from egress.infer import honeypot_signals as hs
+    from egress.model.honeypot import compute_honeypot
+
+    recon = SimpleNamespace(
+        pages=[SimpleNamespace(url="http://x/", body="shell", status=200, headers={"etag": "e"})],
+        not_found=[SimpleNamespace(url="http://x/z", body="shell", status=200)],
+    )
+    assert compute_honeypot(hs.derive(recon)).level == "low"
