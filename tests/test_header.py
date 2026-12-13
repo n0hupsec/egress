@@ -118,8 +118,8 @@ def test_warnings_is_a_list_and_empty_by_default():
     assert header()["warnings"] == []
 
 
-def test_the_seventeen_fields_are_exactly_these_in_order():
-    assert len(FIELDS) == 17
+def test_the_eighteen_fields_are_exactly_these_in_order():
+    assert len(FIELDS) == 18
 
 
 # --- warnings ---------------------------------------------------------------

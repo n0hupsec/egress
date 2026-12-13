@@ -282,9 +282,10 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot, target=""):
 
 
 def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, reads=None, rdns_resolver=None,
-        sources_transport=None, executor=None):
+        sources_transport=None, executor=None, noise="normal"):
     """Walk the state machine and return the RenderResult."""
     stamp = iso_z(machine.clock())
+    machine.noise = noise
     extra = []
     degraded = []
     b_signals = []
@@ -377,7 +378,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         honeypot=getattr(honeypot, "level", "unknown"),
     ).total(_role(ordered))
     machine.enter_probe(actions)
-    if machine.state == "PROBE":
+    if machine.state == "PROBE" and noise != "quiet":
         _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations, degraded, recon)
         ordered = order_hypotheses(hypotheses)
         guards.ensure_select_viable(ordered, machine.force, detail)
