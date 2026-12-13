@@ -54,8 +54,15 @@
 | §25 non functional | 25 | English SPEC and tooling |
 | §7 RECON_EXT | 10 | leak headers and markup read, zero packets |
 | §7 RECON_EXT | 10 | cross-host redirect kept as a finding |
-| §8 ANALYZE | 9 | leak and posture kinds registered end to end |
-| §8 ANALYZE | 9 | version matched against an offline CVE table |
+| §8 ANALYZE | 09 | leak and posture kinds registered end to end |
+| §8 ANALYZE | 09 | version matched against an offline CVE table |
 | §19 interest | 24 | compression and per-row inputs |
 | §24 format | 23 | footprint published in the header |
 | §15 budget | 15 | quiet and normal modes |
+| §9 source hardening | 09 | kinds filtered by prefix, entropy and placeholder |
+| §10 RESOLVE | 10 | origin signals scored against edge signals |
+| §13 port list by role | 15 | curated list, the role selects |
+| §15 budget | 15 | profiles, bursts and windows |
+| §18 veracity | 15 | grades capped, never averaged |
+| §17 reasoning | 23 | observed, inference and bridge |
+| §24 format | 23 | header, marker and code block |
