@@ -532,6 +532,7 @@ def _regrade(hypothesis, observation, honeypot):
     inputs["has_direct_observation"] = True
     inputs["honeypot"] = getattr(honeypot, "level", "unknown")
     hypothesis["interest"] = compute_interest(inputs)
+    hypothesis["interest_inputs"] = inputs
     hypothesis["has_direct_observation"] = True
     hypothesis["heuristic_only"] = False
     hypothesis["alternatives_unresolved"] = 0
