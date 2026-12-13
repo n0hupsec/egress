@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
@@ -43,6 +44,7 @@ def _fake_transport():
 
 def _run_cli(argv):
     argv = list(argv) + ([] if "--transport" in argv else ["--transport", "fake"])
+    argv += [] if "--no-sources" in argv else ["--no-sources"]
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
         code = cli.main(argv)
@@ -384,3 +386,53 @@ def test_high_honeypot_scales_p_and_caps_veracity_at_v2(monkeypatch):
             assert row["p"][key] == pytest.approx(raw[row["id"]]["p"][key] * 0.5)
     for row in data["main"] + data["candidates"]:
         assert RANKS[row["veracity"]] <= RANKS["V2"]
+
+
+# --- wiring: the collaborators app.run needs are actually passed -----------
+def test_main_wires_reads_engagement_and_sources(monkeypatch):
+    seen = {}
+
+    class Result:
+        fmt = "md"
+        text = "ok"
+        data = {}
+
+    def fake_run(url, **kwargs):
+        seen.update(kwargs)
+        seen["url"] = url
+        return Result()
+
+    monkeypatch.setattr(cli.app, "run", fake_run)
+    code = cli.main([URL, "--ref", "ENG-1", "--transport", "fake"])
+    assert code == 0
+    assert seen["engagement"] == "ENG-1"
+    assert callable(seen["reads"])
+    assert seen["sources_transport"] is not None
+    assert callable(seen["executor"])
+
+
+def test_no_sources_drops_the_harvest(monkeypatch):
+    seen = {}
+
+    class Result:
+        fmt = "md"
+        text = "ok"
+        data = {}
+
+    def fake_run(url, **kwargs):
+        seen.update(kwargs)
+        return Result()
+
+    monkeypatch.setattr(cli.app, "run", fake_run)
+    code = cli.main([URL, "--no-sources", "--transport", "fake"])
+    assert code == 0
+    assert seen["sources_transport"] is None
+    assert seen["executor"] is None
+
+
+def test_a_missing_shell_degrades_to_empty_output(monkeypatch):
+    def boom(*a, **k):
+        raise FileNotFoundError("no sh")
+
+    monkeypatch.setattr(subprocess, "run", boom)
+    assert cli._shell(["sh", "-c", "true"]) == ""
