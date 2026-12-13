@@ -19,6 +19,8 @@ FILE_EXT = frozenset({
 })
 BARE_NAMES = frozenset({"localhost"})
 PAGE_EXT = frozenset({"html", "htm", "xml"})
+SRC_RE = re.compile(r"""(?:src|href)\s*=\s*["']((?!https?:|//)[^"']+\.[a-z0-9]+)["']""")
+RELATIVE_EXT = frozenset({"js", "json", "map"})
 HOST_WORDS = frozenset({
     "server", "host", "srv", "proxy", "jump", "bastion", "gateway", "vpn", "mail",
     "sql", "web", "app", "db",
@@ -216,7 +218,21 @@ def js_endpoints(text):
             if any(part in low for part in LIBRARY_PARTS + NOISE_PARTS):
                 continue
             out.append(url)
-    return out
+    for match in SRC_RE.finditer(text):
+        path = match.group(1)
+        if not path.startswith("/"):
+            path = "/" + path
+        low = path.lower()
+        if low.rsplit(".", 1)[-1] not in RELATIVE_EXT:
+            continue
+        if any(part in low for part in LIBRARY_PARTS):
+            continue
+        if len(low) < 4:
+            continue
+        if _page_path(low):
+            continue
+        out.append(path)
+    return list(dict.fromkeys(out))
 
 
 def api_bases(text):

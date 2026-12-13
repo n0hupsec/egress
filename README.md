@@ -6,7 +6,7 @@ It reads what the edge exposes, turns that into falsifiable hypotheses about
 what is reachable behind it, and prints two ordered lists: what the evidence
 supports, and what is still a guess. It advises; it never exploits.
 
-Status: reference implementation, 737 tests, CI on Linux and Windows (target platform Linux, SPEC §2), 219
+Status: reference implementation, 740 tests, CI on Linux and Windows (target platform Linux, SPEC §2), 219
 invariant checks in `verify.ps1`.
 
 ## Where you run it
@@ -168,7 +168,7 @@ engagement.
     py -3 -m pytest -q      # Windows
     python3 -m pytest -q    # Linux
 
-737 tests, one skipped. `verify.ps1` runs 219 structural invariants including
+740 tests, one skipped. `verify.ps1` runs 219 structural invariants including
 the frozen SPEC hash and the trace table. CI runs both operating systems on
 every pull request.
 
