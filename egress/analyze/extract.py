@@ -61,8 +61,9 @@ IPV4_RE = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3})\b")
 IPV6_RE = re.compile(r"\[([0-9a-f:]{2,39})\](?::\d+)?")
 HOST_CONTEXT_RE = re.compile(
     r"""(?i)(?<![a-z])(?:host|hostname|server)\s*[:=]\s*["']?$"""
-    r"""|(?<![a-z])h[:=]\s*["']?$|//$"""
+    r"""|(?<![a-z])h[:=]\s*["']?$""",
 )
+AFTER_SLASH_RE = re.compile(r"//$")
 
 
 @dataclass(frozen=True)
@@ -158,7 +159,13 @@ def internal_hostnames(text, siblings=()):
             if (len(host) > 12 and not any(ch.isdigit() or ch == "-" for ch in host)
                     and not any(word in host for word in HOST_WORDS)):
                 continue
-        if not HOST_CONTEXT_RE.search(lowered[max(0, match.start() - 24):match.start()]):
+        before = lowered[max(0, match.start() - 24):match.start()]
+        if AFTER_SLASH_RE.search(before):
+            if lowered[match.end():match.end() + 2] == "//":
+                continue
+            if not (host in HOST_WORDS or any(ch.isdigit() or ch == "-" for ch in host)):
+                continue
+        elif not HOST_CONTEXT_RE.search(before):
             continue
         out.append(("internal_hostname", host))
     return out
