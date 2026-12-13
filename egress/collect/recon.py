@@ -5,8 +5,9 @@ from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit
 
 from egress.collect import transport as transport_mod
+from egress.analyze.extract import RELATIVE_EXT, SRC_RE
 
-VISITOR_MAX = 2
+VISITOR_MAX = 4
 STATIC_PATHS = (
     "/robots.txt",
     "/sitemap.xml",
@@ -93,17 +94,37 @@ def _absorb(requested, page, result):
             other.favicon = result.favicon_hash
 
 
+def _declared(html, base_url, base_host, limit):
+    """Same-host resources the page itself loads, in document order (SPEC 7)."""
+    out = []
+    for match in SRC_RE.finditer(html):
+        url = urljoin(base_url, match.group(1))
+        if _host(url) != base_host:
+            continue
+        path = urlsplit(url).path
+        if not path or path in out:
+            continue
+        if path.rsplit(".", 1)[-1] not in RELATIVE_EXT:
+            continue
+        out.append(path)
+        if len(out) >= limit:
+            break
+    return out
+
+
 def visitor(transport, base_url, max_pages=VISITOR_MAX):
     """The target itself plus at most max_pages static assets (SPEC 7)."""
     base_host = _host(base_url)
     result = ReconResult()
     root = _fetch(transport, base_url, base_host, result)
     seen = set()
+    queued = []
     if root is not None:
         _absorb("/", root, result)
         seen.add(urlsplit(root.url).path)
+        queued = _declared(root.body, root.url, base_host, max_pages)
     fetched = 0
-    for path in STATIC_PATHS:
+    for path in queued + list(STATIC_PATHS):
         if fetched >= max_pages:
             break
         if path in seen:

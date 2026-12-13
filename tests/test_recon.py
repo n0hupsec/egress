@@ -35,7 +35,10 @@ def test_transport_receives_the_static_paths_in_order():
     fake = Fake({BASE + "/robots.txt": _response(), BASE + "/sitemap.xml": _response(),
                    BASE + "/security.txt": _response()})
     recon.visitor(fake, BASE)
-    assert fake.calls == [BASE, BASE + "/robots.txt", BASE + "/sitemap.xml", BASE + "/egress-404-baseline"]
+    assert fake.calls == [
+        BASE, BASE + "/robots.txt", BASE + "/sitemap.xml",
+        BASE + "/security.txt", BASE + "/humans.txt", BASE + "/egress-404-baseline",
+    ]
 
 
 def test_max_pages_is_respected():
@@ -54,7 +57,10 @@ def test_external_redirect_is_reported_and_not_probed():
     result = recon.visitor(fake, BASE)
     assert result.out_of_scope == ["https://otro.example/robots.txt"]
     assert all("otro.example" not in page.url for page in result.pages)
-    assert fake.calls == [BASE, BASE + "/robots.txt", BASE + "/sitemap.xml", BASE + "/egress-404-baseline"]
+    assert fake.calls == [
+        BASE, BASE + "/robots.txt", BASE + "/sitemap.xml",
+        BASE + "/security.txt", BASE + "/humans.txt", BASE + "/egress-404-baseline",
+    ]
 
 
 # --- acceptance 3: robots ---------------------------------------------------
