@@ -46,7 +46,7 @@ def _valid():
         "requires": [],
         "order": 1,
         "status": "proposed",
-        "razonamiento": {
+        "reasoning": {
             "observed": [
                 {"kind": "fact", "text": "route 10.0.0.0/8 via eth1",
                  "src": "observe_host:routes", "timestamp": "2026-11-30T10:00:00Z"}
@@ -82,21 +82,21 @@ def test_validate_rejects_reasoning(case):
     h = _valid()
     m = case["mutation"]
     if m == "observed_add_interpretation":
-        h["razonamiento"]["observed"].append(
+        h["reasoning"]["observed"].append(
             {"kind": "interpretation", "text": "host is probably a jump box",
              "src": "analyst", "timestamp": "2026-11-30T10:01:00Z"}
         )
     elif m == "observed_drop_kind":
-        del h["razonamiento"]["observed"][0]["kind"]
+        del h["reasoning"]["observed"][0]["kind"]
     elif m == "inference_no_bridge":
-        h["razonamiento"]["inference"] = ["eth1 reaches internal management VLAN"]
+        h["reasoning"]["inference"] = ["eth1 reaches internal management VLAN"]
         action = case["bridge_action"]
         if action == "drop":
-            del h["razonamiento"]["bridging_assumption"]
+            del h["reasoning"]["bridging_assumption"]
         elif action == "empty":
-            h["razonamiento"]["bridging_assumption"] = ""
+            h["reasoning"]["bridging_assumption"] = ""
         else:
-            h["razonamiento"]["bridging_assumption"] = None
+            h["reasoning"]["bridging_assumption"] = None
     else:
         raise AssertionError(f"unknown mutation {m}")
     with pytest.raises(ValidationError) as exc:
@@ -106,17 +106,17 @@ def test_validate_rejects_reasoning(case):
 
 def test_validate_accepts_inference_with_bridge():
     h = _valid()
-    h["razonamiento"]["inference"] = ["eth1 reaches internal management VLAN"]
-    h["razonamiento"]["bridging_assumption"] = "routes on eth1 are not blackholed"
-    h["razonamiento"]["bridge_strength"] = "medium"
+    h["reasoning"]["inference"] = ["eth1 reaches internal management VLAN"]
+    h["reasoning"]["bridging_assumption"] = "routes on eth1 are not blackholed"
+    h["reasoning"]["bridge_strength"] = "medium"
     validate_hypothesis(h)
 
 
 # SPEC §17: bridging_assumption not required when inference is empty
 def test_validate_empty_inference_needs_no_bridge():
     h = _valid()
-    h["razonamiento"]["inference"] = []
-    h["razonamiento"]["bridging_assumption"] = None
+    h["reasoning"]["inference"] = []
+    h["reasoning"]["bridging_assumption"] = None
     validate_hypothesis(h)
 
 
