@@ -19,11 +19,21 @@ FILE_EXT = frozenset({
 })
 BARE_NAMES = frozenset({"localhost"})
 PAGE_EXT = frozenset({"html", "htm", "xml"})
+HOST_WORDS = frozenset({
+    "server", "host", "srv", "proxy", "jump", "bastion", "gateway", "vpn", "mail",
+    "sql", "web", "app", "db",
+})
 
 STOP = frozenset({
     "the", "and", "for", "div", "span", "body", "html", "head", "script", "style",
     "href", "src", "class", "true", "false", "null", "none", "this", "with", "from",
     "function", "return", "const", "async", "await", "var", "let", "import", "export",
+    "window", "document", "location", "protocol", "hostname", "origin", "path", "port",
+    "hash", "search", "value", "name", "type", "data", "json", "link", "meta", "title",
+    "image", "icon", "logo", "menu", "nav", "tab", "panel", "modal", "layout",
+    "header", "footer", "sidebar", "container", "wrapper", "content", "section",
+    "article", "button", "input", "form", "table", "label", "option", "select",
+    "uncomment",
 })
 
 CONTEXT_RE = re.compile(r"(?i)(api|token|key|secret|auth|bearer|passw)")
@@ -142,10 +152,12 @@ def internal_hostnames(text, siblings=()):
         host = match.group(1)
         if host in STOP or host in siblings:
             continue
-        if ("." not in host and len(host) > 12
-                and not any(ch.isdigit() or ch == "-" for ch in host)
-                and host not in BARE_NAMES):
-            continue
+        if host not in BARE_NAMES:
+            if re.search(rf"(?<![\w.]){re.escape(host)}\.", lowered):
+                continue
+            if (len(host) > 12 and not any(ch.isdigit() or ch == "-" for ch in host)
+                    and not any(word in host for word in HOST_WORDS)):
+                continue
         if not HOST_CONTEXT_RE.search(lowered[max(0, match.start() - 24):match.start()]):
             continue
         out.append(("internal_hostname", host))
