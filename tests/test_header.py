@@ -143,7 +143,7 @@ def test_short_main_is_silent_without_candidates():
 def test_low_confidence_warns_with_main_three_and_total_eleven():
     # 3 / 11 = 0.2727 < 0.3, and len(main) == 3 so the thin warning stays off.
     h = header(main=["a", "b", "c"], candidates=[cand() for _ in range(8)])
-    assert h["warnings"] == [LOW_CONFIDENCE]
+    assert len(h["warnings"]) == 1 and h["warnings"][0].startswith(LOW_CONFIDENCE)
 
 
 def test_no_warnings_with_main_three_and_total_ten():
@@ -158,7 +158,8 @@ def test_low_confidence_needs_a_nonzero_total():
 
 def test_header_with_both_warnings_keeps_them_in_order():
     h = header(main=["a", "b"], candidates=[cand() for _ in range(9)])
-    assert h["warnings"] == [SHORT_MAIN, LOW_CONFIDENCE]
+    assert h["warnings"][0] == SHORT_MAIN
+    assert h["warnings"][1].startswith(LOW_CONFIDENCE)
 
 
 # --- forensic bands ---------------------------------------------------------
@@ -181,3 +182,27 @@ def test_forensic_is_a_share_of_the_budget():
     assert forensic(3, 30) == ">=10%"
     assert forensic(3, 6) == ">=10%"
     assert forensic(0, 0) == "<5%"
+
+
+def test_low_confidence_warning_carries_the_numbers_and_the_cause():
+    main = [cand()]
+    candidates = [cand(main=False) for _ in range(5)]
+    data = build_header(
+        Machine(packets=0), "t", "10.0.0.1", Topology(), Honeypot(), None,
+        main=main, candidates=candidates,
+    )
+    warning = data["warnings"][1]
+    assert warning.startswith(LOW_CONFIDENCE)
+    assert "1 of 6" in warning
+    assert "16%" in warning
+    assert "no packet was sent" in warning
+
+
+def test_low_confidence_warning_names_missing_direct_observation():
+    main = [cand(heuristic_only=True)]
+    candidates = [cand(main=False) for _ in range(5)]
+    data = build_header(
+        Machine(packets=4), "t", "10.0.0.1", Topology(), Honeypot(), None,
+        main=main, candidates=candidates,
+    )
+    assert "no direct observation" in data["warnings"][1]
