@@ -154,6 +154,7 @@ def main(argv=None):
             reads=_reads_runner(),
             sources_transport=transport if args.sources else None,
             executor=_tool_runner() if args.sources else None,
+            noise=args.noise,
         )
     except EgressError as exc:
         if machine is None:
