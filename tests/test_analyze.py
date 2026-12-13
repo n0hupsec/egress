@@ -205,3 +205,16 @@ def test_a_protocol_relative_host_with_a_digit_or_a_host_word_still_counts():
 
 def test_a_bare_word_after_slashes_is_not_a_host():
     assert ("internal_hostname", "jira") not in extract.internal_hostnames("//jira/")
+
+def test_a_relative_script_src_is_an_endpoint():
+    assert extract.js_endpoints('<script src="main.af3f.js"></script>') == ["/main.af3f.js"]
+
+
+def test_a_stylesheet_and_a_polyfill_are_not_endpoints():
+    html = '<link href="styles.3.css"><script src="polyfills.f.js"></script>'
+    assert extract.js_endpoints(html) == []
+
+
+def test_the_same_endpoint_absolute_and_relative_is_not_duplicated():
+    html = '<script src="/main.js"></script><script src="main.js"></script>'
+    assert extract.js_endpoints(html) == ["/main.js"]
