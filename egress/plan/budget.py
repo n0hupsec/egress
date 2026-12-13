@@ -95,10 +95,10 @@ class Budget:
 
     def total(self, role="unknown"):
         role = str(role or "unknown").lower()
-        if self.confirm:
-            base = CONFIRM_TOTAL
-        elif role == "unknown":
+        if role == "unknown":
             base = UNKNOWN_ROLE_TOTAL
+        elif self.confirm:
+            base = CONFIRM_TOTAL
         else:
             base = self.profile.budget
         return min(base, self.hard_cap)

@@ -35,7 +35,7 @@ def test_high_honeypot_reaches_the_budget(monkeypatch):
     _capture(monkeypatch, seen)
     app._probe(_actions(), _machine(), "10.0.0.1", [], SimpleNamespace(level="high"))
     assert seen["honeypot"] == "high"
-    assert seen["limit"] == 6
+    assert seen["limit"] == 3  # unknown role: 6 packets, high honeypot x0.6
 
 
 def test_low_honeypot_keeps_the_full_budget(monkeypatch):
@@ -43,7 +43,7 @@ def test_low_honeypot_keeps_the_full_budget(monkeypatch):
     _capture(monkeypatch, seen)
     app._probe(_actions(), _machine(), "10.0.0.1", [], SimpleNamespace(level="low"))
     assert seen["honeypot"] == "low"
-    assert seen["limit"] == 10
+    assert seen["limit"] == 6  # unknown role: 6 packets
 def test_header_reports_spent_against_the_granted_total(monkeypatch):
     def fake_scan(entries, ip, budget, **kwargs):
         for _ in entries[:2]:

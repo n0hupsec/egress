@@ -28,7 +28,7 @@ def test_confirm_raises_the_total_to_thirty():
 
 def test_unknown_role_is_six_without_confirm():
     assert _budget().total("unknown") == 6
-    assert _budget(confirm=True).total("unknown") == 30
+    assert _budget(confirm=True).total("unknown") == 6
 
 
 def test_hard_cap_wins_over_confirm():
