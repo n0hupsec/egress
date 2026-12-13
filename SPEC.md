@@ -1,7 +1,7 @@
 # egress — SPEC
-version: 3.2
+version: 3.3
 frozen: 2026-12-13
-hash: 621cfc78fb1ce4a07cd862811b80adec9ced84f0f61537ebbbfa4f00a1c5c7b3
+hash: fb51b9b7b2f73900fd9c3c735c9d72d08d27ac453537dbb330d23c0ede0fdf8c
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -153,7 +153,9 @@ stored and age is shown. The entries are stored.
 base(port) x role_mult (jump/proxy/vpn 1.5, directory 1.6, web 1.0, printer/IoT 0.6)
 + name_hint (+15 each, cap +25) + signal (+20 preauth, otherwise +10) + pivot (+15)
 + criticality (+15) + intel_from_analyze (+5..+25) - blast(-10)
-- honeypot(-20 high / -10 medium) - reach(-10 without shell). Clamp 0-100.
++ path_depth (+3 each, cap +12) + occurrences-1 (+2 each, cap +8)
+- external_origin(-12: the URL host is not the target host)
+- honeypot(-20 high / -10 medium) - reach(-10 without shell). Clamp 0-100. Static assets carry base 8.
 Without a direct observation the score is compressed above a knee of 30 towards 74, keeping
 its order and never reaching the cap. With one, the raw score stands, capped at 100. Veracity
 is the gate; interest does not exceed it.

@@ -28,6 +28,13 @@ def _klass(item: dict) -> str:
     return str(item.get("class", ""))
 
 
+def _path_len(item: dict) -> int:
+    """Shorter paths first: a shallow route is a broader door than a deep one."""
+    url = str(item.get("url", ""))
+    tail = url.split("://", 1)[-1]
+    return len(tail.split("/", 1)[-1]) if "/" in tail else 0
+
+
 def _sort_key(item: dict):
     return (
         0 if item.get("requires_satisfied", True) else 1,
@@ -37,6 +44,8 @@ def _sort_key(item: dict):
         -_p(item, "service"),
         -_p(item, "cred"),
         1 if item.get("blast_radius") == "high" else 0,
+        _path_len(item),
+        str(item.get("url", "")),
         str(item.get("id", "")),
     )
 
