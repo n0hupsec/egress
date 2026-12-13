@@ -188,6 +188,7 @@ def raw_hypotheses(findings, ip, platform=None):
             "hypothesis": f"{text}: {finding.value}",
             "label": finding.kind,
             "observation": f"{finding.kind} = {finding.value}",
+            "url": _target(finding),
             "what_would_change_it": _change(finding.kind),
             "command": commands.for_kind(
                 finding.kind,
