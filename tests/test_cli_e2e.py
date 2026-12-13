@@ -436,3 +436,9 @@ def test_a_missing_shell_degrades_to_empty_output(monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", boom)
     assert cli._shell(["sh", "-c", "true"]) == ""
+
+
+def test_candidates_do_not_share_one_why_unverified():
+    data = _json([URL, "--format", "json"])
+    reasons = [c["why_unverified"] for c in data["candidates"]]
+    assert len(set(reasons)) > 1

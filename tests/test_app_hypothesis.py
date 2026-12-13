@@ -64,3 +64,24 @@ def test_duplicate_ids_are_made_unique_and_a_confirmation_reorders(monkeypatch):
     items = result.data["main"] + result.data["candidates"]
     assert len({item["id"] for item in items}) == 2
     assert items[0]["id"] == "same-2"
+
+def test_candidate_reason_names_the_value():
+    obs = SimpleNamespace(kind="js_endpoint")
+    raw = {"observation": "js_endpoint = /a.js", "heuristic_only": True}
+    assert "/a.js" in app._why_unverified(raw, obs)
+
+
+def test_candidate_reasons_differ_between_rows():
+    obs = SimpleNamespace(kind="js_endpoint")
+    a = app._why_unverified({"observation": "x = 1"}, obs)
+    b = app._why_unverified({"observation": "y = 2"}, obs)
+    assert a != b
+
+
+def test_promote_if_uses_the_kind_check():
+    raw = {"what_would_change_it": {"upgrade": "the path answers 200 from the lab"}}
+    assert app._promote_if(raw) == "the path answers 200 from the lab"
+
+
+def test_promote_if_falls_back_without_a_check():
+    assert "direct observation" in app._promote_if({})
