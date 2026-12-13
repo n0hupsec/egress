@@ -47,7 +47,7 @@ def _green_eligible(item: dict) -> bool:
         return False
     if item.get("signal") == "preauth":
         return True
-    return int(item.get("interest", 0)) >= GREEN_INTEREST
+    return float(item.get("interest", 0)) >= GREEN_INTEREST
 
 
 def _header_lines(header: dict) -> list:
@@ -111,7 +111,7 @@ def _md_block(item: dict, *, green: bool, color: bool, candidate: bool,
     if item.get("veracity") is not None:
         extras.append(str(item["veracity"]))
     if item.get("interest") is not None:
-        extras.append(f"interest={item['interest']}")
+        extras.append(f"interest={float(item["interest"]):g}")
     if extras:
         head += "  " + "  ".join(extras)
 

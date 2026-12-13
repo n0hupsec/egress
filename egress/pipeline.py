@@ -16,6 +16,7 @@ KIND_MAP = {
     "internal_hostname": ("A", "internal hostname reachable from the DMZ"),
     "staging_hostname": ("A", "staging hostname pointing inside"),
     "js_endpoint": ("B", "endpoint may reach the internal network"),
+    "static_asset": ("B", "static asset served under the edge"),
     "api_base": ("B", "api base may front an internal service"),
     "secret_candidate": ("B", "candidate secret may unlock a crossing"),
     "sourcemap": ("B", "source map may leak internal paths"),
@@ -33,6 +34,7 @@ BASE_BY_KIND = {
     "api_base": 25,
     "secret_candidate": 25,
     "js_endpoint": 20,
+    "static_asset": 8,
     "sourcemap": 20,
     "html_comment": 15,
     "txt_token": 10,
@@ -96,6 +98,7 @@ VALUE_PRIORITY = {
     "internal_hostname": 0,
     "staging_hostname": 0,
     "api_base": 1,
+    "static_asset": 10,
     "disallowed_path": 2,
     "html_comment": 3,
     "sourcemap": 4,
@@ -140,6 +143,10 @@ CHANGE_BY_KIND = {
     "js_endpoint": {
         "downgrade": "the path answers 404 from the lab",
         "upgrade": "the path answers 200 from the lab",
+    },
+    "static_asset": {
+        "downgrade": "the asset answers 404 from the lab",
+        "upgrade": "the asset is served from the lab",
     },
     "api_base": {
         "downgrade": "the path answers 404 from the lab",
@@ -189,6 +196,7 @@ def raw_hypotheses(findings, ip, platform=None):
             "label": finding.kind,
             "observation": f"{finding.kind} = {finding.value}",
             "url": _target(finding),
+            "occurrences": int(getattr(finding, "count", 1) or 1),
             "what_would_change_it": _change(finding.kind),
             "command": commands.for_kind(
                 finding.kind,
@@ -198,7 +206,7 @@ def raw_hypotheses(findings, ip, platform=None):
                 platform=platform,
             ),
             "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
-            **_interest_inputs(finding.kind, finding.value),
+            **_interest_inputs(finding.kind, finding.value, finding.count),
         })
     return raws
 
@@ -239,7 +247,7 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
     return Stages(
         ip, recon, tuple(findings), resolution, classify_topology([], b_signals), b_signals
     )
-def _interest_inputs(kind, value):
+def _interest_inputs(kind, value, occurrences=1):
     """SPEC §19 inputs derived from the finding itself."""
     low = value.lower()
     hints = [hint for hint in NAME_HINTS if hint in low]
@@ -250,4 +258,5 @@ def _interest_inputs(kind, value):
         "signal": "preauth" if kind in ("disallowed_path", "api_base") else None,
         "pivot": bool(hints) and any(h in PIVOT_HINTS for h in hints),
         "criticality": kind == "internal_hostname" and bool(hints),
+        "occurrences": int(occurrences or 1),
     }
