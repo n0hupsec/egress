@@ -117,8 +117,8 @@ def test_affects_follows_the_port_role():
     assert app._affects({"port": 5432}, hypotheses, ["a", "b"]) == ["b"]
 
 
-def test_affects_falls_back_to_the_first_three():
-    assert app._affects({"port": 5432}, [{"id": "a", "role": "web"}], ["a"]) == ["a"]
+def test_affects_without_a_match_is_empty():
+    assert app._affects({"port": 5432}, [{"id": "a", "role": "web"}], ["a"]) == []
 
 
 def test_observe_records_listening_ports(monkeypatch):
@@ -137,3 +137,8 @@ def test_observe_records_listening_ports(monkeypatch):
     machine.is_root = True
     app._observe(object(), machine)
     assert machine.open_ports == (22,)
+
+
+def test_a_port_still_moves_a_host_row():
+    hypotheses = [{"id": "a", "role": "web", "kind": "dns_record"}]
+    assert app._affects({"port": 22}, hypotheses, ["a"]) == ["a"]

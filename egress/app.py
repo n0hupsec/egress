@@ -41,6 +41,7 @@ from egress.report.render import render
 
 _VERACITY_RANK = {"V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
 _PATH_KINDS = frozenset({"disallowed_path", "api_base", "sourcemap", "html_comment"})
+_HOST_KINDS = frozenset({"dns_record", "rdns", "internal_hostname", "staging_hostname"})
 _DATA_DIRS = (
     Path(__file__).resolve().parent / "data",
     Path(__file__).resolve().parent.parent / "data",
@@ -407,15 +408,19 @@ def _actions(hypotheses, machine):
 
 
 def _affects(action, hypotheses, ids):
-    """Which hypotheses an action can move (SPEC 4); the first three are the fallback."""
+    """Which hypotheses an action can move; empty when it can move none (SPEC 4)."""
     if "port" in action:
         role = _port_role(action["port"])
         matched = [h["id"] for h in hypotheses if role and h.get("role") == role]
+        matched = [h["id"] for h in hypotheses if role and h.get("role") == role]
+        if not matched:
+            matched = [h["id"] for h in hypotheses if h.get("kind") in _HOST_KINDS]
+        return matched
     else:
-        matched = [h["id"] for h in hypotheses if h.get("kind") in _PATH_KINDS]
-    return matched or ids[:3]
+        return [h["id"] for h in hypotheses if h.get("kind") in _PATH_KINDS]
 def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, observations=(), degraded=None, recon=None):
     """Run the confirmed ports through the budget and mark what opened."""
+    skipped = [a for a in actions if "port" in a and not a.get("affects")]
     entries = [
         ports.PortEntry(
             port=action["port"],
@@ -424,7 +429,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
             proto=action["proto"],
         )
         for action in actions
-        if "port" in action
+        if "port" in action and action.get("affects")
     ]
     budget = Budget(
         load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud")),
@@ -433,6 +438,8 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
         honeypot=getattr(honeypot, "level", "unknown"),
     )
     role = _role(hypotheses)
+    if degraded is not None:
+        degraded.extend(f"{a['id']}: no hypothesis it can change" for a in skipped)
     results, _ = probe_connect.scan(
         entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
     )

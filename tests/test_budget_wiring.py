@@ -16,7 +16,7 @@ def _machine():
 
 def _actions():
     return [
-        {"id": f"probe-{port}", "affects": [], "port": port, "proto": "tcp"}
+        {"id": f"probe-{port}", "affects": ["h1"], "port": port, "proto": "tcp"}
         for port in (22, 25, 80, 443, 445, 3306, 3389, 5432, 6379, 8080)
     ]
 
