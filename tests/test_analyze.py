@@ -189,3 +189,19 @@ def test_a_word_used_as_a_dotted_prefix_is_dropped():
 
 def test_a_short_name_with_a_digit_survives():
     assert ("internal_hostname", "db01") in extract.internal_hostnames("host: db01")
+
+
+def test_a_doctype_declaration_is_not_a_host():
+    text = '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN">'
+    found = extract.internal_hostnames(text)
+    assert ("internal_hostname", "w3c") not in found
+    assert ("internal_hostname", "dtd") not in found
+
+
+def test_a_protocol_relative_host_with_a_digit_or_a_host_word_still_counts():
+    assert ("internal_hostname", "db01") in extract.internal_hostnames("//db01/api")
+    assert ("internal_hostname", "jump") in extract.internal_hostnames("//jump/")
+
+
+def test_a_bare_word_after_slashes_is_not_a_host():
+    assert ("internal_hostname", "jira") not in extract.internal_hostnames("//jira/")
