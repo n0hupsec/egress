@@ -52,3 +52,10 @@
 | §19 interest | 24 | interest from real findings |
 | §27 immutability | 25 | hash recomputed after the translation |
 | §25 non functional | 25 | English SPEC and tooling |
+| §7 RECON_EXT | 10 | leak headers and markup read, zero packets |
+| §7 RECON_EXT | 10 | cross-host redirect kept as a finding |
+| §8 ANALYZE | 9 | leak and posture kinds registered end to end |
+| §8 ANALYZE | 9 | version matched against an offline CVE table |
+| §19 interest | 24 | compression and per-row inputs |
+| §24 format | 23 | footprint published in the header |
+| §15 budget | 15 | quiet and normal modes |

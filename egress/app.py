@@ -547,8 +547,8 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     role = _role(hypotheses)
     if degraded is not None:
         degraded.extend(f"{a['id']}: no hypothesis it can change" for a in skipped)
-    route_hits = _routes(hypotheses, machine, budget, transport, observations, honeypot, degraded, recon)
     posture_hits = _posture(hypotheses, machine, budget, transport, observations, honeypot, degraded)
+    route_hits = _routes(hypotheses, machine, budget, transport, observations, honeypot, degraded, recon)
     results, _ = probe_connect.scan(
         entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
     )
