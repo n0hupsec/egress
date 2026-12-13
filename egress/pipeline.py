@@ -107,6 +107,59 @@ VALUE_PRIORITY = {
 }
 
 
+
+CHANGE_BY_KIND = {
+    "internal_hostname": {
+        "downgrade": "the name does not resolve from the lab",
+        "upgrade": "the name resolves to a private address from the lab",
+    },
+    "staging_hostname": {
+        "downgrade": "the name does not resolve from the lab",
+        "upgrade": "the name resolves to a private address from the lab",
+    },
+    "txt_token": {
+        "downgrade": "the TXT record is absent",
+        "upgrade": "the TXT record is served and matches",
+    },
+    "spf_include": {
+        "downgrade": "the TXT record is absent",
+        "upgrade": "the TXT record lists the include",
+    },
+    "secret_candidate": {
+        "downgrade": "the value does not appear in the served tree",
+        "upgrade": "the value appears in the served tree",
+    },
+    "html_comment": {
+        "downgrade": "the body lacks the comment",
+        "upgrade": "the body carries the same comment",
+    },
+    "sourcemap": {
+        "downgrade": "the map is not served",
+        "upgrade": "the map is served",
+    },
+    "js_endpoint": {
+        "downgrade": "the path answers 404 from the lab",
+        "upgrade": "the path answers 200 from the lab",
+    },
+    "api_base": {
+        "downgrade": "the path answers 404 from the lab",
+        "upgrade": "the path answers 200 from the lab",
+    },
+    "disallowed_path": {
+        "downgrade": "the path answers 404 from the lab",
+        "upgrade": "the path answers 200 from the lab",
+    },
+    "xss_indicated": {
+        "downgrade": "the reflected input is escaped",
+        "upgrade": "the reflected input survives unescaped",
+    },
+}
+
+
+def _change(kind):
+    """The check that would move this kind, not a generic 404/200 (SPEC §17)."""
+    return CHANGE_BY_KIND.get(kind) or {}
+
 def raw_hypotheses(findings, ip, platform=None):
     raws = []
     seen = set()
@@ -135,6 +188,7 @@ def raw_hypotheses(findings, ip, platform=None):
             "hypothesis": f"{text}: {finding.value}",
             "label": finding.kind,
             "observation": f"{finding.kind} = {finding.value}",
+            "what_would_change_it": _change(finding.kind),
             "command": commands.for_kind(
                 finding.kind,
                 value=finding.value,
