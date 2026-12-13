@@ -481,7 +481,7 @@ def _regrade(hypothesis, observation, honeypot):
         hypothesis.pop("promote_if", None)
 def _observe(reads, machine, resolver=None, extra=None):
     """Run the batch; return the rdns hypotheses and the batch itself."""
-    batch = reads_mod.run(reads, privileged=bool(machine.is_root))
+    batch = reads_mod.run(reads, privileged=bool(getattr(machine, "is_root", True)))
     neighbours = batch.value("neigh") or ()
     resolv = batch.value("resolv")
     listening = {
