@@ -14,7 +14,8 @@ Kind = Literal[
     # passive leak kinds
     "csp_host", "cors_origin", "cookie_domain", "proxy_header", "preconnect",
     "form_action", "redirect_target", "security_header_absent", "cookie_flag_absent",
-    "version_disclosure", "sri_absent", "mixed_content",
+    "version_disclosure", "sri_absent", "mixed_content", "https_redirect_absent",
+    "ssrf_param",
     # observe kinds
     "port_state", "dns_record", "tls_banner", "route", "iface", "neigh",
     "socket", "mount", "resolv", "rdns",

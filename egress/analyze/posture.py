@@ -50,3 +50,33 @@ def mixed_content(page):
     if not page.url.startswith("https://"):
         return []
     return list(dict.fromkeys(MIXED_RE.findall(page.body or "")))
+
+
+SSRF_MARKER = "egress.invalid"
+
+
+def https_probe_url(page):
+    """The page itself when it is served over http, else empty (A02)."""
+    return page.url if page.url.startswith("http://") else ""
+
+
+def ssrf_probe_url(page):
+    """The page with a parameter that takes a URL (A10)."""
+    if not page.url.startswith("http"):
+        return ""
+    base, _, query = page.url.partition("?")
+    joiner = "&" if query else "?"
+    return f"{base}{joiner}next=https://{SSRF_MARKER}/x"
+
+
+def redirected_to_https(response):
+    """A 3xx whose Location is https (A02)."""
+    if response.status not in (301, 302, 307, 308):
+        return False
+    headers = {name.lower(): value for name, value in (response.headers or {}).items()}
+    return headers.get("location", "").lower().startswith("https://")
+
+
+def fetched_the_marker(response):
+    """The server pulled the URL we handed it (A10)."""
+    return SSRF_MARKER in (response.body or "")
