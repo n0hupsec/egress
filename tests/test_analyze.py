@@ -218,3 +218,11 @@ def test_a_stylesheet_and_a_polyfill_are_not_endpoints():
 def test_the_same_endpoint_absolute_and_relative_is_not_duplicated():
     html = '<script src="/main.js"></script><script src="main.js"></script>'
     assert extract.js_endpoints(html) == ["/main.js"]
+
+def test_robots_txt_is_a_page_not_an_endpoint():
+    assert extract.js_endpoints('<a href="/robots.txt">') == []
+    assert extract.js_endpoints('<a href="robots.txt">') == []
+
+
+def test_a_json_spec_is_still_an_endpoint():
+    assert extract.js_endpoints('<a href="/spec.json">') == ["/spec.json"]
