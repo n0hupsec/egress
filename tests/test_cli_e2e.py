@@ -483,3 +483,17 @@ def test_a_panic_lands_in_the_timeline_and_closes(monkeypatch):
     assert created and created[0].panicked is True
     assert created[0].closed is True
     assert created[0].timeline[-1][0] == "PANIC"
+
+
+def test_topology_a_needs_a_real_signal_not_a_class_a_row(monkeypatch):
+    monkeypatch.setattr("egress.infer.topology_signals.a_signals", lambda batch: [])
+    data = _json([URL, "--format", "json"])
+    assert data["header"]["topology"] != "A"
+    assert "A" not in data["header"]["branches"]
+
+
+def test_topology_a_appears_with_a_real_signal(monkeypatch):
+    monkeypatch.setattr("egress.infer.topology_signals.a_signals", lambda batch: ["rfc1918"])
+    data = _json([URL, "--format", "json"])
+    assert data["header"]["topology"] == "A"
+    assert data["header"]["branches"] == ["A"]

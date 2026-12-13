@@ -286,9 +286,8 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         machine._go("RESOLVE")
         raws = list(transport.analyze(url, ip))
         machine._go("CLASSIFY")
-        a_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "A"]
         b_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "B"]
-        topology = classify_topology(a_signals, b_signals)
+        topology = classify_topology([], b_signals)
     else:
         stages = pipeline.collect(
             url, transport, sources_transport=sources_transport, executor=executor
