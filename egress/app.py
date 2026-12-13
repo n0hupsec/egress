@@ -558,7 +558,7 @@ def _observe(reads, machine, resolver=None, extra=None):
             "source": "rdns",
             "hypothesis": f"internal neighbour with a name: {neighbour.name}",
             "observation": f"neighbour {neighbour.ip} -> {neighbour.name}",
-            "command": f"getent hosts {neighbour.name}",
+            "command": pipeline.commands.for_kind("internal_hostname", value=neighbour.name),
             "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
         })
     return raws, batch

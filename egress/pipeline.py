@@ -1,5 +1,5 @@
 """Stage orchestration from real sources (SPEC §6, §7, §8, §10; ticket 13)."""
-import shlex
+from egress.plan import commands
 from dataclasses import dataclass
 
 from egress.analyze import Finding, analyze
@@ -13,17 +13,17 @@ from egress.infer.resolve import resolve
 from egress.infer.topology import classify_topology
 
 KIND_MAP = {
-    "internal_hostname": ("A", "internal hostname reachable from the DMZ", "getent hosts {value}"),
-    "staging_hostname": ("A", "staging hostname pointing inside", "getent hosts {value}"),
-    "js_endpoint": ("B", "endpoint may reach the internal network", "curl -s -o /dev/null -w '%{{http_code}}' {url}"),
-    "api_base": ("B", "api base may front an internal service", "curl -s -o /dev/null -w '%{{http_code}}' {url}"),
-    "secret_candidate": ("B", "candidate secret may unlock a crossing", "grep -ro '{value}' ."),
-    "sourcemap": ("B", "source map may leak internal paths", "curl -s {url}"),
-    "disallowed_path": ("B", "disallowed path may be unprotected", "curl -s -o /dev/null -w '%{{http_code}}' {url}"),
-    "html_comment": ("B", "comment mentions an internal path", "curl -s {url}"),
-    "txt_token": ("B", "verification token confirms domain control", "dig +short TXT {host}"),
-    "spf_include": ("B", "spf include reveals a mail provider", "dig +short TXT {host}"),
-    "xss_indicated": ("B", "reflected input may cross the login panel", "curl -s {url}"),
+    "internal_hostname": ("A", "internal hostname reachable from the DMZ"),
+    "staging_hostname": ("A", "staging hostname pointing inside"),
+    "js_endpoint": ("B", "endpoint may reach the internal network"),
+    "api_base": ("B", "api base may front an internal service"),
+    "secret_candidate": ("B", "candidate secret may unlock a crossing"),
+    "sourcemap": ("B", "source map may leak internal paths"),
+    "disallowed_path": ("B", "disallowed path may be unprotected"),
+    "html_comment": ("B", "comment mentions an internal path"),
+    "txt_token": ("B", "verification token confirms domain control"),
+    "spf_include": ("B", "spf include reveals a mail provider"),
+    "xss_indicated": ("B", "reflected input may cross the login panel"),
 }
 
 BASE_BY_KIND = {
@@ -107,7 +107,7 @@ VALUE_PRIORITY = {
 }
 
 
-def raw_hypotheses(findings, ip):
+def raw_hypotheses(findings, ip, platform=None):
     raws = []
     seen = set()
     ordered = sorted(findings, key=lambda item: VALUE_PRIORITY.get(item.kind, 99))
@@ -118,7 +118,7 @@ def raw_hypotheses(findings, ip):
         entry = KIND_MAP.get(finding.kind)
         if entry is None:
             continue
-        klass, text, command = entry
+        klass, text = entry
         raws.append({
             "id": f"h-{finding.kind}-{index}",
             "class": klass,
@@ -135,10 +135,12 @@ def raw_hypotheses(findings, ip):
             "hypothesis": f"{text}: {finding.value}",
             "label": finding.kind,
             "observation": f"{finding.kind} = {finding.value}",
-            "command": command.format(
-                value=shlex.quote(finding.value),
-                url=shlex.quote(_target(finding)),
-                host=shlex.quote(ip),
+            "command": commands.for_kind(
+                finding.kind,
+                value=finding.value,
+                url=_target(finding),
+                host=ip,
+                platform=platform,
             ),
             "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
             **_interest_inputs(finding.kind, finding.value),
