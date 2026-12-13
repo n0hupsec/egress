@@ -3,6 +3,7 @@ from egress.plan import commands
 from dataclasses import dataclass
 
 from egress.analyze import Finding, analyze
+from egress.analyze import posture
 from egress.analyze.leaks import leaks, missing_security_headers
 from egress.analyze.xss import detect
 from egress.collect.dns import resolve_host
@@ -34,6 +35,10 @@ KIND_MAP = {
     "form_action": ("B", "a form posts to another origin"),
     "redirect_target": ("B", "the edge redirects to another origin"),
     "security_header_absent": ("B", "a security header is missing"),
+    "cookie_flag_absent": ("B", "a cookie is set without a flag"),
+    "version_disclosure": ("B", "the response discloses a version"),
+    "sri_absent": ("B", "an external script has no integrity"),
+    "mixed_content": ("B", "an https page pulls http resources"),
 }
 
 BASE_BY_KIND = {
@@ -57,6 +62,10 @@ BASE_BY_KIND = {
     "cookie_domain": 20,
     "preconnect": 20,
     "security_header_absent": 12,
+    "mixed_content": 25,
+    "version_disclosure": 20,
+    "cookie_flag_absent": 20,
+    "sri_absent": 15,
 }
 NAME_HINTS = (
     "admin", "jump", "proxy", "vpn", "db", "internal", "staging", "dev", "test",
@@ -132,6 +141,10 @@ VALUE_PRIORITY = {
     "cookie_domain": 16,
     "preconnect": 17,
     "security_header_absent": 18,
+    "mixed_content": 19,
+    "version_disclosure": 20,
+    "cookie_flag_absent": 21,
+    "sri_absent": 22,
 }
 
 
@@ -204,6 +217,22 @@ CHANGE_BY_KIND = {
     "security_header_absent": {
         "downgrade": "the header appears on a second fetch",
         "upgrade": "the header stays absent on a second fetch",
+    },
+    "cookie_flag_absent": {
+        "downgrade": "the cookie now carries the flag",
+        "upgrade": "the flag is still missing on a second fetch",
+    },
+    "version_disclosure": {
+        "downgrade": "the banner is stripped on a second fetch",
+        "upgrade": "the banner repeats on a second fetch",
+    },
+    "sri_absent": {
+        "downgrade": "the script gains an integrity attribute",
+        "upgrade": "the script is still unhashed",
+    },
+    "mixed_content": {
+        "downgrade": "the resource is now https",
+        "upgrade": "the resource stays http",
     },
     "api_base": {
         "downgrade": "the path answers 404 from the lab",
@@ -298,6 +327,14 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
             findings.append(Finding(kind, value, page.url))
         for name in missing_security_headers(page):
             findings.append(Finding("security_header_absent", name, page.url))
+        for value in posture.cookie_flags(page):
+            findings.append(Finding("cookie_flag_absent", value, page.url))
+        for value in posture.version_disclosure(page):
+            findings.append(Finding("version_disclosure", value, page.url))
+        for value in posture.scripts_without_sri(page):
+            findings.append(Finding("sri_absent", value, page.url))
+        for value in posture.mixed_content(page):
+            findings.append(Finding("mixed_content", value, page.url))
     for target in recon.redirects:
         findings.append(Finding("redirect_target", target, url))
     if detect(text, headers).level == "login_panel_xss_indicated":
