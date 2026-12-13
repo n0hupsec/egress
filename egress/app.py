@@ -228,6 +228,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
         "cost": dict(raw.get("cost") or {"packets": 0}),
         "blast_radius": str(raw.get("blast_radius") or "low"),
         "requires": list(raw.get("requires") or []),
+        "requires_satisfied": not raw.get("requires"),
         "order": index,
         "status": "proposed",
         "razonamiento": _reasoning(raw, observation, stamp),

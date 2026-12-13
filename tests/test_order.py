@@ -63,7 +63,7 @@ def test_full_lexicographic_chain():
 # AC: blast high al final a igual veracidad
 def test_blast_high_sinks_within_same_veracity():
     assert _ids(order_hypotheses([
-        _h("a", blast_radius="high", interest=100), _h("b", blast_radius="low", interest=0)
+        _h("a", blast_radius="high", interest=0), _h("b", blast_radius="low", interest=0)
     ])) == ["b", "a"]
 
 

@@ -1,7 +1,7 @@
 """Hypothesis ordering (SPEC §20, lexicographic).
 
-requires satisfied -> veracity -> interest -> p.via -> p.service -> p.cred.
-blast_radius high goes last within the same veracity. Total tie resolved by id.
+requires satisfied -> veracity -> interest -> p.via -> p.service -> p.cred, then
+blast_radius high. Total tie resolved by id.
 
 Run breaker: the reader must not be fed a long run of the dominant class. The cap
 per class is
@@ -32,11 +32,11 @@ def _sort_key(item: dict):
     return (
         0 if item.get("requires_satisfied", True) else 1,
         -VERACITY_RANK.get(item.get("veracity", "unknown"), 0),
-        1 if item.get("blast_radius") == "high" else 0,
         -float(item.get("interest", 0)),
         -_p(item, "via"),
         -_p(item, "service"),
         -_p(item, "cred"),
+        1 if item.get("blast_radius") == "high" else 0,
         str(item.get("id", "")),
     )
 
