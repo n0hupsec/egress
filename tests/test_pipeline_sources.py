@@ -130,3 +130,32 @@ def test_a_single_quote_survives_on_windows():
         [Finding("secret_candidate", "it's", "u")], "10.0.0.1", platform="windows"
     )[0]
     assert "'it''s'" in raw["command"]
+
+
+def test_a_dns_hypothesis_is_not_judged_by_http_codes():
+    from egress.analyze.extract import Finding
+
+    raw = pipeline.raw_hypotheses(
+        [Finding("internal_hostname", "db01", "u")], "10.0.0.1", platform="posix"
+    )[0]
+    change = raw["what_would_change_it"]
+    assert "404" not in change["downgrade"]
+    assert "resolve" in change["downgrade"]
+
+
+def test_a_secret_hypothesis_is_judged_by_the_served_tree():
+    from egress.analyze.extract import Finding
+
+    raw = pipeline.raw_hypotheses(
+        [Finding("secret_candidate", "abc123", "u")], "10.0.0.1", platform="posix"
+    )[0]
+    assert "served tree" in raw["what_would_change_it"]["upgrade"]
+
+
+def test_an_endpoint_still_uses_the_http_code():
+    from egress.analyze.extract import Finding
+
+    raw = pipeline.raw_hypotheses(
+        [Finding("js_endpoint", "/app.js", "u")], "10.0.0.1", platform="posix"
+    )[0]
+    assert "404" in raw["what_would_change_it"]["downgrade"]
