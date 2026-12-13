@@ -39,6 +39,8 @@ KIND_MAP = {
     "version_disclosure": ("B", "the response discloses a version"),
     "sri_absent": ("B", "an external script has no integrity"),
     "mixed_content": ("B", "an https page pulls http resources"),
+    "https_redirect_absent": ("B", "the edge does not force https"),
+    "ssrf_param": ("B", "a parameter takes a URL")
 }
 
 BASE_BY_KIND = {
@@ -66,6 +68,8 @@ BASE_BY_KIND = {
     "version_disclosure": 20,
     "cookie_flag_absent": 20,
     "sri_absent": 15,
+    "ssrf_param": 30,
+    "https_redirect_absent": 25,
 }
 NAME_HINTS = (
     "admin", "jump", "proxy", "vpn", "db", "internal", "staging", "dev", "test",
@@ -145,6 +149,8 @@ VALUE_PRIORITY = {
     "version_disclosure": 20,
     "cookie_flag_absent": 21,
     "sri_absent": 22,
+    "https_redirect_absent": 23,
+    "ssrf_param": 24,
 }
 
 
@@ -233,6 +239,14 @@ CHANGE_BY_KIND = {
     "mixed_content": {
         "downgrade": "the resource is now https",
         "upgrade": "the resource stays http",
+    },
+    "https_redirect_absent": {
+        "downgrade": "the http URL now redirects to https",
+        "upgrade": "the http URL still answers without a redirect",
+    },
+    "ssrf_param": {
+        "downgrade": "the parameter no longer reflects the URL",
+        "upgrade": "the server still fetches the URL we hand it",
     },
     "api_base": {
         "downgrade": "the path answers 404 from the lab",
@@ -337,6 +351,13 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
             findings.append(Finding("mixed_content", value, page.url))
     for target in recon.redirects:
         findings.append(Finding("redirect_target", target, url))
+    for page in recon.pages[:1]:
+        https_url = posture.https_probe_url(page)
+        if https_url:
+            findings.append(Finding("https_redirect_absent", https_url, https_url))
+        ssrf_url = posture.ssrf_probe_url(page)
+        if ssrf_url:
+            findings.append(Finding("ssrf_param", "next", ssrf_url))
     if detect(text, headers).level == "login_panel_xss_indicated":
         findings.append(Finding("xss_indicated", url, url))
     findings = _dedupe(findings)

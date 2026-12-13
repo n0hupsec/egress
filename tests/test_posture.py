@@ -3,7 +3,11 @@ from types import SimpleNamespace
 
 from egress.analyze.posture import (
     cookie_flags,
+    https_probe_url,
     mixed_content,
+    redirected_to_https,
+    ssrf_probe_url,
+    fetched_the_marker,
     scripts_without_sri,
     version_disclosure,
 )
@@ -50,4 +54,51 @@ def test_mixed_content_only_on_https():
     body = '<img src="http://cdn.example/x.png">'
     assert mixed_content(_page(body=body)) == ["http://cdn.example/x.png"]
     assert mixed_content(_page(body=body, url="http://dmz.example/")) == []
+
+
+
+def test_an_http_page_probes_itself_and_an_https_one_does_not():
+    assert https_probe_url(_page(url="http://dmz.example/x")) == "http://dmz.example/x"
+    assert https_probe_url(_page(url="https://dmz.example/x")) == ""
+
+
+def test_the_ssrf_probe_carries_the_marker_and_keeps_the_query():
+    assert ssrf_probe_url(_page(url="http://dmz.example/x")) == (
+        "http://dmz.example/x?next=https://egress.invalid/x"
+    )
+    assert ssrf_probe_url(_page(url="http://dmz.example/x?a=1")).endswith("&next=https://egress.invalid/x")
+
+
+def test_a_redirect_to_https_counts_and_a_200_does_not():
+    from egress.collect.transport import Response
+    jump = Response("http://dmz.example/", 301, {"Location": "https://dmz.example/"})
+    stay = Response("http://dmz.example/", 200, {})
+    assert redirected_to_https(jump) is True
+    assert redirected_to_https(stay) is False
+
+
+def test_the_marker_has_to_come_back_in_the_body():
+    from egress.collect.transport import Response
+    assert fetched_the_marker(Response("http://dmz.example/", 200, {}, "see https://egress.invalid/x")) is True
+    assert fetched_the_marker(Response("http://dmz.example/", 200, {}, "nothing")) is False
+
+
+def _budget():
+    from types import SimpleNamespace
+    return SimpleNamespace(admit=lambda *a: (True, None))
+
+
+def test_the_runner_confirms_when_the_redirect_is_missing_and_degrades_when_it_is_there():
+    from types import SimpleNamespace
+    from egress import app
+    from egress.collect.transport import Response
+    machine = SimpleNamespace(clock=lambda: 0.0)
+    hypothesis = {"id": "h-1", "kind": "https_redirect_absent", "url": "http://dmz.example/"}
+    degraded = []
+    hits = app._posture([hypothesis], machine, _budget(), lambda url: Response(url, 200, {}), [], None, degraded)
+    assert hits == 1
+    degraded = []
+    jump = lambda url: Response(url, 301, {"Location": "https://dmz.example/"})
+    assert app._posture([hypothesis], machine, _budget(), jump, [], None, degraded) == 0
+    assert degraded
 

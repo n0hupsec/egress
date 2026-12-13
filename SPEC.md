@@ -1,7 +1,7 @@
 # egress — SPEC
-version: 3.7
+version: 3.8
 frozen: 2026-12-13
-hash: 1c7e474c396b09ce16549a6463e8f2e41bcdb9f895aedaf2e7e5c04282670651
+hash: 1dd4d5f48351d3ee9774878fcd985740efd5f47030f7c01a79e59374abd8bcb9
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -86,7 +86,10 @@ secrets, TXT verification tokens, SPF includes, Disallow routes.
 Kinds: js_endpoint, api_base, html_comment, sourcemap, secret_candidate, txt_token,
 spf_include, disallowed_path, and the passive leaks csp_host, cors_origin, cookie_domain,
 proxy_header, preconnect, form_action, redirect_target, security_header_absent, and the
-posture gaps cookie_flag_absent, version_disclosure, sri_absent, mixed_content.
+posture gaps cookie_flag_absent, version_disclosure, sri_absent, mixed_content. The
+directed pair https_redirect_absent and ssrf_param costs one request each and only runs with
+PROBE: the first holds when the http URL answers without a redirect, the second when the
+server fetches a URL handed to it in a parameter.
 Everything feeds interest and open_questions. Leak kinds read headers and markup already
 fetched: they cost zero packets.
 spf_include, disallowed_path. Everything feeds interest and open_questions.

@@ -22,6 +22,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 from egress import guards, pipeline
+from egress.analyze import posture
 from egress.plan import gambles, ports
 from egress.collect.probes import connect as probe_connect
 from egress.collect import reads as reads_mod, transport
@@ -491,6 +492,39 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
     return hits
 
 
+def _posture(hypotheses, machine, budget, transport, observations, honeypot, degraded):
+    """The directed posture checks: one request each, only where it applies."""
+    hits = 0
+    role = _role(hypotheses)
+    for hypothesis in hypotheses:
+        kind = hypothesis.get("kind")
+        url = hypothesis.get("url")
+        if kind not in ("https_redirect_absent", "ssrf_param") or not url:
+            continue
+        admitted, _ = budget.admit(machine.clock(), role)
+        if not admitted:
+            break
+        try:
+            response = transport(url)
+        except Exception as exc:  # noqa: BLE001 - a dead check is not a run failure
+            degraded.append(f"{hypothesis['id']}: {type(exc).__name__}")
+            continue
+        machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
+        if not hasattr(machine, "hosts"):
+            machine.hosts = set()
+        machine.hosts.add(urlsplit(url).hostname or "")
+        if kind == "https_redirect_absent":
+            held = not posture.redirected_to_https(response)
+        else:
+            held = posture.fetched_the_marker(response)
+        if not held:
+            degraded.append(f"{hypothesis['id']}: the check did not hold")
+            continue
+        hits += 1
+        _confirm({"affects": [hypothesis["id"]]}, machine, hypotheses, observations, honeypot)
+    return hits
+
+
 def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, observations=(), degraded=None, recon=None):
     """Run the confirmed ports through the budget and mark what opened."""
     skipped = [a for a in actions if "port" in a and not a.get("affects")]
@@ -514,6 +548,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     if degraded is not None:
         degraded.extend(f"{a['id']}: no hypothesis it can change" for a in skipped)
     route_hits = _routes(hypotheses, machine, budget, transport, observations, honeypot, degraded, recon)
+    posture_hits = _posture(hypotheses, machine, budget, transport, observations, honeypot, degraded)
     results, _ = probe_connect.scan(
         entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
     )
@@ -521,7 +556,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     machine.admitted = budget.used
     gamble_hits = _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon)
     executed = [result for result in results if result.status != "skipped"]
-    machine.packets = len(executed) + gamble_hits + route_hits
+    machine.packets = len(executed) + gamble_hits + route_hits + posture_hits
     opened = {result.port for result in results if result.status == "open"}
     if opened:
         machine.open_ports = tuple(sorted(set(machine.open_ports) | opened))
