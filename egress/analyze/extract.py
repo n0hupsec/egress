@@ -21,6 +21,7 @@ BARE_NAMES = frozenset({"localhost"})
 PAGE_EXT = frozenset({"html", "htm", "xml", "txt"})
 SRC_RE = re.compile(r"""(?:src|href)\s*=\s*["']((?!https?:|//)[^"']+\.[a-z0-9]+)["']""")
 RELATIVE_EXT = frozenset({"js", "json", "map"})
+ASSET_EXT = frozenset({"svg", "png", "jpg", "jpeg", "gif", "webp", "ico", "woff", "woff2", "ttf", "eot"})
 BUNDLE_RE = re.compile(r"[.-][0-9a-f]{8,}\.js$")
 HOST_WORDS = frozenset({
     "server", "host", "srv", "proxy", "jump", "bastion", "gateway", "vpn", "mail",
@@ -74,6 +75,7 @@ class Finding:
     kind: str
     value: str
     source: str = ""
+    count: int = 1
 
 
 def entropy(value):
@@ -287,13 +289,42 @@ def _wrap(kind, values, source):
     return [Finding(kind, value[:MAX_VALUE], source) for value in values]
 
 
+def _asset(value):
+    """A static file: an icon, an image or a font, not a route worth its own row."""
+    tail = urlsplit(value).path.rsplit("/", 1)[-1] if "://" in value else value.rsplit("/", 1)[-1]
+    return "." in tail and tail.rsplit(".", 1)[-1].lower() in ASSET_EXT
+
+
+def _group_assets(values):
+    """One row per directory, with how many assets live in it (SPEC 19 occurrences)."""
+    groups = {}
+    for value in values:
+        path = urlsplit(value).path if "://" in value else value
+        directory = path.rsplit("/", 1)[0] or "/"
+        groups.setdefault(directory, []).append(value)
+    return [(members[0], len(members)) for members in groups.values()]
+
+
 def analyze(text, source="", siblings=()):
     findings = []
     for kind, value in internal_hostnames(text, siblings):
         findings.append(Finding(kind, value, source))
     findings += _wrap("secret_candidate", secret_candidates(text), source)
-    findings += _wrap("js_endpoint", js_endpoints(text), source)
-    findings += _wrap("api_base", api_bases(text), source)
+    endpoints = js_endpoints(text)
+    assets = [value for value in endpoints if _asset(value)]
+    findings += [
+        Finding("static_asset", value[:MAX_VALUE], source, count)
+        for value, count in _group_assets(assets)
+    ]
+    findings += [
+        Finding("js_endpoint", value[:MAX_VALUE], source, text.count(value))
+        for value in endpoints
+        if not _asset(value)
+    ]
+    findings += [
+        Finding("api_base", value[:MAX_VALUE], source, text.count(value))
+        for value in api_bases(text)
+    ]
     findings += _wrap("sourcemap", sourcemaps(text), source)
     findings += _wrap("html_comment", html_comments(text), source)
     findings += _wrap("txt_token", txt_tokens(text), source)

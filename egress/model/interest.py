@@ -15,6 +15,11 @@ NAME_HINT_EACH = 15
 NAME_HINT_CAP = 25
 NO_OBS_CAP = 74
 NO_OBS_KNEE = 30
+DEPTH_EACH = 3
+DEPTH_CAP = 12
+OCCURRENCE_EACH = 2
+OCCURRENCE_CAP = 8
+EXTERNAL_PENALTY = 12
 
 
 def _num(value, default=0.0):
@@ -31,6 +36,10 @@ def compute_interest(inp: dict) -> int:
     base = _num(inp.get("base", 0))
     score = base * ROLE_MULT.get(inp.get("role"), 1.0)
 
+
+    score += min(int(_num(inp.get("path_depth", 0))) * DEPTH_EACH, DEPTH_CAP)
+    extra = max(0, int(_num(inp.get("occurrences", 1))) - 1)
+    score += min(extra * OCCURRENCE_EACH, OCCURRENCE_CAP)
     score += min(int(_num(inp.get("name_hints", 0))) * NAME_HINT_EACH, NAME_HINT_CAP)
 
     signal = inp.get("signal")
@@ -48,6 +57,8 @@ def compute_interest(inp: dict) -> int:
     if intel:
         score += max(5, min(intel, 25))
 
+    if inp.get("external"):
+        score -= EXTERNAL_PENALTY
     if inp.get("blast_radius") == "high":
         score -= 10
     honeypot = inp.get("honeypot")

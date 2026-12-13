@@ -42,7 +42,7 @@ from egress.report.render import render
 _VERACITY_RANK = {"V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
 _PATH_KINDS = frozenset({"disallowed_path", "api_base", "sourcemap", "html_comment"})
 _HOST_KINDS = frozenset({"dns_record", "rdns", "internal_hostname", "staging_hostname"})
-ROUTE_KINDS = frozenset({"js_endpoint", "api_base", "disallowed_path", "sourcemap", "html_comment", "xss_indicated"})
+ROUTE_KINDS = frozenset({"js_endpoint", "static_asset", "api_base", "disallowed_path", "sourcemap", "html_comment", "xss_indicated"})
 _DATA_DIRS = (
     Path(__file__).resolve().parent / "data",
     Path(__file__).resolve().parent.parent / "data",
@@ -160,14 +160,18 @@ def _cap_veracity(grade, honeypot):
     return grade
 
 
-def _interest_inputs(raw, honeypot=None):
+def _interest_inputs(raw, honeypot=None, target=""):
     """The frozen snapshot a re-grade recomputes from (SPEC 19)."""
+    url = str(raw.get("url") or "")
+    path = urlsplit(url).path if url else ""
+    external = bool(
+        url.startswith("http") and target and urlsplit(url).hostname != urlsplit(target).hostname
+    )
     return {
         "base": int(raw.get("base", 0) or 0),
         "role": str(raw.get("role") or "unknown"),
         "name_hints": int(raw.get("name_hints", 0) or 0),
         "signal": raw.get("signal"),
-        "honeypot": getattr(honeypot, "level", "unknown"),
         "pivot": bool(raw.get("pivot")),
         "criticality": bool(raw.get("criticality")),
         "intel": int(raw.get("intel", 0) or 0),
@@ -175,10 +179,13 @@ def _interest_inputs(raw, honeypot=None):
         "has_shell": bool(raw.get("has_shell", True)),
         "has_direct_observation": bool(raw.get("has_direct_observation")),
         "honeypot": getattr(honeypot, "level", "unknown"),
+        "path_depth": len([part for part in path.split("/") if part]),
+        "external": external,
+        "occurrences": int(raw.get("occurrences", 1) or 1),
     }
 
 
-def _interest(raw, honeypot):
+def _interest(raw, honeypot, target=""):
     return compute_interest(_interest_inputs(raw, honeypot))
 
 
@@ -207,7 +214,7 @@ def _promote_if(raw):
     )
 
 
-def _hypothesis(raw, observation, ip, index, stamp, honeypot):
+def _hypothesis(raw, observation, ip, index, stamp, honeypot, target=""):
     """Build one complete §16 hypothesis from one observation."""
     eligible = _main_eligible(raw)
     grade = _cap_veracity(compute_veracity([observation]).grade, honeypot)
@@ -250,8 +257,8 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
         "p": p,
         "confidence": str(raw.get("confidence") or "low"),
         "veracity": grade,
-        "interest": _interest(raw, honeypot),
-        "interest_inputs": _interest_inputs(raw, honeypot),
+        "interest": _interest(raw, honeypot, target),
+        "interest_inputs": _interest_inputs(raw, honeypot, target),
         "cost": dict(raw.get("cost") or {"packets": 0}),
         "blast_radius": str(raw.get("blast_radius") or "low"),
         "requires": list(raw.get("requires") or []),
@@ -318,7 +325,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
     honeypot = compute_honeypot(list(observations) + list(extra))
 
     hypotheses = [
-        _hypothesis(raw, obs, ip, i, stamp, honeypot)
+        _hypothesis(raw, obs, ip, i, stamp, honeypot, url)
         for i, (raw, obs) in enumerate(zip(raws, observations))
     ]
     seen_ids = set()
