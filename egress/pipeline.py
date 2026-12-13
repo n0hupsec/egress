@@ -41,7 +41,10 @@ KIND_MAP = {
     "mixed_content": ("B", "an https page pulls http resources"),
     "https_redirect_absent": ("B", "the edge does not force https"),
     "ssrf_param": ("B", "a parameter takes a URL"),
-    "known_cve": ("B", "the version is below a known fix")
+    "known_cve": ("B", "the version is below a known fix"),
+    "default_page": ("B", "the server still shows its shipped page"),
+    "verbose_error": ("B", "the page leaks a stack trace"),
+    "auth_challenge": ("B", "the edge asks for a credential scheme")
 }
 
 BASE_BY_KIND = {
@@ -71,6 +74,9 @@ BASE_BY_KIND = {
     "sri_absent": 15,
     "ssrf_param": 30,
     "known_cve": 30,
+    "verbose_error": 30,
+    "default_page": 25,
+    "auth_challenge": 20,
     "https_redirect_absent": 25,
 }
 NAME_HINTS = (
@@ -154,6 +160,9 @@ VALUE_PRIORITY = {
     "https_redirect_absent": 23,
     "ssrf_param": 24,
     "known_cve": 25,
+    "verbose_error": 26,
+    "default_page": 27,
+    "auth_challenge": 28,
 }
 
 
@@ -254,6 +263,18 @@ CHANGE_BY_KIND = {
     "known_cve": {
         "downgrade": "the version moves above the fix",
         "upgrade": "the same version keeps being served",
+    },
+    "default_page": {
+        "downgrade": "the page is replaced by the real one",
+        "upgrade": "the shipped page is still there",
+    },
+    "verbose_error": {
+        "downgrade": "the trace is replaced by a generic error",
+        "upgrade": "the trace repeats on a second fetch",
+    },
+    "auth_challenge": {
+        "downgrade": "the challenge disappears",
+        "upgrade": "the same scheme is asked again",
     },
     "api_base": {
         "downgrade": "the path answers 404 from the lab",
@@ -358,6 +379,12 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
             findings.append(Finding("sri_absent", value, page.url))
         for value in posture.mixed_content(page):
             findings.append(Finding("mixed_content", value, page.url))
+        for value in posture.default_page(page):
+            findings.append(Finding("default_page", value, page.url))
+        for value in posture.verbose_error(page):
+            findings.append(Finding("verbose_error", value, page.url))
+        for value in posture.auth_challenge(page):
+            findings.append(Finding("auth_challenge", value, page.url))
     for target in recon.redirects:
         findings.append(Finding("redirect_target", target, url))
     for page in recon.pages[:1]:

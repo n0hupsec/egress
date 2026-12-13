@@ -80,3 +80,45 @@ def redirected_to_https(response):
 def fetched_the_marker(response):
     """The server pulled the URL we handed it (A10)."""
     return SSRF_MARKER in (response.body or "")
+
+
+DEFAULT_PAGE = (
+    "welcome to nginx",
+    "apache2 ubuntu default page",
+    "it works!",
+    "tomcat has been installed",
+    "whitelabel error page",
+    "iis windows server",
+    "test page for the apache",
+)
+VERBOSE_ERROR = (
+    "traceback (most recent call last)",
+    "exception in thread",
+    "sqlexception",
+    "sqlstate",
+    "ora-0",
+    "warning: mysql",
+    "system.nullreferenceexception",
+    "org.springframework",
+    "debug = true",
+)
+
+
+def default_page(page):
+    """The server is still showing its shipped page (A05)."""
+    low = (page.body or "").lower()
+    return [marker for marker in DEFAULT_PAGE if marker in low]
+
+
+def verbose_error(page):
+    """The page leaks a stack trace or a database error (A05, A09)."""
+    low = (page.body or "").lower()
+    return [marker for marker in VERBOSE_ERROR if marker in low]
+
+
+def auth_challenge(page):
+    """The scheme the edge asks for, when it asks (A07)."""
+    value = (page.headers or {}).get("WWW-Authenticate", "").strip()
+    if not value:
+        return []
+    return [value.split(" ", 1)[0][:20]]
