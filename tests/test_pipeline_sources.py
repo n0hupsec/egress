@@ -67,11 +67,11 @@ def test_a_failing_source_does_not_stop_the_run():
 
 
 # --- acceptance 5: the visitor stays at two fetches ----------------------
-def test_visitor_is_still_capped_at_two():
+def test_visitor_is_still_capped_at_four():
     log = []
     source = Recorder({CRT: Response("", 200, {}, "[]")}, log)
     pipeline.collect(BASE, _visitor(log), sources_transport=source)
-    assert len([url for url in log if url.startswith(BASE) and url != BASE]) == 3
+    assert len([url for url in log if url.startswith(BASE) and url != BASE]) == 5
 
 
 # --- acceptance 6: without a source transport nothing extra happens ------

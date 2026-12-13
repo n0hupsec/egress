@@ -21,6 +21,7 @@ BARE_NAMES = frozenset({"localhost"})
 PAGE_EXT = frozenset({"html", "htm", "xml", "txt"})
 SRC_RE = re.compile(r"""(?:src|href)\s*=\s*["']((?!https?:|//)[^"']+\.[a-z0-9]+)["']""")
 RELATIVE_EXT = frozenset({"js", "json", "map"})
+BUNDLE_RE = re.compile(r"[.-][0-9a-f]{8,}\.js$")
 HOST_WORDS = frozenset({
     "server", "host", "srv", "proxy", "jump", "bastion", "gateway", "vpn", "mail",
     "sql", "web", "app", "db",
@@ -223,6 +224,8 @@ def js_endpoints(text):
         if not path.startswith("/"):
             path = "/" + path
         low = path.lower()
+        if BUNDLE_RE.search(low):
+            continue
         if low.rsplit(".", 1)[-1] not in RELATIVE_EXT:
             continue
         if any(part in low for part in LIBRARY_PARTS):
