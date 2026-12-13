@@ -302,6 +302,9 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         stages = pipeline.collect(
             url, transport, sources_transport=sources_transport, executor=executor
         )
+        machine.requests_passive = int(getattr(stages.recon, "requests", 0) or 0)
+        for page in getattr(stages.recon, "pages", ()):
+            machine.hosts.add(urlsplit(page.url).hostname or "")
         recon = stages.recon
         machine.spent += int(getattr(stages.recon, "requests", 0) or 0)
         b_signals = list(getattr(stages, "b_signals", ()))
@@ -465,6 +468,10 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
             break
         try:
             response = transport(url)
+            machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
+            if not hasattr(machine, "hosts"):
+                machine.hosts = set()
+            machine.hosts.add(urlsplit(url).hostname or "")
         except Exception as exc:  # noqa: BLE001 - a dead route is not a run failure
             degraded.append(f"{hypothesis['id']}: {type(exc).__name__}")
             continue
@@ -543,6 +550,10 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
             continue
         try:
             response = transport(urljoin(origin, action["path"]))
+            machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
+            if not hasattr(machine, "hosts"):
+                machine.hosts = set()
+            machine.hosts.add(urlsplit(urljoin(origin, action["path"])).hostname or "")
         except Exception as exc:  # noqa: BLE001 - a dead gamble is not a run failure
             degraded.append(f"{action['path']}: {type(exc).__name__}")
             continue
