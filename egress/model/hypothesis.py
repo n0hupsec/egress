@@ -8,8 +8,12 @@ from typing import Literal, NotRequired, Optional, TypedDict, get_args
 
 Kind = Literal[
     # §8 analyze kinds
+    # analyze kinds
     "js_endpoint", "api_base", "html_comment", "sourcemap", "secret_candidate",
     "txt_token", "spf_include", "disallowed_path",
+    # passive leak kinds
+    "csp_host", "cors_origin", "cookie_domain", "proxy_header", "preconnect",
+    "form_action", "redirect_target", "security_header_absent",
     # observe kinds
     "port_state", "dns_record", "tls_banner", "route", "iface", "neigh",
     "socket", "mount", "resolv", "rdns",

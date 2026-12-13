@@ -1,6 +1,11 @@
 """Interest inputs that actually differ per row (SPEC 19, 57)."""
 from egress.analyze.extract import analyze
-from egress.model.interest import compute_interest
+from egress.model.interest import (
+    DEPTH_CAP,
+    EXTERNAL_PENALTY,
+    OCCURRENCE_CAP,
+    compute_interest,
+)
 
 HTML = (
     '<img src="/assets/icons/a.svg"><img src="/assets/icons/b.svg">'
@@ -35,13 +40,13 @@ def test_depth_separates_two_rows_of_the_same_kind():
 def test_depth_and_repetition_are_capped():
     once = {"base": 20, "role": "web", "has_direct_observation": True, "path_depth": 20, "occurrences": 50}
     base = {"base": 20, "role": "web", "has_direct_observation": True}
-    assert compute_interest(once) - compute_interest(base) == 20
+    assert compute_interest(once) - compute_interest(base) == DEPTH_CAP + OCCURRENCE_CAP
 
 
 def test_external_origin_is_penalised():
     inside = {"base": 25, "role": "web", "has_direct_observation": True}
     outside = {"base": 25, "role": "web", "has_direct_observation": True, "external": True}
-    assert compute_interest(outside) == compute_interest(inside) - 12
+    assert compute_interest(outside) == compute_interest(inside) - EXTERNAL_PENALTY
 
 
 

@@ -56,6 +56,7 @@ class ReconResult:
     disallow: list = field(default_factory=list)
     favicon_hash: str = ""
     not_found: list = field(default_factory=list)
+    redirects: list = field(default_factory=list)
     cert_sans: tuple = ()
     requests: int = 0
 
@@ -77,6 +78,7 @@ def _fetch(transport, url, base_host, result):
     final = response.url or url
     if _host(final) and _host(final) != base_host:
         result.out_of_scope.append(final)
+        result.redirects.append(final)
         return None
     page = Page(final, response.status, dict(response.headers), response.body, response.raw)
     result.pages.append(page)

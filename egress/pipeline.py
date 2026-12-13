@@ -3,6 +3,7 @@ from egress.plan import commands
 from dataclasses import dataclass
 
 from egress.analyze import Finding, analyze
+from egress.analyze.leaks import leaks, missing_security_headers
 from egress.analyze.xss import detect
 from egress.collect.dns import resolve_host
 from urllib.parse import urlsplit
@@ -25,6 +26,14 @@ KIND_MAP = {
     "txt_token": ("B", "verification token confirms domain control"),
     "spf_include": ("B", "spf include reveals a mail provider"),
     "xss_indicated": ("B", "reflected input may cross the login panel"),
+    "csp_host": ("B", "CSP names an origin it trusts"),
+    "cors_origin": ("B", "CORS trusts another origin"),
+    "cookie_domain": ("B", "a cookie is scoped to a parent domain"),
+    "proxy_header": ("B", "a proxy header names its backend"),
+    "preconnect": ("B", "the page preconnects to another origin"),
+    "form_action": ("B", "a form posts to another origin"),
+    "redirect_target": ("B", "the edge redirects to another origin"),
+    "security_header_absent": ("B", "a security header is missing"),
 }
 
 BASE_BY_KIND = {
@@ -40,6 +49,14 @@ BASE_BY_KIND = {
     "txt_token": 10,
     "spf_include": 10,
     "xss_indicated": 35,
+    "redirect_target": 30,
+    "cors_origin": 30,
+    "csp_host": 25,
+    "proxy_header": 25,
+    "form_action": 25,
+    "cookie_domain": 20,
+    "preconnect": 20,
+    "security_header_absent": 12,
 }
 NAME_HINTS = (
     "admin", "jump", "proxy", "vpn", "db", "internal", "staging", "dev", "test",
@@ -107,6 +124,14 @@ VALUE_PRIORITY = {
     "txt_token": 7,
     "spf_include": 8,
     "xss_indicated": 9,
+    "redirect_target": 11,
+    "cors_origin": 12,
+    "csp_host": 13,
+    "proxy_header": 14,
+    "form_action": 15,
+    "cookie_domain": 16,
+    "preconnect": 17,
+    "security_header_absent": 18,
 }
 
 
@@ -147,6 +172,38 @@ CHANGE_BY_KIND = {
     "static_asset": {
         "downgrade": "the asset answers 404 from the lab",
         "upgrade": "the asset is served from the lab",
+    },
+    "csp_host": {
+        "downgrade": "the name does not resolve from the lab",
+        "upgrade": "the name resolves to a private address from the lab",
+    },
+    "cors_origin": {
+        "downgrade": "the origin no longer answers CORS from the lab",
+        "upgrade": "the origin answers CORS from the lab",
+    },
+    "cookie_domain": {
+        "downgrade": "the cookie is host only",
+        "upgrade": "the cookie still carries the domain",
+    },
+    "proxy_header": {
+        "downgrade": "the header is absent on a second fetch",
+        "upgrade": "the header repeats on a second fetch",
+    },
+    "preconnect": {
+        "downgrade": "the hint is gone from the page",
+        "upgrade": "the hint repeats on a second fetch",
+    },
+    "form_action": {
+        "downgrade": "the action is relative again",
+        "upgrade": "the action still points at the origin",
+    },
+    "redirect_target": {
+        "downgrade": "the edge stops redirecting",
+        "upgrade": "the edge still redirects there",
+    },
+    "security_header_absent": {
+        "downgrade": "the header appears on a second fetch",
+        "upgrade": "the header stays absent on a second fetch",
     },
     "api_base": {
         "downgrade": "the path answers 404 from the lab",
@@ -236,6 +293,13 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
     text = "\n".join(page.body for page in recon.pages)
     headers = recon.pages[0].headers if recon.pages else {}
     findings.extend(analyze(text, source=url))
+    for page in recon.pages:
+        for kind, value in leaks(page):
+            findings.append(Finding(kind, value, page.url))
+        for name in missing_security_headers(page):
+            findings.append(Finding("security_header_absent", name, page.url))
+    for target in recon.redirects:
+        findings.append(Finding("redirect_target", target, url))
     if detect(text, headers).level == "login_panel_xss_indicated":
         findings.append(Finding("xss_indicated", url, url))
     findings = _dedupe(findings)
