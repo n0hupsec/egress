@@ -7,7 +7,7 @@ borde del DMZ. Lee lo que el borde expone, lo convierte en hipótesis falsables
 sobre lo que hay detrás, y escribe dos listas ordenadas: lo que sostiene la
 evidencia y lo que sigue siendo una suposición. Aconseja; nunca explota.
 
-Estado: implementación de referencia, 737 tests, CI en Linux y Windows, 219
+Estado: implementación de referencia, 737 tests, CI en Linux y Windows (plataforma objetivo Linux, SPEC §2), 219
 comprobaciones de invariantes en `verify.ps1`.
 
 ## Dónde se ejecuta
