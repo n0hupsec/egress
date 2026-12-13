@@ -42,6 +42,7 @@ from egress.report.render import render
 _VERACITY_RANK = {"V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
 _PATH_KINDS = frozenset({"disallowed_path", "api_base", "sourcemap", "html_comment"})
 _HOST_KINDS = frozenset({"dns_record", "rdns", "internal_hostname", "staging_hostname"})
+ROUTE_KINDS = frozenset({"js_endpoint", "api_base", "disallowed_path", "sourcemap", "html_comment", "xss_indicated"})
 _DATA_DIRS = (
     Path(__file__).resolve().parent / "data",
     Path(__file__).resolve().parent.parent / "data",
@@ -264,6 +265,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
         "alternatives_unresolved": int(raw.get("alternatives_unresolved", 0) or 0),
         "signal": raw.get("signal"),
         "kind": observation.kind,
+        "url": str(raw.get("url") or ""),
     }
     if not eligible:
         hypothesis["why_unverified"] = _why_unverified(raw, observation)
@@ -437,6 +439,42 @@ def _affects(action, hypotheses, ids):
         return matched
     else:
         return [h["id"] for h in hypotheses if h.get("kind") in _PATH_KINDS]
+def _routes(hypotheses, machine, budget, transport, observations, honeypot, degraded, recon=None):
+    """Execute the path hypotheses: a 200 unlike the baseline confirms (SPEC 14)."""
+    if transport is None:
+        return 0
+    baseline = ""
+    if recon is not None and getattr(recon, "not_found", None):
+        baseline = _digest(recon.not_found[0].body)
+    role = _role(hypotheses)
+    hits = 0
+    for hypothesis in hypotheses:
+        url = hypothesis.get("url")
+        if not url or hypothesis.get("kind") not in ROUTE_KINDS:
+            continue
+        admitted, _ = budget.admit(machine.clock(), role)
+        if not admitted:
+            break
+        try:
+            response = transport(url)
+        except Exception as exc:  # noqa: BLE001 - a dead route is not a run failure
+            degraded.append(f"{hypothesis['id']}: {type(exc).__name__}")
+            continue
+        if response.status == 404:
+            degraded.append(f"{hypothesis['id']}: status 404")
+            continue
+        if response.status >= 500 or not response.body:
+            degraded.append(f"{hypothesis['id']}: status {response.status}")
+            continue
+            continue
+        if response.status == 200 and baseline and _digest(response.body) == baseline:
+            degraded.append(f"{hypothesis['id']}: catch-all 200, same body as the baseline")
+            continue
+        hits += 1
+        _confirm({"affects": [hypothesis["id"]]}, machine, hypotheses, observations, honeypot)
+    return hits
+
+
 def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, observations=(), degraded=None, recon=None):
     """Run the confirmed ports through the budget and mark what opened."""
     skipped = [a for a in actions if "port" in a and not a.get("affects")]
@@ -459,6 +497,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     role = _role(hypotheses)
     if degraded is not None:
         degraded.extend(f"{a['id']}: no hypothesis it can change" for a in skipped)
+    route_hits = _routes(hypotheses, machine, budget, transport, observations, honeypot, degraded, recon)
     results, _ = probe_connect.scan(
         entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
     )
@@ -466,7 +505,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     machine.admitted = budget.used
     gamble_hits = _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon)
     executed = [result for result in results if result.status != "skipped"]
-    machine.packets = len(executed) + gamble_hits
+    machine.packets = len(executed) + gamble_hits + route_hits
     opened = {result.port for result in results if result.status == "open"}
     if opened:
         machine.open_ports = tuple(sorted(set(machine.open_ports) | opened))

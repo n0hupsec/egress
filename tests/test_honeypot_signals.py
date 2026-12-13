@@ -10,8 +10,8 @@ BASE = "https://dmz.example"
 SAME = '<html><body><a href="/api/v1">x</a>portal</body></html>'
 
 
-def _page(body, headers=None):
-    return SimpleNamespace(body=body, headers=headers or {})
+def _page(body, headers=None, url=None):
+    return SimpleNamespace(body=body, headers=headers or {}, url=url or BASE + "/portal")
 
 
 def _recon(*pages):
@@ -32,7 +32,12 @@ def test_two_identical_bodies_are_only_support():
 
 # --- acceptance 3: different bodies, no catch-all -----------------------
 def test_different_bodies_give_no_catch_all():
-    assert honeypot_signals.catch_all([_page("a"), _page("b"), _page("c")]) is None
+    assert honeypot_signals.catch_all([_page("a", url=BASE + "/a"), _page("b", url=BASE + "/b"), _page("c", url=BASE + "/c")]) is None
+
+
+def test_a_resource_does_not_make_a_catch_all_decisive():
+    pages = [_page(SAME), _page(SAME), _page(SAME, url=BASE + "/main.js")]
+    assert honeypot_signals.catch_all(pages).weight == "supporting"
 
 
 # --- acceptance 4: PTR ---------------------------------------------------
