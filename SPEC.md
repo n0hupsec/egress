@@ -1,7 +1,7 @@
 # egress — SPEC
-version: 3.9
+version: 3.10
 frozen: 2026-12-13
-hash: 44b8b6708162f4782d3ee06ea5e3ac076547dba5edc18510a2f9c31b10fd4238
+hash: 8aa46d4a58528d15352778c7e468ec29ed93f3e3625de13b9ea22e8909a01e09
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -92,6 +92,8 @@ PROBE: the first holds when the http URL answers without a redirect, the second 
 server fetches a URL handed to it in a parameter.
 known_cve matches a disclosed version against data/cves.json, curated, dated and versioned,
 and offline: no lookup leaves the box.
+The exposure kinds default_page, verbose_error and auth_challenge read the shipped page, the
+stack trace and the credential scheme the edge asks for.
 Everything feeds interest and open_questions. Leak kinds read headers and markup already
 fetched: they cost zero packets.
 spf_include, disallowed_path. Everything feeds interest and open_questions.
