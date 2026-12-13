@@ -296,6 +296,11 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
             # One bad row must not cost the report for every other row.
             hypothesis["tier"] = "candidate"
             hypothesis["why_unverified"] = "failed validation"
+            hypothesis["why_unverified"] = "failed validation"
+            hypothesis["promote_if"] = (
+                "a direct observation once the row validates"
+            )
+            hypothesis["heuristic_only"] = True
     ordered = order_hypotheses(hypotheses)
 
     machine._go("PLAN")
