@@ -181,6 +181,7 @@ def test_exit_5_select_empty(monkeypatch):
             return []
 
     monkeypatch.setattr(app, "load_transport", lambda name, iface=None: EmptyTransport())
+    monkeypatch.setattr(cli, "_reads_runner", lambda: (lambda script: ""))
     code, out, err = _run_cli([URL])
     assert code == 5
     assert out == ""
