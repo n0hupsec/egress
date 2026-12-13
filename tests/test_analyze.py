@@ -171,3 +171,21 @@ def test_a_private_ipv6_literal_is_an_internal_hostname():
 def test_a_public_ipv6_literal_is_not_an_internal_hostname():
     found = extract.internal_hostnames("host: [2606:4700::1]")
     assert not [value for _, value in found if value.startswith("2606")]
+
+
+def test_a_long_plain_host_name_is_kept():
+    assert ("internal_hostname", "internalserver") in extract.internal_hostnames("host: internalserver")
+
+
+def test_a_dom_word_after_a_host_cue_is_dropped():
+    found = extract.internal_hostnames("host: layout")
+    assert ("internal_hostname", "layout") not in found
+
+
+def test_a_word_used_as_a_dotted_prefix_is_dropped():
+    found = extract.internal_hostnames("host: jump / jump.corp.local")
+    assert ("internal_hostname", "jump") not in found
+
+
+def test_a_short_name_with_a_digit_survives():
+    assert ("internal_hostname", "db01") in extract.internal_hostnames("host: db01")
