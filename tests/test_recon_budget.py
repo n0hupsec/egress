@@ -17,7 +17,7 @@ class Counting:
 def test_every_recon_request_is_counted():
     transport = Counting()
     result = visitor(transport, BASE)
-    assert result.requests == len(transport.calls) == 4
+    assert result.requests == len(transport.calls) == 6
 
 
 
