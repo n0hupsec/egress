@@ -82,6 +82,10 @@ def _parser():
     )
     parser.add_argument("url", type=_http_url, help="target URL")
     parser.add_argument("--confirm", action="store_true", help="enable PROBE")
+    parser.add_argument(
+        "--noise", choices=("quiet", "normal"), default="normal",
+        help="quiet leaves the run passive: no PROBE at all",
+    )
     parser.add_argument("--force", action="store_true", help="allow empty SELECT")
     parser.add_argument("--all", action="store_true", help="rank every subdomain, not only 20")
     parser.add_argument("--syn", action="store_true", help="label the plan as SYN instead of connect")

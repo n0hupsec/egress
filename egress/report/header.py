@@ -1,7 +1,7 @@
 """Report header (SPEC §24 fields, §3 confidence warnings).
 
-build_header returns a plain dict with the thirteen fields of §24 in a fixed
-order. The two §3 warnings are computed from the real MAIN and CANDIDATES lists.
+build_header returns a plain dict with the eighteen fields of 24 in a fixed
+order. The two 3 warnings are computed from the real MAIN and CANDIDATES lists.
 The forensic estimate is a packet band against the budget, never a duration.
 """
 from datetime import datetime, timezone
@@ -10,6 +10,7 @@ FIELDS = (
     "target",
     "ip",
     "profile",
+    "noise",
     "budget_used",
     "budget_total",
     "packets",
@@ -75,7 +76,7 @@ def _why(machine, main):
 
 
 def _warnings(main: list, candidates: list, machine=None) -> list:
-    """Both §3 warnings, independent, in a fixed order, each with its cause."""
+    """Both confidence warnings, independent, in a fixed order, each with its cause."""
     warnings = []
     if candidates and len(main) < SHORT_MAIN_MIN:
         warnings.append(SHORT_MAIN_WARNING)
@@ -109,6 +110,7 @@ def build_header(machine, target, ip, topology, honeypot, engagement, *,
         "target": str(target),
         "ip": str(ip),
         "profile": str(getattr(machine, "profile", "")),
+        "noise": str(getattr(machine, "noise", "normal")),
         "budget_used": spent if admitted is None else int(admitted),
         "budget_total": budget_total,
         "packets": packets,
