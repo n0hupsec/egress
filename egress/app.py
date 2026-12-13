@@ -44,6 +44,7 @@ _VERACITY_RANK = {"V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
 _PATH_KINDS = frozenset({"disallowed_path", "api_base", "sourcemap", "html_comment"})
 _HOST_KINDS = frozenset({"dns_record", "rdns", "internal_hostname", "staging_hostname"})
 ROUTE_KINDS = frozenset({"js_endpoint", "static_asset", "api_base", "disallowed_path", "sourcemap", "html_comment", "xss_indicated"})
+POSTURE_BUDGET = 2
 _DATA_DIRS = (
     Path(__file__).resolve().parent / "data",
     Path(__file__).resolve().parent.parent / "data",
@@ -547,7 +548,15 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     role = _role(hypotheses)
     if degraded is not None:
         degraded.extend(f"{a['id']}: no hypothesis it can change" for a in skipped)
-    posture_hits = _posture(hypotheses, machine, budget, transport, observations, honeypot, degraded)
+    posture_budget = Budget(
+        load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud")),
+        confirm=machine.confirm,
+        hard_cap=POSTURE_BUDGET,
+        honeypot=getattr(honeypot, "level", "unknown"),
+    )
+    posture_hits = _posture(
+        hypotheses, machine, posture_budget, transport, observations, honeypot, degraded
+    )
     route_hits = _routes(hypotheses, machine, budget, transport, observations, honeypot, degraded, recon)
     results, _ = probe_connect.scan(
         entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role

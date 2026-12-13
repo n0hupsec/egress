@@ -1,7 +1,7 @@
 # egress — SPEC
-version: 3.10
+version: 3.11
 frozen: 2026-12-13
-hash: 8aa46d4a58528d15352778c7e468ec29ed93f3e3625de13b9ea22e8909a01e09
+hash: 15b8537d43cce2b117572cd50e3ef4bd1c58a3e928471e4a57bc47618d9846d4
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -145,6 +145,8 @@ Configurable hard cap. The list is never completed for completeness.
 Two noise modes: quiet leaves the run passive, the visitor only, no PROBE at all; normal
 applies the budget. The mode is published in the header. Quiet is not a budget of zero:
 it is a contract that no port and no route is touched.
+The two directed posture checks carry their own budget of two, outside the port budget, so a
+long route queue cannot starve them.
 
 ## §16 Hypothesis object
 id, class, source, target, proto, role, evidence[] (>=1, each entry {id, kind §8, weight

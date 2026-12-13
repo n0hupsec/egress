@@ -37,3 +37,19 @@ def test_normal_is_the_default(monkeypatch):
                      fmt="json", color=False)
     assert result.data["header"]["noise"] == "normal"
 
+
+
+def test_the_directed_checks_have_their_own_packets(monkeypatch):
+    monkeypatch.setattr(pipeline, "resolve_host", lambda url, r=None: "203.0.113.10")
+
+    def transport(url):
+        return Response(url, 200, {}, "<html></html>")
+
+    machine = _machine()
+    machine.budget = 1
+    machine.budget_given = True
+    app.run("http://dmz.example/", machine=machine, transport=transport,
+            fmt="json", color=False)
+    assert machine.requests_directed >= 2
+    assert machine.admitted <= 1
+
