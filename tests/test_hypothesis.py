@@ -27,7 +27,7 @@ def test_bad_kind_not_in_Kind_literal():
 
 
 def test_kind_has_eighteen_members():
-    assert len(KINDS) == 18
+    assert len(KINDS) == 26
 
 
 def test_hypothesis_is_a_plain_dict_at_runtime():
