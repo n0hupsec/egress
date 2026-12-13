@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 CATCH_ALL_DECISIVE = 3
 CATCH_ALL_SUPPORTING = 2
+RESOURCE_EXT = (".js", ".json", ".map")
 
 
 @dataclass(frozen=True)
@@ -19,17 +20,32 @@ def _digest(page):
     return hashlib.sha256(page.body.encode("utf-8", "surrogateescape")).hexdigest()
 
 
-def catch_all(pages):
-    if len(pages) < CATCH_ALL_SUPPORTING:
+def catch_all(pages, not_found=()):
+    """A repeated body. A 200 on the unknown path is a router fallback, not a honeypot."""
+    html = [p for p in pages if not p.url.split("?")[0].endswith(RESOURCE_EXT)]
+    if not html:
         return None
-    if len({_digest(page) for page in pages}) != 1:
+    root = html[0]
+    if not_found and _digest(not_found[0]) == _digest(root):
+        if not_found[0].status == 200:
+            return Signal(
+                "supporting", True, True,
+                "router fallback: the unknown path answers 200 with the root body",
+                "a single-page app serves its shell for any path",
+            )
+        return Signal(
+            "decisive", True, True,
+            "catch-all: the unknown path repeats the root body",
+            "a CMS may serve the same 200 page for any path",
+        )
+    if len(html) < CATCH_ALL_SUPPORTING:
         return None
-    weight = "decisive" if len(pages) >= CATCH_ALL_DECISIVE else "supporting"
+    if len({_digest(page) for page in html}) != 1:
+        return None
+    weight = "decisive" if len(html) >= CATCH_ALL_DECISIVE else "supporting"
     return Signal(
-        weight,
-        True,
-        True,
-        f"catch-all: {len(pages)} paths return the same body",
+        weight, True, True,
+        f"catch-all: {len(html)} paths return the same body",
         "a CMS may serve the same 200 page for any path",
     )
 
@@ -63,10 +79,13 @@ def missing_ptr(neighbours):
 
 
 def derive(recon, neighbours=()):
+    pages = list(recon.pages)
+    not_found = list(getattr(recon, "not_found", ()))
+    html = [p for p in pages if not p.url.split("?")[0].endswith(RESOURCE_EXT)]
     out = []
     for candidate in (
-        catch_all(list(recon.pages) + list(getattr(recon, "not_found", ()))),
-        missing_etag(list(recon.pages) + list(getattr(recon, "not_found", ()))),
+        catch_all(pages, not_found),
+        missing_etag(html + not_found),
         missing_ptr(neighbours),
     ):
         if candidate is not None:
