@@ -18,6 +18,11 @@ CANDIDATES_CAP = 60
 ANSI_GREEN = "\x1b[32m"
 ANSI_RESET = "\x1b[0m"
 
+LEGEND = (
+    "[+] means defended in MAIN: a direct observation plus a signal or interest"
+    " >= 60. It does not mean reachable; V1 is inference or a single weak source."
+)
+
 
 @dataclass(frozen=True)
 class RenderResult:
@@ -160,11 +165,13 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True,
         }
         if header is not None:
             data["header"] = header
+            data["legend"] = LEGEND
         return RenderResult("json", green_ids, main_trunc, cand_trunc, notice, data=data)
 
     lines = []
     if header is not None:
         lines.extend(_header_lines(header))
+        lines.append(f"legend: {LEGEND}")
         lines.append("")
     lines.append("MAIN")
     for i, g in zip(main_shown, green_flags):

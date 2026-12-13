@@ -7,7 +7,7 @@ borde del DMZ. Lee lo que el borde expone, lo convierte en hipótesis falsables
 sobre lo que hay detrás, y escribe dos listas ordenadas: lo que sostiene la
 evidencia y lo que sigue siendo una suposición. Aconseja; nunca explota.
 
-Estado: implementación de referencia, 735 tests, CI en Linux y Windows, 219
+Estado: implementación de referencia, 737 tests, CI en Linux y Windows, 219
 comprobaciones de invariantes en `verify.ps1`.
 
 ## Dónde se ejecuta
@@ -165,7 +165,7 @@ una medición. Viven en `data/opsec.yaml` y están para editarlas por encargo.
     py -3 -m pytest -q      # Windows
     python3 -m pytest -q    # Linux
 
-735 tests, uno saltado. `verify.ps1` ejecuta 219 invariantes estructurales,
+737 tests, uno saltado. `verify.ps1` ejecuta 219 invariantes estructurales,
 incluido el hash congelado de la SPEC y la tabla de trazas. La CI corre ambos
 sistemas en cada pull request.
 
