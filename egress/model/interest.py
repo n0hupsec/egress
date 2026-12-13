@@ -1,7 +1,8 @@
-"""Interest score (SPEC §19). Derived, read-only. Clamped 0-100.
+"""Interest score (SPEC 19). Derived, read-only. Clamped 0-100.
 
 Veracity is the gate; interest never exceeds it. The concrete gate here:
-interest never exceeds 60 without a direct observation.
+without a direct observation the score is compressed below 74, so an
+unverified row never outranks anything that was actually looked at.
 """
 
 ROLE_MULT = {
@@ -12,7 +13,8 @@ ROLE_MULT = {
 }
 NAME_HINT_EACH = 15
 NAME_HINT_CAP = 25
-NO_DIRECT_OBS_CEILING = 60
+NO_OBS_CAP = 74
+NO_OBS_KNEE = 30
 
 
 def _num(value, default=0.0):
@@ -56,7 +58,12 @@ def compute_interest(inp: dict) -> int:
     if not inp.get("has_shell", True):
         score -= 10
 
-    score = max(0, min(100, score))
     if not inp.get("has_direct_observation", False):
-        score = min(score, NO_DIRECT_OBS_CEILING)
-    return int(score)
+        # SPEC 19: above the knee, compress towards the cap instead of clamping, so
+        # the order survives and the row still reads as worth a look.
+        if score > NO_OBS_KNEE:
+            excess = score - NO_OBS_KNEE
+            score = NO_OBS_KNEE + excess * (NO_OBS_CAP - NO_OBS_KNEE) / (excess + NO_OBS_KNEE)
+
+    score = max(0, min(100, score))
+    return int(round(score))

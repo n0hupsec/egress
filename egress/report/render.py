@@ -1,7 +1,7 @@
 """Report formatting, color and caps (SPEC §23 caps, §24 format).
 
-Green ONLY in MAIN with a direct observation AND (signal OR interest>=60), always
-marked [+]. --no-color drops ANSI but keeps the [+] marker. Caps: 40 MAIN /
+Green ONLY in MAIN with a direct observation, no high honeypot and (preauth OR
+interest>=70), always marked [+]. --no-color drops ANSI but keeps the [+] marker.
 60 CANDIDATES, with truncation declared. --format json|md.
 
 07a additions: an optional `header` dict (from build_header) is printed above
@@ -19,8 +19,9 @@ ANSI_GREEN = "\x1b[32m"
 ANSI_RESET = "\x1b[0m"
 
 LEGEND = (
-    "[+] means defended in MAIN: a direct observation plus a signal or interest"
-    " >= 60. It does not mean reachable; V1 is inference or a single weak source."
+    "[+] means defended in MAIN: a direct observation, no high honeypot and either a",
+    " preauth signal or an interest >= 70. It does not mean reachable; V1 is inference",
+    " or a single weak source."
 )
 
 
@@ -35,10 +36,18 @@ class RenderResult:
     data: Optional[dict] = None
 
 
+GREEN_INTEREST = 70
+
+
 def _green_eligible(item: dict) -> bool:
-    return bool(item.get("has_direct_observation")) and (
-        bool(item.get("signal")) or int(item.get("interest", 0)) >= 60
-    )
+    """SPEC 24: a door, not a hint. Observed, not a honeypot, worth the trip."""
+    if not item.get("has_direct_observation"):
+        return False
+    if item.get("honeypot") == "high":
+        return False
+    if item.get("signal") == "preauth":
+        return True
+    return int(item.get("interest", 0)) >= GREEN_INTEREST
 
 
 def _header_lines(header: dict) -> list:
