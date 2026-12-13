@@ -16,6 +16,7 @@ input dict, the honeypot exactly once over the target, and a "high" honeypot
 scales the probabilities and caps veracity at V2.
 """
 import importlib.util
+import hashlib
 from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -321,7 +322,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         guards.ensure_select_viable(ordered, machine.force, detail)
     machine.enter_probe(actions)
     if machine.state == "PROBE":
-        _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations, degraded)
+        _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations, degraded, recon)
         ordered = order_hypotheses(hypotheses)
         guards.ensure_select_viable(ordered, machine.force, detail)
         machine.select(ordered)
@@ -394,7 +395,7 @@ def _affects(action, hypotheses, ids):
     else:
         matched = [h["id"] for h in hypotheses if h.get("kind") in _PATH_KINDS]
     return matched or ids[:3]
-def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, observations=(), degraded=None):
+def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, observations=(), degraded=None, recon=None):
     """Run the confirmed ports through the budget and mark what opened."""
     entries = [
         ports.PortEntry(
@@ -420,7 +421,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
         entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
     )
     machine.spent += budget.used
-    gamble_hits = _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded)
+    gamble_hits = _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon)
     executed = [result for result in results if result.status != "skipped"]
     machine.packets = len(executed) + gamble_hits
     opened = {result.port for result in results if result.status == "open"}
@@ -431,7 +432,12 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
             _confirm(action, machine, hypotheses, observations, honeypot)
 
 
-def _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded):
+def _digest(text):
+    """Stable body fingerprint, so a catch-all cannot pass for a hit."""
+    return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
+
+
+def _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon=None):
     """The SPEC 14 betting set: paths that cost no budget and answer a lot."""
     if transport is None or not url:
         return 0
@@ -439,6 +445,9 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
     parts = urlsplit(url)
     origin = f"{parts.scheme}://{parts.netloc}"
     hits = 0
+    baseline = ""
+    if recon is not None and getattr(recon, "not_found", None):
+        baseline = _digest(recon.not_found[0].body)
     for action in actions:
         if "path" not in action:
             continue
@@ -449,6 +458,9 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
             continue
         if response.status != 200 or not response.body:
             degraded.append(f"{action['path']}: status {response.status}")
+            continue
+        if baseline and _digest(response.body) == baseline:
+            degraded.append(f"{action['path']}: catch-all 200, same body as the baseline")
             continue
         hits += 1
         _confirm(action, machine, hypotheses, observations, honeypot)
