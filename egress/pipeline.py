@@ -3,7 +3,7 @@ from egress.plan import commands
 from dataclasses import dataclass
 
 from egress.analyze import Finding, analyze
-from egress.analyze import posture
+from egress.analyze import cve, posture
 from egress.analyze.leaks import leaks, missing_security_headers
 from egress.analyze.xss import detect
 from egress.collect.dns import resolve_host
@@ -40,7 +40,8 @@ KIND_MAP = {
     "sri_absent": ("B", "an external script has no integrity"),
     "mixed_content": ("B", "an https page pulls http resources"),
     "https_redirect_absent": ("B", "the edge does not force https"),
-    "ssrf_param": ("B", "a parameter takes a URL")
+    "ssrf_param": ("B", "a parameter takes a URL"),
+    "known_cve": ("B", "the version is below a known fix")
 }
 
 BASE_BY_KIND = {
@@ -69,6 +70,7 @@ BASE_BY_KIND = {
     "cookie_flag_absent": 20,
     "sri_absent": 15,
     "ssrf_param": 30,
+    "known_cve": 30,
     "https_redirect_absent": 25,
 }
 NAME_HINTS = (
@@ -151,6 +153,7 @@ VALUE_PRIORITY = {
     "sri_absent": 22,
     "https_redirect_absent": 23,
     "ssrf_param": 24,
+    "known_cve": 25,
 }
 
 
@@ -247,6 +250,10 @@ CHANGE_BY_KIND = {
     "ssrf_param": {
         "downgrade": "the parameter no longer reflects the URL",
         "upgrade": "the server still fetches the URL we hand it",
+    },
+    "known_cve": {
+        "downgrade": "the version moves above the fix",
+        "upgrade": "the same version keeps being served",
     },
     "api_base": {
         "downgrade": "the path answers 404 from the lab",
@@ -345,6 +352,8 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
             findings.append(Finding("cookie_flag_absent", value, page.url))
         for value in posture.version_disclosure(page):
             findings.append(Finding("version_disclosure", value, page.url))
+            for cve_id in cve.match(value):
+                findings.append(Finding("known_cve", cve_id, page.url))
         for value in posture.scripts_without_sri(page):
             findings.append(Finding("sri_absent", value, page.url))
         for value in posture.mixed_content(page):
