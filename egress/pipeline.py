@@ -59,6 +59,7 @@ class Stages:
     findings: tuple
     resolution: object
     topology: object
+    b_signals: tuple = ()
 
 
 def signals(recon, ip):
@@ -174,9 +175,13 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
         findings.append(Finding("xss_indicated", url, url))
     findings = _dedupe(findings)
     resolution = resolve(signals(recon, ip))
-    a_signals = [f.value for f in findings if KIND_MAP.get(f.kind, ("B",))[0] == "A"]
-    b_signals = [f.value for f in findings if KIND_MAP.get(f.kind, ("B",))[0] == "B"]
-    return Stages(ip, recon, tuple(findings), resolution, classify_topology(a_signals, b_signals))
+    b_signals = tuple(
+        finding.value for finding in findings
+        if KIND_MAP.get(finding.kind, ("B",))[0] == "B"
+    )
+    return Stages(
+        ip, recon, tuple(findings), resolution, classify_topology([], b_signals), b_signals
+    )
 def _interest_inputs(kind, value):
     """SPEC §19 inputs derived from the finding itself."""
     low = value.lower()

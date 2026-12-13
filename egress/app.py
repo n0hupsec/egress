@@ -24,7 +24,7 @@ from egress import guards, pipeline
 from egress.plan import gambles, ports
 from egress.collect.probes import connect as probe_connect
 from egress.collect import reads as reads_mod, transport
-from egress.infer import honeypot_signals
+from egress.infer import honeypot_signals, topology_signals
 from egress.plan.budget import Budget, load_profile
 from egress.infer.topology import classify_topology
 from egress.model.honeypot import compute_honeypot
@@ -238,6 +238,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
     stamp = iso_z(machine.clock())
     extra = []
     degraded = []
+    b_signals = []
 
     machine._go("RECON_EXT")
     recon = None
@@ -254,6 +255,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
             url, transport, sources_transport=sources_transport, executor=executor
         )
         recon = stages.recon
+        b_signals = list(getattr(stages, "b_signals", ()))
         ip = stages.ip
         machine._go("RESOLVE")
         machine._go("CLASSIFY")
@@ -263,7 +265,11 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
 
     machine.observe_host()
     if reads is not None:
-        raws.extend(_observe(reads, machine, rdns_resolver, extra))
+        observed, batch = _observe(reads, machine, rdns_resolver, extra)
+        raws.extend(observed)
+        a_signals = topology_signals.a_signals(batch)
+        if a_signals:
+            topology = classify_topology(a_signals, b_signals)
     machine._go("ANALYZE")
 
     observations = [_observation(raw, i, stamp) for i, raw in enumerate(raws)]
@@ -474,7 +480,7 @@ def _regrade(hypothesis, observation, honeypot):
         hypothesis.pop("why_unverified", None)
         hypothesis.pop("promote_if", None)
 def _observe(reads, machine, resolver=None, extra=None):
-    """Run the batch and turn resolved internal neighbours into hypotheses."""
+    """Run the batch; return the rdns hypotheses and the batch itself."""
     batch = reads_mod.run(reads, privileged=bool(machine.is_root))
     neighbours = batch.value("neigh") or ()
     resolv = batch.value("resolv")
@@ -513,7 +519,7 @@ def _observe(reads, machine, resolver=None, extra=None):
             "command": f"getent hosts {neighbour.name}",
             "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
         })
-    return raws
+    return raws, batch
 def _reasoning(raw, observation, stamp):
     """SPEC §17: facts observed, inference with its bridge, and the questions."""
     inference = list(raw.get("inference") or [])[:2]
