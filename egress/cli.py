@@ -22,6 +22,7 @@ EXIT_CODES = {
     "E_NO_REPORT": 6,
     "E_PARTITION": 7,
     "E_OBSERVE_WINDOW": 8,
+    "E_PANIC": 1,
 }
 
 
@@ -121,6 +122,7 @@ def _payload(result):
 
 def main(argv=None):
     args = _parser().parse_args(argv)
+    machine = None
     try:
         machine = Machine(
             confirm=args.confirm,
@@ -150,9 +152,15 @@ def main(argv=None):
             executor=_tool_runner() if args.sources else None,
         )
     except EgressError as exc:
+        if machine is None:
+            return _fail(exc.code, exc)
+        machine.panic()
         return _fail(exc.code, exc)
     except Exception as exc:  # noqa: BLE001 - unclassified errors map to exit 1
-        return _fail("E_GENERIC", exc)
+        if machine is None:
+            return _fail("E_GENERIC", exc)
+        machine.panic()
+        return _fail("E_PANIC", exc)
 
     sys.stdout.write(_payload(result))
     return 0
