@@ -87,7 +87,7 @@ def test_packets_come_from_machine():
 
 
 def test_forensic_is_derived_from_packets_and_budget():
-    assert header(machine=Machine(packets=99, budget=100))["forensic"] == "<10%"
+    assert header(machine=Machine(packets=99, budget=100))["forensic"] == ">=10%"
 
 
 def test_topology_emits_klass():
@@ -166,8 +166,18 @@ def test_header_with_both_warnings_keeps_them_in_order():
 
 @pytest.mark.parametrize(
     "packets,budget,tramo",
-    [(0, 100, "<5%"), (50, 100, "<5%"), (51, 100, "<10%"), (100, 100, "<10%"),
-     (101, 100, ">=10%"), (0, 0, "<5%"), (1, 0, ">=10%")],
+        [(0, 100, "<5%"), (4, 100, "<5%"), (9, 100, "<10%"), (10, 100, ">=10%"),
+         (100, 100, ">=10%"), (0, 0, "<5%"), (1, 0, ">=10%")],
 )
 def test_the_three_forensic_bands(packets, budget, tramo):
     assert forensic(packets, budget) == tramo
+
+
+def test_forensic_is_a_share_of_the_budget():
+    from egress.report.header import forensic
+
+    assert forensic(1, 30) == "<5%"
+    assert forensic(2, 30) == "<10%"
+    assert forensic(3, 30) == ">=10%"
+    assert forensic(3, 6) == ">=10%"
+    assert forensic(0, 0) == "<5%"

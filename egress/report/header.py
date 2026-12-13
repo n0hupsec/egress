@@ -38,9 +38,12 @@ def forensic(packets: int, budget_total: float) -> str:
     """Packet band against the budget: never a duration."""
     packets = int(packets or 0)
     budget_total = float(budget_total or 0)
-    if packets <= budget_total / 2:
+    if budget_total <= 0:
+        return ">=10%" if packets else "<5%"
+    ratio = packets / budget_total
+    if ratio < 0.05:
         return "<5%"
-    if packets <= budget_total:
+    if ratio < 0.10:
         return "<10%"
     return ">=10%"
 
