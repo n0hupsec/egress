@@ -1,7 +1,7 @@
 # egress — SPEC
-version: 3.8
+version: 3.9
 frozen: 2026-12-13
-hash: 1dd4d5f48351d3ee9774878fcd985740efd5f47030f7c01a79e59374abd8bcb9
+hash: 44b8b6708162f4782d3ee06ea5e3ac076547dba5edc18510a2f9c31b10fd4238
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -90,6 +90,8 @@ posture gaps cookie_flag_absent, version_disclosure, sri_absent, mixed_content. 
 directed pair https_redirect_absent and ssrf_param costs one request each and only runs with
 PROBE: the first holds when the http URL answers without a redirect, the second when the
 server fetches a URL handed to it in a parameter.
+known_cve matches a disclosed version against data/cves.json, curated, dated and versioned,
+and offline: no lookup leaves the box.
 Everything feeds interest and open_questions. Leak kinds read headers and markup already
 fetched: they cost zero packets.
 spf_include, disallowed_path. Everything feeds interest and open_questions.
