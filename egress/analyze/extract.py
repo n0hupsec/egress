@@ -18,7 +18,7 @@ FILE_EXT = frozenset({
     "php", "txt", "woff", "woff2", "ico", "xml", "pdf",
 })
 BARE_NAMES = frozenset({"localhost"})
-PAGE_EXT = frozenset({"html", "htm", "xml"})
+PAGE_EXT = frozenset({"html", "htm", "xml", "txt"})
 SRC_RE = re.compile(r"""(?:src|href)\s*=\s*["']((?!https?:|//)[^"']+\.[a-z0-9]+)["']""")
 RELATIVE_EXT = frozenset({"js", "json", "map"})
 HOST_WORDS = frozenset({
