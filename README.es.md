@@ -7,7 +7,7 @@ borde del DMZ. Lee lo que el borde expone, lo convierte en hipótesis falsables
 sobre lo que hay detrás, y escribe dos listas ordenadas: lo que sostiene la
 evidencia y lo que sigue siendo una suposición. Aconseja; nunca explota.
 
-Estado: implementación de referencia, 741 tests, CI en Linux y Windows (plataforma objetivo Linux, SPEC §2), 219
+Estado: implementación de referencia, 805 tests, CI en Linux y Windows (plataforma objetivo Linux, SPEC §2), 219
 comprobaciones de invariantes en `verify.ps1`.
 
 ## Dónde se ejecuta
@@ -25,10 +25,41 @@ No necesita sensor, ni agente, ni cuenta en la nube, ni credenciales.
 ## Lo que no hace
 
 - No explota y no intenta autenticarse.
-- No hace XSS; eso es trabajo del auditor, la herramienta solo deja una candidata.
+- No explota el XSS; la comprobación estática se queda en «indicado».
 - No captura tráfico; cada lectura es una petición que hizo o un fichero local.
 - No afirma alcanzabilidad que no haya observado. Todo lo no probado va a
   CANDIDATAS con su motivo.
+
+## Lo que lee sin llamar
+
+Casi todo lo que una DMZ cuenta está en lo que ya mandó. El visitante descarga la
+página y los recursos que la página declara, y de ahí el analizador saca los
+orígenes que confía en su Content-Security-Policy, su política CORS, el dominio de
+sus cookies, los nombres de backend de sus cabeceras de proxy, sus pistas
+preconnect y los formularios que envían a otro sitio. Los certificados sueltan sus
+SAN, las redirecciones dicen dónde entrega el borde, y el marcado suelta sus
+comentarios, sourcemaps y bases de API.
+
+Sobre la misma página en caché también puntúa la postura: qué cabeceras de
+seguridad faltan, si sigue instalada la página por defecto, si un error vuelca una
+traza, si las cookies llevan Secure y HttpOnly, si un script externo tiene hash de
+integridad, si una página https sigue tirando de recursos http, y qué pide
+WWW-Authenticate. Una versión revelada se cruza con data/cves.json, curado, fechado
+y offline, así que ninguna consulta sale de la máquina.
+
+Dos comprobaciones sí llaman, una vez cada una y solo si aplican: si la URL http
+redirige a https, y si un parámetro hace que el servidor busque una URL que se le
+entrega.
+
+## Ruido
+
+La fuerza bruta de rutas no es el trabajo; ffuf y gobuster lo hacen mejor. Lo que
+importa aquí es la huella, así que se publica en la cabecera y se topa dos veces:
+la fase pasiva son un puñado de peticiones y la dirigida pasa por el presupuesto.
+
+`--noise quiet` se salta la fase dirigida entera. No se toca ni un puerto ni una
+ruta, todo se queda en candidata y la cabecera dice `noise: quiet` para que el
+informe declare con qué contrato se produjo. Por defecto, `normal`.
 ## Instalación
 
 Python 3.11 o superior. Sin dependencias de terceros.
@@ -165,7 +196,7 @@ una medición. Viven en `data/opsec.yaml` y están para editarlas por encargo.
     py -3 -m pytest -q      # Windows
     python3 -m pytest -q    # Linux
 
-741 tests, uno saltado. `verify.ps1` ejecuta 219 invariantes estructurales,
+805 tests, uno saltado. `verify.ps1` ejecuta 219 invariantes estructurales,
 incluido el hash congelado de la SPEC y la tabla de trazas. La CI corre ambos
 sistemas en cada pull request.
 

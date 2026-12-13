@@ -6,7 +6,7 @@ It reads what the edge exposes, turns that into falsifiable hypotheses about
 what is reachable behind it, and prints two ordered lists: what the evidence
 supports, and what is still a guess. It advises; it never exploits.
 
-Status: reference implementation, 741 tests, CI on Linux and Windows (target platform Linux, SPEC §2), 219
+Status: reference implementation, 805 tests, CI on Linux and Windows (target platform Linux, SPEC §2), 219
 invariant checks in `verify.ps1`.
 
 ## Where you run it
@@ -24,10 +24,42 @@ It does not need a sensor, an agent, a cloud account or credentials.
 ## What it does not do
 
 - No exploitation and no authentication attempts.
-- No XSS work; that is the auditor's job, the tool only leaves a candidate.
+- No exploitation of XSS; the static check stops at "indicated".
 - No packet capture; every reading is a request it made or a local file.
 - No claim of reachability it did not observe. Everything unproven goes to
   CANDIDATES with the reason.
+
+## What it reads without knocking
+
+Most of what a DMZ tells you is in what it already sent. The visitor pulls the
+page and the resources the page declares, and from those the analyzer reads the
+`Content-Security-Policy` origins it trusts, its CORS policy, the domain on its
+cookies, the backend names in its proxy headers, its `preconnect` hints and the
+forms that post elsewhere. Certificates give up their SANs, redirects give up
+where the edge hands over, and the markup gives up its comments, sourcemaps and
+API bases.
+
+On the same cached page it also grades posture: which security headers are
+missing, whether the shipped default page is still installed, whether an error
+dumps a stack trace, whether cookies carry `Secure` and `HttpOnly`, whether an
+external script has an integrity hash, whether an https page still pulls http
+resources, and what `WWW-Authenticate` asks for. A disclosed version is matched
+against `data/cves.json`, curated, dated and offline, so no lookup leaves the box.
+
+Two checks do knock, once each and only when they apply: whether the http URL
+redirects to https, and whether a parameter makes the server fetch a URL handed
+to it.
+
+## Noise
+
+Path brute force is not the job; ffuf and gobuster do it better. What matters
+here is the footprint, so it is published in the header and capped twice: the
+passive phase is a handful of requests, and the directed phase goes through the
+budget.
+
+`--noise quiet` skips the directed phase entirely. No port and no route is
+touched, everything stays a candidate, and the header says `noise: quiet` so the
+report states which contract produced it. The default is `normal`.
 
 ## Install
 
@@ -67,6 +99,7 @@ The report is split by what it can defend:
   purely heuristic evidence. A MAIN item is green-marked `[+]` only when it
   also has no high honeypot and either a preauth signal or an interest of at
   least 70.
+- **CANDIDATES** is everything else, and every candidate has to carry
   `why_unverified` and `promote_if`, the exact check that would move it up.
 
 A thin MAIN with candidates present emits `main list thin, review candidates`
@@ -168,7 +201,7 @@ engagement.
     py -3 -m pytest -q      # Windows
     python3 -m pytest -q    # Linux
 
-741 tests, one skipped. `verify.ps1` runs 219 structural invariants including
+805 tests, one skipped. `verify.ps1` runs 219 structural invariants including
 the frozen SPEC hash and the trace table. CI runs both operating systems on
 every pull request.
 
