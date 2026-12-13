@@ -9,7 +9,7 @@ REQUIRED_16 = {
     "id", "class", "source", "target", "proto", "role", "evidence", "hypothesis",
     "assumptions", "refuted_by", "safe_check", "command", "needs_env", "p",
     "confidence", "veracity", "interest", "cost", "blast_radius", "requires",
-    "order", "status", "razonamiento", "tier",
+    "order", "status", "reasoning", "tier",
 }
 OPTIONAL_16 = {"lab_setup", "why_unverified", "promote_if"}
 

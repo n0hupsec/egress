@@ -231,7 +231,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
         "requires_satisfied": not raw.get("requires"),
         "order": index,
         "status": "proposed",
-        "razonamiento": _reasoning(raw, observation, stamp),
+        "reasoning": _reasoning(raw, observation, stamp),
         "tier": "main" if eligible else "candidate",
         # Partition/render inputs (not part of the §16 TypedDict).
         "has_direct_observation": bool(raw.get("has_direct_observation")),

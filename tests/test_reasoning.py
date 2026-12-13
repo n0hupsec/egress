@@ -43,7 +43,7 @@ def _observation():
 def test_every_hypothesis_has_inference(monkeypatch):
     rows = _rows(monkeypatch)
     assert rows
-    assert all(row["razonamiento"]["inference"] for row in rows)
+    assert all(row["reasoning"]["inference"] for row in rows)
 
 
 def test_inference_is_capped_at_two():
@@ -54,27 +54,27 @@ def test_inference_is_capped_at_two():
 
 def test_inference_always_has_a_bridge(monkeypatch):
     rows = _rows(monkeypatch)
-    assert all(row["razonamiento"]["bridging_assumption"] for row in rows)
+    assert all(row["reasoning"]["bridging_assumption"] for row in rows)
 
 
 # --- acceptance 4 and 5: change map and questions ------------------------
 def test_change_map_is_filled(monkeypatch):
     rows = _rows(monkeypatch)
     for row in rows:
-        change = row["razonamiento"]["what_would_change_it"]
+        change = row["reasoning"]["what_would_change_it"]
         assert change["downgrade"] and change["upgrade"]
 
 
 def test_there_is_always_a_question(monkeypatch):
     rows = _rows(monkeypatch)
-    assert all(row["razonamiento"]["open_questions"] for row in rows)
+    assert all(row["reasoning"]["open_questions"] for row in rows)
 
 
 # --- acceptance 6: observed stays a stamped fact -------------------------
 def test_observed_is_a_fact_with_source_and_stamp(monkeypatch):
     rows = _rows(monkeypatch)
     for row in rows:
-        observed = row["razonamiento"]["observed"]
+        observed = row["reasoning"]["observed"]
         assert observed and observed[0]["kind"] == "fact"
         assert observed[0]["src"] and observed[0]["timestamp"]
 
@@ -89,3 +89,9 @@ def test_raw_reasoning_is_respected():
     assert reasoning["inference"] == ["inferencia propia"]
     assert reasoning["bridging_assumption"] == "puente propio"
     assert reasoning["open_questions"] == ["pregunta propia"]
+
+
+def test_the_key_is_reasoning_and_not_the_spanish_word(monkeypatch):
+    rows = _rows(monkeypatch)
+    assert all("reasoning" in row for row in rows)
+    assert all("razonamiento" not in row for row in rows)

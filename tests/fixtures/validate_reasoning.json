@@ -4,30 +4,30 @@
     {
       "name": "observed_interpretation_entry",
       "mutation": "observed_add_interpretation",
-      "expected_field": "razonamiento.observed"
+      "expected_field": "reasoning.observed"
     },
     {
       "name": "observed_without_fact_kind",
       "mutation": "observed_drop_kind",
-      "expected_field": "razonamiento.observed"
+      "expected_field": "reasoning.observed"
     },
     {
       "name": "inference_bridge_null",
       "mutation": "inference_no_bridge",
       "bridge_action": "null",
-      "expected_field": "razonamiento.bridging_assumption"
+      "expected_field": "reasoning.bridging_assumption"
     },
     {
       "name": "inference_bridge_empty",
       "mutation": "inference_no_bridge",
       "bridge_action": "empty",
-      "expected_field": "razonamiento.bridging_assumption"
+      "expected_field": "reasoning.bridging_assumption"
     },
     {
       "name": "inference_bridge_absent",
       "mutation": "inference_no_bridge",
       "bridge_action": "drop",
-      "expected_field": "razonamiento.bridging_assumption"
+      "expected_field": "reasoning.bridging_assumption"
     }
   ]
 }

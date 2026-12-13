@@ -57,22 +57,22 @@ def _reasoning_lines(item, block, brief):
     """SPEC §17 and §24: reasoning visible by default, collapsed by --brief."""
     if brief:
         return
-    razonamiento = item.get("razonamiento") or {}
-    for fact in razonamiento.get("observed") or []:
+    reasoning = item.get("reasoning") or {}
+    for fact in reasoning.get("observed") or []:
         block.append(
             f"    observed: {fact.get('text')} [{fact.get('src')} {fact.get('timestamp')}]"
         )
-    for inference in razonamiento.get("inference") or []:
+    for inference in reasoning.get("inference") or []:
         block.append(f"    inference: {inference}")
-    bridge = razonamiento.get("bridging_assumption")
+    bridge = reasoning.get("bridging_assumption")
     if bridge:
         block.append(f"    bridge: {bridge}")
-    change = razonamiento.get("what_would_change_it") or {}
+    change = reasoning.get("what_would_change_it") or {}
     if change.get("downgrade"):
         block.append(f"    downgrade: {change['downgrade']}")
     if change.get("upgrade"):
         block.append(f"    upgrade: {change['upgrade']}")
-    for question in razonamiento.get("open_questions") or []:
+    for question in reasoning.get("open_questions") or []:
         block.append(f"    open: {question}")
 
 

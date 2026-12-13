@@ -57,7 +57,7 @@ def test_brief_removes_the_reasoning(monkeypatch):
 # --- acceptance 6: json keeps it ---------------------------------------
 def test_json_keeps_the_reasoning(monkeypatch):
     data = _run(monkeypatch, fmt="json").data
-    assert data["candidates"][0]["razonamiento"]["inference"]
+    assert data["candidates"][0]["reasoning"]["inference"]
 
 
 # --- acceptance 3: bare hostnames need a real context ------------------
