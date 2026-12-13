@@ -89,7 +89,7 @@ def test_bind_style_port_is_stripped():
 
 # --- X7-X10: extraction -----------------------------------------------------
 def test_long_values_are_capped():
-    findings = extract.analyze("/" + "a" * 4000)
+    findings = extract.analyze("/" + "a" * 4000 + ".js")
     assert findings
     assert all(len(finding.value) <= extract.MAX_VALUE for finding in findings)
 
