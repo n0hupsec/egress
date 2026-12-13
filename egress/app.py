@@ -167,6 +167,7 @@ def _interest_inputs(raw, honeypot=None):
         "role": str(raw.get("role") or "unknown"),
         "name_hints": int(raw.get("name_hints", 0) or 0),
         "signal": raw.get("signal"),
+        "honeypot": getattr(honeypot, "level", "unknown"),
         "pivot": bool(raw.get("pivot")),
         "criticality": bool(raw.get("criticality")),
         "intel": int(raw.get("intel", 0) or 0),

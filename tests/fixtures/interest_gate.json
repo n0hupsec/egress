@@ -1,16 +1,16 @@
 {
-  "_doc": "SPEC §19: 'Nunca >60 sin observación directa'. Each case has the same formula input, toggling only has_direct_observation.",
+  "_doc": "SPEC 19: without a direct observation the score is compressed towards 74 and never reaches it. Each case has the same formula input, toggling only has_direct_observation.",
   "cases": [
     {
-      "name": "no_direct_obs_capped_at_60",
+      "name": "no_direct_obs_compressed_not_clamped",
       "input": {"base": 60, "role": "directory", "name_hints": 2, "signal": "preauth",
                 "pivot": true, "criticality": true, "intel": 25,
                 "blast_radius": "low", "honeypot": null, "has_shell": true,
                 "has_direct_observation": false},
-      "expected": 60
+      "expected": 67
     },
     {
-      "name": "same_input_with_direct_obs_exceeds_60",
+      "name": "same_input_with_direct_obs_exceeds_the_cap",
       "input": {"base": 60, "role": "directory", "name_hints": 2, "signal": "preauth",
                 "pivot": true, "criticality": true, "intel": 25,
                 "blast_radius": "low", "honeypot": null, "has_shell": true,

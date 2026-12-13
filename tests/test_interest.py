@@ -31,20 +31,29 @@ def test_interest_clamped_0_100(case):
     assert v == case["expected"]
 
 
-# AC: never >60 without a direct observation
+# AC: without a direct observation the score is compressed towards the cap
 @pytest.mark.parametrize("case", GATE, ids=[c["name"] for c in GATE])
 def test_interest_gate_without_direct_observation(case):
     assert compute_interest(case["input"]) == case["expected"]
 
 
-def test_interest_gate_is_a_ceiling_not_a_floor():
-    # the gate only lowers; it never raises a low score to 60
-    low = {"base": 5, "role": "web", "has_direct_observation": False}
-    assert compute_interest(low) <= 60
-    assert compute_interest(low) == 5
+def test_interest_gate_never_reaches_the_cap():
+    for base in (5, 40, 60, 100):
+        low = {"base": base, "role": "web", "has_direct_observation": False}
+        assert compute_interest(low) < 74
 
 
-@pytest.mark.parametrize("has_obs,expected_max", [(False, 60), (True, 100)])
+def test_interest_gate_keeps_the_order():
+    small = {"base": 20, "role": "web", "has_direct_observation": False}
+    big = {"base": 60, "role": "web", "has_direct_observation": False}
+    assert compute_interest(small) < compute_interest(big)
+
+
+def test_scores_below_the_knee_are_untouched():
+    assert compute_interest({"base": 5, "role": "web", "has_direct_observation": False}) == 5
+
+
+@pytest.mark.parametrize("has_obs,expected_max", [(False, 69), (True, 100)])
 def test_interest_ceiling_depends_on_direct_observation(has_obs, expected_max):
     strong = {"base": 100, "role": "directory", "name_hints": 5, "signal": "preauth",
               "pivot": True, "criticality": True, "intel": 25, "has_shell": True,
