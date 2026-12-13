@@ -334,7 +334,7 @@ def test_thin_main_and_low_confidence_warnings_both_appear():
     assert "main list thin, review candidates" in warnings
     total = len(data["main"]) + len(data["candidates"])
     if total and len(data["main"]) / total < 0.3:
-        assert warnings == ["main list thin, review candidates", "low-confidence run"]
+        assert warnings[1].startswith("low-confidence run")
     else:
         assert warnings == ["main list thin, review candidates"]
 

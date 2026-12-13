@@ -52,14 +52,32 @@ def _branches(topology) -> list:
     return list(getattr(topology, "branches", ()) or ())
 
 
-def _warnings(main: list, candidates: list) -> list:
-    """Both §3 warnings, independent, in a fixed order."""
+def _why(machine, main):
+    """The most likely cause, from what the run actually did."""
+    if not int(getattr(machine, "packets", 0) or 0):
+        return "; no packet was sent"
+    if main and all(isinstance(item, dict) and item.get("heuristic_only") for item in main):
+        return "; no direct observation"
+    used = int(getattr(machine, "budget_used", 0) or 0)
+    total = float(getattr(machine, "budget_total", 0) or 0)
+    if total and used >= total:
+        return "; budget exhausted"
+    return ""
+
+
+def _warnings(main: list, candidates: list, machine=None) -> list:
+    """Both §3 warnings, independent, in a fixed order, each with its cause."""
     warnings = []
     if candidates and len(main) < SHORT_MAIN_MIN:
         warnings.append(SHORT_MAIN_WARNING)
     total = len(main) + len(candidates)
     if total and len(main) / total < LOW_CONFIDENCE_RATIO:
-        warnings.append(LOW_CONFIDENCE_WARNING)
+        share = int(len(main) / total * 100)
+        limit = int(LOW_CONFIDENCE_RATIO * 100)
+        warnings.append(
+            f"{LOW_CONFIDENCE_WARNING}: {len(main)} of {total} in MAIN ({share}% < {limit}%)"
+            + _why(machine, main)
+        )
     return warnings
 
 
@@ -87,6 +105,6 @@ def build_header(machine, target, ip, topology, honeypot, engagement, *,
         "honeypot": getattr(honeypot, "level", honeypot),
         "timestamp": iso_z(machine.clock()),
         "engagement": engagement,
-        "warnings": _warnings(main, candidates)
+        "warnings": _warnings(main, candidates, machine)
         + [f"degraded: {item}" for item in degraded],
     }
