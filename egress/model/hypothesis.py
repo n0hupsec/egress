@@ -14,7 +14,7 @@ Kind = Literal[
     "csp_host", "cors_origin", "cookie_domain", "proxy_header", "preconnect",
     "form_action", "redirect_target", "security_header_absent", "cookie_flag_absent",
     "version_disclosure", "sri_absent", "mixed_content", "https_redirect_absent",
-    "ssrf_param", "known_cve",
+    "ssrf_param", "known_cve", "default_page", "verbose_error", "auth_challenge",
     # observe kinds
     "port_state", "dns_record", "tls_banner", "route", "iface", "neigh",
     "socket", "mount", "resolv", "rdns",

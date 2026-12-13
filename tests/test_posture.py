@@ -2,7 +2,10 @@
 from types import SimpleNamespace
 
 from egress.analyze.posture import (
+    auth_challenge,
     cookie_flags,
+    default_page,
+    verbose_error,
     https_probe_url,
     mixed_content,
     redirected_to_https,
@@ -101,4 +104,22 @@ def test_the_runner_confirms_when_the_redirect_is_missing_and_degrades_when_it_i
     jump = lambda url: Response(url, 301, {"Location": "https://dmz.example/"})
     assert app._posture([hypothesis], machine, _budget(), jump, [], None, degraded) == 0
     assert degraded
+
+
+
+def test_a_shipped_page_is_named_by_its_marker():
+    assert default_page(_page(body="<h1>Welcome to nginx!</h1>")) == ["welcome to nginx"]
+    assert default_page(_page(body="<h1>My app</h1>")) == []
+
+
+def test_a_stack_trace_is_named_by_its_marker():
+    assert verbose_error(_page(body="Traceback (most recent call last):")) == [
+        "traceback (most recent call last)"
+    ]
+    assert verbose_error(_page(body="ok")) == []
+
+
+def test_the_auth_scheme_is_read_and_nothing_else():
+    assert auth_challenge(_page({"WWW-Authenticate": "Basic realm=x"})) == ["Basic"]
+    assert auth_challenge(_page()) == []
 
