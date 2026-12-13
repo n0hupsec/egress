@@ -414,7 +414,6 @@ def _affects(action, hypotheses, ids):
     if "port" in action:
         role = _port_role(action["port"])
         matched = [h["id"] for h in hypotheses if role and h.get("role") == role]
-        matched = [h["id"] for h in hypotheses if role and h.get("role") == role]
         if not matched:
             matched = [h["id"] for h in hypotheses if h.get("kind") in _HOST_KINDS]
         return matched
@@ -446,6 +445,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
         entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
     )
     machine.spent += budget.used
+    machine.admitted = budget.used
     gamble_hits = _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon)
     executed = [result for result in results if result.status != "skipped"]
     machine.packets = len(executed) + gamble_hits

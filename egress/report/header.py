@@ -73,11 +73,12 @@ def build_header(machine, target, ip, topology, honeypot, engagement, *,
         budget_total = int(budget_total)
     packets = int(getattr(machine, "packets", 0) or 0)
     spent = int(getattr(machine, "spent", 0) or 0)
+    admitted = getattr(machine, "admitted", None)
     return {
         "target": str(target),
         "ip": str(ip),
         "profile": str(getattr(machine, "profile", "")),
-        "budget_used": spent,
+        "budget_used": spent if admitted is None else int(admitted),
         "budget_total": budget_total,
         "packets": packets,
         "forensic": forensic(packets, budget_total),

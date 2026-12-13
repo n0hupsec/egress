@@ -60,3 +60,25 @@ def test_header_reports_spent_against_the_granted_total(monkeypatch):
     )
     assert header["budget_used"] == 2
     assert header["budget_total"] == 3
+
+
+def test_budget_used_counts_admissions_not_baseline_traffic(monkeypatch):
+    def fake_scan(entries, ip, budget, **kwargs):
+        out = []
+        for entry in entries[:2]:
+            budget.admit(0.0, "web")
+            out.append(app.probe_connect.ProbeResult(entry.port, entry.proto, "closed", 0, False))
+        return out, ()
+
+    monkeypatch.setattr(app.probe_connect, "scan", fake_scan)
+    machine = _machine()
+    machine.budget = 10
+    machine.spent = 4  # the four baseline requests, already counted
+    app._probe(_actions(), machine, "10.0.0.1", [], SimpleNamespace(level="low"))
+    assert machine.spent == 6
+    header = build_header(
+        machine, "t", "10.0.0.1", None, SimpleNamespace(level="low"), None,
+        main=[], candidates=[],
+    )
+    assert header["budget_used"] == 2
+    assert header["packets"] == 2

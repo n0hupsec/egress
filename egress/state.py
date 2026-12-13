@@ -29,6 +29,7 @@ class Machine:
         self.force = force
         self.budget = budget
         self.spent = 0
+        self.admitted = 0
         self.syn = syn
         self.all_ports = all_ports
         self.open_ports = ()
