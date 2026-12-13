@@ -40,7 +40,7 @@ def test_comment_text_is_shell_quoted():
         if finding.kind == "html_comment"
     ]
     assert findings
-    command = raw_hypotheses(findings, "10.0.0.1")[0]["command"]
+    command = raw_hypotheses(findings, "10.0.0.1", platform="posix")[0]["command"]
     assert command == "curl -s 'TODO: rebuild cache'"
 
 
@@ -48,13 +48,13 @@ def test_comment_text_is_shell_quoted():
 
 def test_endpoint_command_targets_the_endpoint():
     finding = extract.Finding("js_endpoint", "/api/v1/users", "https://dmz.example/app.js")
-    command = raw_hypotheses([finding], "10.0.0.1")[0]["command"]
+    command = raw_hypotheses([finding], "10.0.0.1", platform="posix")[0]["command"]
     assert "https://dmz.example/api/v1/users" in command
 
 
 def test_absolute_value_is_not_rewritten():
     finding = extract.Finding("api_base", "https://api.dmz.example/v1", "https://dmz.example/")
-    command = raw_hypotheses([finding], "10.0.0.1")[0]["command"]
+    command = raw_hypotheses([finding], "10.0.0.1", platform="posix")[0]["command"]
     assert "https://api.dmz.example/v1" in command
 
 # --- X3-X6: parsers ---------------------------------------------------------
@@ -89,7 +89,7 @@ def test_bind_style_port_is_stripped():
 
 # --- X7-X10: extraction -----------------------------------------------------
 def test_long_values_are_capped():
-    findings = extract.analyze("/" + "a" * 4000)
+    findings = extract.analyze("/" + "a" * 4000 + ".js")
     assert findings
     assert all(len(finding.value) <= extract.MAX_VALUE for finding in findings)
 

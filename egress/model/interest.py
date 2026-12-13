@@ -15,11 +15,21 @@ NAME_HINT_CAP = 25
 NO_DIRECT_OBS_CEILING = 60
 
 
+def _num(value, default=0.0):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    if number != number:
+        return default
+    return number
+
+
 def compute_interest(inp: dict) -> int:
-    base = float(inp.get("base", 0))
+    base = _num(inp.get("base", 0))
     score = base * ROLE_MULT.get(inp.get("role"), 1.0)
 
-    score += min(int(inp.get("name_hints", 0)) * NAME_HINT_EACH, NAME_HINT_CAP)
+    score += min(int(_num(inp.get("name_hints", 0))) * NAME_HINT_EACH, NAME_HINT_CAP)
 
     signal = inp.get("signal")
     if signal == "preauth":
@@ -32,7 +42,7 @@ def compute_interest(inp: dict) -> int:
     if inp.get("criticality"):
         score += 15
 
-    intel = int(inp.get("intel", 0))
+    intel = int(_num(inp.get("intel", 0)))
     if intel:
         score += max(5, min(intel, 25))
 

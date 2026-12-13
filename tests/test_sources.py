@@ -103,3 +103,13 @@ def test_hardening_discards_public_hosts():
     harvest.add("http://10.0.0.5/x")
     harvest.add("http://www.example.com/")
     assert sources.internal(harvest) == ("10.0.0.5",)
+
+
+def test_a_transport_failure_is_a_note_not_an_exception():
+    from egress.collect.transport import TransportError
+
+    def boom(url):
+        raise TransportError("down")
+
+    harvest = sources.run(boom, "dmz.example", None)
+    assert any("crt.sh" in note for note in harvest.notes)

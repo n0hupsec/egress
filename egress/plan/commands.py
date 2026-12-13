@@ -1,0 +1,65 @@
+"""Platform specific command emission (N-01).
+
+The auditor's lab is Linux (SPEC §1), but the tool is developed and tried on
+Windows, where getent, grep and dig do not exist. The platform comes from the
+running interpreter unless a caller pins it, so a report is pasteable where it
+was produced.
+"""
+import shlex
+import sys
+
+POSIX = {
+    "internal_hostname": "getent hosts {value}",
+    "staging_hostname": "getent hosts {value}",
+    "js_endpoint": "curl -s -o /dev/null -w '%{{http_code}}' {url}",
+    "api_base": "curl -s -o /dev/null -w '%{{http_code}}' {url}",
+    "secret_candidate": "grep -ro {value} .",
+    "sourcemap": "curl -s {url}",
+    "disallowed_path": "curl -s -o /dev/null -w '%{{http_code}}' {url}",
+    "html_comment": "curl -s {url}",
+    "txt_token": "dig +short TXT {host}",
+    "spf_include": "dig +short TXT {host}",
+    "xss_indicated": "curl -s {url}",
+}
+
+WINDOWS = {
+    "internal_hostname": "Resolve-DnsName -Name {value} -Type A -ErrorAction SilentlyContinue",
+    "staging_hostname": "Resolve-DnsName -Name {value} -Type A -ErrorAction SilentlyContinue",
+    "js_endpoint": "curl.exe -s -o NUL -w '%{{http_code}}' {url}",
+    "api_base": "curl.exe -s -o NUL -w '%{{http_code}}' {url}",
+    "secret_candidate": "Get-ChildItem -Recurse -File | Select-String -SimpleMatch {value}",
+    "sourcemap": "curl.exe -s {url}",
+    "disallowed_path": "curl.exe -s -o NUL -w '%{{http_code}}' {url}",
+    "html_comment": "curl.exe -s {url}",
+    "txt_token": "Resolve-DnsName -Name {host} -Type TXT -ErrorAction SilentlyContinue",
+    "spf_include": "Resolve-DnsName -Name {host} -Type TXT -ErrorAction SilentlyContinue",
+    "xss_indicated": "curl.exe -s {url}",
+}
+
+
+def platform_name(explicit=None):
+    """The pinned platform, else the one running the interpreter."""
+    if explicit:
+        return explicit
+    return "windows" if sys.platform.startswith("win") else "posix"
+
+
+def quote(text, platform):
+    """A shell literal: shlex for POSIX, doubled single quotes for PowerShell."""
+    text = str(text)
+    if platform == "windows":
+        return "'" + text.replace("'", "''") + "'"
+    return shlex.quote(text)
+
+
+def for_kind(kind, *, value="", url="", host="", platform=None):
+    """The command for a kind on the chosen platform, values quoted."""
+    chosen = platform_name(platform)
+    template = (WINDOWS if chosen == "windows" else POSIX).get(kind)
+    if template is None:
+        return ""
+    return template.format(
+        value=quote(value, chosen),
+        url=quote(url, chosen),
+        host=quote(host, chosen),
+    )

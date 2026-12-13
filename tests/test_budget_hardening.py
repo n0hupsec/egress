@@ -15,17 +15,18 @@ def _profile(**overrides):
     return Profile(**base)
 
 
-def test_confirm_raises_unknown_total_to_thirty():
+def test_confirm_keeps_the_unknown_role_at_six():
     budget = Budget(_profile(), confirm=True)
-    assert budget.total("unknown") == 30
-    for _ in range(30):
-        assert budget.admit(0.0)[0]
+    assert budget.total("unknown") == 6
+    for step in range(6):
+        assert budget.admit(float(step * 21))[0]
+    assert not budget.admit(200.0)[0]
     assert budget.admit(0.0)[0] is False
 
 
 def test_confirm_still_honours_the_hard_cap():
     budget = Budget(_profile(), confirm=True, hard_cap=12)
-    assert budget.total("unknown") == 12
+    assert budget.total("unknown") == 6
 
 
 def test_negatives_throttle_after_eight():

@@ -1,5 +1,5 @@
 """Stage orchestration from real sources (SPEC §6, §7, §8, §10; ticket 13)."""
-import shlex
+from egress.plan import commands
 from dataclasses import dataclass
 
 from egress.analyze import Finding, analyze
@@ -13,17 +13,17 @@ from egress.infer.resolve import resolve
 from egress.infer.topology import classify_topology
 
 KIND_MAP = {
-    "internal_hostname": ("A", "internal hostname reachable from the DMZ", "getent hosts {value}"),
-    "staging_hostname": ("A", "staging hostname pointing inside", "getent hosts {value}"),
-    "js_endpoint": ("B", "endpoint may reach the internal network", "curl -s -o /dev/null -w '%{{http_code}}' {url}"),
-    "api_base": ("B", "api base may front an internal service", "curl -s -o /dev/null -w '%{{http_code}}' {url}"),
-    "secret_candidate": ("B", "candidate secret may unlock a crossing", "grep -ro '{value}' ."),
-    "sourcemap": ("B", "source map may leak internal paths", "curl -s {url}"),
-    "disallowed_path": ("B", "disallowed path may be unprotected", "curl -s -o /dev/null -w '%{{http_code}}' {url}"),
-    "html_comment": ("B", "comment mentions an internal path", "curl -s {url}"),
-    "txt_token": ("B", "verification token confirms domain control", "dig +short TXT {host}"),
-    "spf_include": ("B", "spf include reveals a mail provider", "dig +short TXT {host}"),
-    "xss_indicated": ("B", "reflected input may cross the login panel", "curl -s {url}"),
+    "internal_hostname": ("A", "internal hostname reachable from the DMZ"),
+    "staging_hostname": ("A", "staging hostname pointing inside"),
+    "js_endpoint": ("B", "endpoint may reach the internal network"),
+    "api_base": ("B", "api base may front an internal service"),
+    "secret_candidate": ("B", "candidate secret may unlock a crossing"),
+    "sourcemap": ("B", "source map may leak internal paths"),
+    "disallowed_path": ("B", "disallowed path may be unprotected"),
+    "html_comment": ("B", "comment mentions an internal path"),
+    "txt_token": ("B", "verification token confirms domain control"),
+    "spf_include": ("B", "spf include reveals a mail provider"),
+    "xss_indicated": ("B", "reflected input may cross the login panel"),
 }
 
 BASE_BY_KIND = {
@@ -59,6 +59,7 @@ class Stages:
     findings: tuple
     resolution: object
     topology: object
+    b_signals: tuple = ()
 
 
 def signals(recon, ip):
@@ -106,7 +107,60 @@ VALUE_PRIORITY = {
 }
 
 
-def raw_hypotheses(findings, ip):
+
+CHANGE_BY_KIND = {
+    "internal_hostname": {
+        "downgrade": "the name does not resolve from the lab",
+        "upgrade": "the name resolves to a private address from the lab",
+    },
+    "staging_hostname": {
+        "downgrade": "the name does not resolve from the lab",
+        "upgrade": "the name resolves to a private address from the lab",
+    },
+    "txt_token": {
+        "downgrade": "the TXT record is absent",
+        "upgrade": "the TXT record is served and matches",
+    },
+    "spf_include": {
+        "downgrade": "the TXT record is absent",
+        "upgrade": "the TXT record lists the include",
+    },
+    "secret_candidate": {
+        "downgrade": "the value does not appear in the served tree",
+        "upgrade": "the value appears in the served tree",
+    },
+    "html_comment": {
+        "downgrade": "the body lacks the comment",
+        "upgrade": "the body carries the same comment",
+    },
+    "sourcemap": {
+        "downgrade": "the map is not served",
+        "upgrade": "the map is served",
+    },
+    "js_endpoint": {
+        "downgrade": "the path answers 404 from the lab",
+        "upgrade": "the path answers 200 from the lab",
+    },
+    "api_base": {
+        "downgrade": "the path answers 404 from the lab",
+        "upgrade": "the path answers 200 from the lab",
+    },
+    "disallowed_path": {
+        "downgrade": "the path answers 404 from the lab",
+        "upgrade": "the path answers 200 from the lab",
+    },
+    "xss_indicated": {
+        "downgrade": "the reflected input is escaped",
+        "upgrade": "the reflected input survives unescaped",
+    },
+}
+
+
+def _change(kind):
+    """The check that would move this kind, not a generic 404/200 (SPEC §17)."""
+    return CHANGE_BY_KIND.get(kind) or {}
+
+def raw_hypotheses(findings, ip, platform=None):
     raws = []
     seen = set()
     ordered = sorted(findings, key=lambda item: VALUE_PRIORITY.get(item.kind, 99))
@@ -117,7 +171,7 @@ def raw_hypotheses(findings, ip):
         entry = KIND_MAP.get(finding.kind)
         if entry is None:
             continue
-        klass, text, command = entry
+        klass, text = entry
         raws.append({
             "id": f"h-{finding.kind}-{index}",
             "class": klass,
@@ -134,10 +188,13 @@ def raw_hypotheses(findings, ip):
             "hypothesis": f"{text}: {finding.value}",
             "label": finding.kind,
             "observation": f"{finding.kind} = {finding.value}",
-            "command": command.format(
-                value=shlex.quote(finding.value),
-                url=shlex.quote(_target(finding)),
-                host=shlex.quote(ip),
+            "what_would_change_it": _change(finding.kind),
+            "command": commands.for_kind(
+                finding.kind,
+                value=finding.value,
+                url=_target(finding),
+                host=ip,
+                platform=platform,
             ),
             "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
             **_interest_inputs(finding.kind, finding.value),
@@ -174,9 +231,13 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
         findings.append(Finding("xss_indicated", url, url))
     findings = _dedupe(findings)
     resolution = resolve(signals(recon, ip))
-    a_signals = [f.value for f in findings if KIND_MAP.get(f.kind, ("B",))[0] == "A"]
-    b_signals = [f.value for f in findings if KIND_MAP.get(f.kind, ("B",))[0] == "B"]
-    return Stages(ip, recon, tuple(findings), resolution, classify_topology(a_signals, b_signals))
+    b_signals = tuple(
+        finding.value for finding in findings
+        if KIND_MAP.get(finding.kind, ("B",))[0] == "B"
+    )
+    return Stages(
+        ip, recon, tuple(findings), resolution, classify_topology([], b_signals), b_signals
+    )
 def _interest_inputs(kind, value):
     """SPEC §19 inputs derived from the finding itself."""
     low = value.lower()

@@ -106,10 +106,10 @@ def test_cf_ray_is_an_edge_signal():
 # --- acceptance 5: plan carries ports and gambles --------------------------
 def test_actions_carry_affects_and_gambles():
     machine = SimpleNamespace(confirm=False, profile="onprem_ngfw")
-    actions = app._actions([{"id": "h1", "role": "web"}], machine)
+    actions = app._actions([{"id": "h1", "role": "web", "kind": "api_base"}], machine)
     assert any(action["id"].startswith("probe-") for action in actions)
     assert any(action["id"].startswith("gamble-") for action in actions)
-    assert all(action["affects"] == ["h1"] for action in actions)
+    assert all(action["affects"] == ["h1"] for action in actions if "path" in action)
 
 
 def test_unknown_role_limits_the_port_plan_to_six():
@@ -126,3 +126,9 @@ def test_internal_hostname_survives_validation():
     transport = _transport(**{"/sitemap.xml": '<script>var h="db01";</script>'})
     result = app.run(BASE, machine=_machine(), transport=transport, fmt="json", color=False)
     assert any("db01" in str(row) for row in result.data["candidates"])
+
+
+def test_a_hostname_alone_does_not_make_the_topology_a():
+    transport = _transport(**{"/sitemap.xml": '<script>var h="db01";</script>'})
+    stages = pipeline.collect(BASE, transport)
+    assert stages.topology.klass != "A"
