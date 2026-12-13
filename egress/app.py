@@ -274,6 +274,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
             url, transport, sources_transport=sources_transport, executor=executor
         )
         recon = stages.recon
+        machine.spent += int(getattr(stages.recon, "requests", 0) or 0)
         b_signals = list(getattr(stages, "b_signals", ()))
         ip = stages.ip
         machine._go("RESOLVE")

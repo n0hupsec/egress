@@ -56,6 +56,7 @@ class ReconResult:
     favicon_hash: str = ""
     not_found: list = field(default_factory=list)
     cert_sans: tuple = ()
+    requests: int = 0
 
 
 def _host(url):
@@ -64,6 +65,7 @@ def _host(url):
 
 
 def _fetch(transport, url, base_host, result):
+    result.requests += 1
     try:
         response = transport(url)
     except transport_mod.TransportError as exc:
@@ -113,7 +115,7 @@ def visitor(transport, base_url, max_pages=VISITOR_MAX):
             seen.add(path)
     baseline = _fetch(transport, urljoin(base_url, BASELINE_PATH), base_host, result)
     if baseline is not None:
-        result.pages.remove(baseline)
+        result.pages[:] = [page for page in result.pages if page is not baseline]
         result.not_found.append(baseline)
     return result
 
