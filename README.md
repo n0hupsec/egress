@@ -65,8 +65,8 @@ The report is split by what it can defend:
 
 - **MAIN** requires a direct observation, zero unresolved alternatives and no
   purely heuristic evidence. A MAIN item is green-marked `[+]` only when it
-  also has a signal or an interest of at least 60.
-- **CANDIDATES** is everything else, and every candidate must carry
+  also has no high honeypot and either a preauth signal or an interest of at
+  least 70.
   `why_unverified` and `promote_if`, the exact check that would move it up.
 
 A thin MAIN with candidates present emits `main list thin, review candidates`

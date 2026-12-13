@@ -1,7 +1,7 @@
 # egress — SPEC
-version: 3.1
-frozen: 2026-12-11
-hash: 0b1cda17a087ad69c4c1d2341fed6ad01a96c1ee51df0bcc8a276679fda5ccdf
+version: 3.2
+frozen: 2026-12-13
+hash: 621cfc78fb1ce4a07cd862811b80adec9ced84f0f61537ebbbfa4f00a1c5c7b3
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -154,7 +154,9 @@ base(port) x role_mult (jump/proxy/vpn 1.5, directory 1.6, web 1.0, printer/IoT 
 + name_hint (+15 each, cap +25) + signal (+20 preauth, otherwise +10) + pivot (+15)
 + criticality (+15) + intel_from_analyze (+5..+25) - blast(-10)
 - honeypot(-20 high / -10 medium) - reach(-10 without shell). Clamp 0-100.
-Never >60 without a direct observation. Veracity is the gate; interest does not exceed it.
+Without a direct observation the score is compressed above a knee of 30 towards 74, keeping
+its order and never reaching the cap. With one, the raw score stands, capped at 100. Veracity
+is the gate; interest does not exceed it.
 
 ## §20 Order (lexicographic)
 requires satisfied -> veracity -> interest -> p.via -> p.service -> p.cred.
@@ -190,8 +192,8 @@ the command nor the [+] mark.
 Mandatory header in md and json: target with resolved IP, profile, consumed and total
 budget, emitted packets, forensic trail estimate, topology with its branches, honeypot
 level, timestamp, engagement if any and the applicable confidence warnings.
-Green ONLY in MAIN with a direct observation and (signal or interest >=60), always with
-[+].
+Green ONLY in MAIN with a direct observation, no high honeypot, and (preauth or interest
+>=70), always with [+].
 --format json|md. --no-color. --engagement <ref> optional.
 The command goes in a four-space code block, preceded by a blank line and with a "$ "
 prefix; the consumer strips it when copying.

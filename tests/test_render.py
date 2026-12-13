@@ -5,8 +5,10 @@ Contract:
   RenderResult: .fmt, .green_ids (frozenset), .main_truncated, .candidates_truncated,
                 .truncation_notice (str|None), .text (str|None for md), .data (dict|None for json)
   Caps: 40 MAIN / 60 CANDIDATES, truncation declared.
-  Green ONLY in MAIN with direct obs AND (signal OR interest>=60), always with [+]; --no-color drops ANSI.
+  Green ONLY in MAIN with a direct observation, no high honeypot, and (preauth or
+  interest >=70), always with [+]. Candidates are never green.
 """
+
 import json
 from pathlib import Path
 
@@ -18,7 +20,7 @@ FIX = Path(__file__).parent / "fixtures"
 GREEN = json.loads((FIX / "render_green.json").read_text(encoding="utf-8"))
 
 
-# AC: green only in MAIN with a direct observation and (signal or interest >=60)
+# AC: green only in MAIN with a direct observation, no high honeypot, and (preauth or >=70)
 def test_green_rule():
     r = render(GREEN["main"], GREEN["candidates"], fmt="md")
     assert set(r.green_ids) == set(GREEN["expected_green"])
@@ -103,7 +105,7 @@ def test_json_main_items_carry_full_object_plus_green_and_marker():
     by_id = {i["id"]: i for i in r.data["main"]}
     assert by_id["g_interest"]["green"] is True
     assert by_id["g_interest"]["marker"] == "[+]"
-    assert by_id["g_interest"]["interest"] == 60          # original field preserved
+    assert by_id["g_interest"]["interest"] == 70          # original field preserved
     assert by_id["ng_low"]["green"] is False
     assert by_id["ng_low"]["marker"] == ""
     assert "truncation" in r.data
@@ -189,4 +191,25 @@ def test_the_legend_explains_the_marker_and_v1():
 
 def test_json_carries_the_legend():
     r = render([], [], fmt="json", header={})
-    assert "not mean reachable" in r.data["legend"]
+    assert "not mean reachable" in " ".join(r.data["legend"])
+
+
+# SPEC 24: green needs a door, not a hint
+from egress.report.render import _green_eligible
+
+
+def test_green_needs_70_without_preauth():
+    assert _green_eligible({"has_direct_observation": True, "signal": None, "interest": 70}) is True
+    assert _green_eligible({"has_direct_observation": True, "signal": None, "interest": 69}) is False
+
+
+def test_high_honeypot_is_never_green():
+    assert _green_eligible({"has_direct_observation": True, "signal": "preauth", "honeypot": "high"}) is False
+
+
+def test_medium_honeypot_can_still_be_green():
+    assert _green_eligible({"has_direct_observation": True, "signal": "preauth", "honeypot": "medium"}) is True
+
+
+def test_no_observation_never_green_even_with_preauth_and_100():
+    assert _green_eligible({"has_direct_observation": False, "signal": "preauth", "interest": 100}) is False

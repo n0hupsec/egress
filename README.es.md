@@ -64,7 +64,7 @@ El informe se separa por lo que puede defender:
 
 - **MAIN** exige una observación directa, cero alternativas sin resolver y nada
   de evidencia solo heurística. Un elemento MAIN se marca en verde `[+]` solo si
-  además tiene una señal o un interés de al menos 60.
+  además no tiene honeypot alto y presenta una señal preauth o un interés de al menos 70.
 - **CANDIDATAS** es todo lo demás, y toda candidata debe llevar
   `why_unverified` y `promote_if`, la comprobación exacta que la subiría.
 

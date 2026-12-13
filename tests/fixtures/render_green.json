@@ -1,9 +1,10 @@
 {
-  "_doc": "SPEC §24: green ONLY in MAIN with a direct observation AND (signal OR interest>=60), always with [+]. Candidates are never green.",
+  "_doc": "SPEC 24: green ONLY in MAIN with a direct observation, no high honeypot, and (preauth OR interest>=70), always with [+]. Candidates are never green.",
   "main": [
-    {"id": "g_interest", "has_direct_observation": true, "interest": 60, "signal": null},
+    {"id": "g_interest", "has_direct_observation": true, "interest": 70, "signal": null},
     {"id": "g_signal", "has_direct_observation": true, "interest": 0, "signal": "preauth"},
-    {"id": "ng_low", "has_direct_observation": true, "interest": 59, "signal": null},
+    {"id": "ng_low", "has_direct_observation": true, "interest": 69, "signal": null},
+    {"id": "ng_honeypot", "has_direct_observation": true, "interest": 90, "signal": "preauth", "honeypot": "high"},
     {"id": "ng_no_obs", "has_direct_observation": false, "interest": 100, "signal": "preauth"}
   ],
   "candidates": [
