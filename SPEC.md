@@ -1,7 +1,7 @@
 # egress — SPEC
-version: 3.5
+version: 3.6
 frozen: 2026-12-13
-hash: a0489fa49480976f22933c8820f582805acfc065260186b1dd3b06397df9981d
+hash: d397a8c1fe48e9efce67938ff3684580ca8a5d1398c39de2c481e098aa312116
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -134,6 +134,9 @@ low blast, outside the port list computation.
 opsec.yaml, profiles cloud|onprem_ngfw. 10 packets by default, 30 with --confirm, 6 with an
 unknown role. Max 3 per burst, min 20 s between bursts, max 8 negatives per 60 s window.
 Configurable hard cap. The list is never completed for completeness.
+Two noise modes: quiet leaves the run passive, the visitor only, no PROBE at all; normal
+applies the budget. The mode is published in the header. Quiet is not a budget of zero:
+it is a contract that no port and no route is touched.
 
 ## §16 Hypothesis object
 id, class, source, target, proto, role, evidence[] (>=1, each entry {id, kind §8, weight
