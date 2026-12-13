@@ -1,7 +1,7 @@
 # egress — SPEC
-version: 3.3
+version: 3.4
 frozen: 2026-12-13
-hash: fb51b9b7b2f73900fd9c3c735c9d72d08d27ac453537dbb330d23c0ede0fdf8c
+hash: 066d7d96baa8bda71c093d1ecb87f7338b3a86299f9f9f651ed4c7b30e0b7187
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -71,7 +71,9 @@ waybackurls, GitHub by domain and framework, keyed indexes.
 As a visitor (max 2; a known static asset is preferred over the root): robots.txt
 (capturing Disallow), sitemap.xml, security.txt, humans.txt, /.well-known/, favicon hash,
 404 page, TLS chain, headers.
-Redirects are followed; a redirect to another domain is out of scope (it is reported, not
+Redirects are followed. A redirect to another domain is out of scope and not probed, but
+the target is kept as a redirect_target finding: the edge handing over to another origin
+is what the run is looking for.
 probed).
 ALL subdomains are ranked by interest; 20 on screen, --all for the rest. They are
 intelligence, not targets; they are promoted only with --target. Dedupe by application
@@ -82,6 +84,10 @@ Only over cached HTML/JS: internal and staging hostnames, API bases, endpoint ro
 sourceMappingURL and source maps, HTML comments and pending markers with routes, candidate
 secrets, TXT verification tokens, SPF includes, Disallow routes.
 Kinds: js_endpoint, api_base, html_comment, sourcemap, secret_candidate, txt_token,
+spf_include, disallowed_path, and the passive leaks csp_host, cors_origin, cookie_domain,
+proxy_header, preconnect, form_action, redirect_target, security_header_absent.
+Everything feeds interest and open_questions. Leak kinds read headers and markup already
+fetched: they cost zero packets.
 spf_include, disallowed_path. Everything feeds interest and open_questions.
 
 ## §9 Source hardening
