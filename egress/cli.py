@@ -7,6 +7,7 @@ stable §5.x exit code. argparse owns usage errors (exit 2) and --help (exit 0).
 import argparse
 import json
 import os
+import subprocess
 import sys
 
 import egress.app as app
@@ -21,7 +22,32 @@ EXIT_CODES = {
     "E_NO_REPORT": 6,
     "E_PARTITION": 7,
     "E_OBSERVE_WINDOW": 8,
+    "E_PANIC": 1,
 }
+
+
+SHELL_TIMEOUT_S = 20
+
+
+def _shell(argv):
+    """Run a local command and return its stdout; a missing binary is empty."""
+    try:
+        done = subprocess.run(
+            argv, capture_output=True, text=True, timeout=SHELL_TIMEOUT_S
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout or ""
+
+
+def _reads_runner():
+    """The OBSERVE_HOST batch goes through sh (SPEC 12)."""
+    return lambda script: _shell(["sh", "-c", script])
+
+
+def _tool_runner():
+    """gau and waybackurls are invoked by CLI, never bundled (SPEC 25)."""
+    return lambda name, domain: _shell([name, domain])
 
 
 def _http_url(value):
@@ -67,6 +93,12 @@ def _parser():
         "--profile", choices=("cloud", "onprem_ngfw"), default="onprem_ngfw"
     )
     parser.add_argument("--transport", choices=("fake", "real"), default="real")
+    parser.add_argument(
+        "--no-sources",
+        dest="sources",
+        action="store_false",
+        help="skip crt.sh, Wayback, GitHub, gau and waybackurls",
+    )
     parser.add_argument("--ref", default=None)
     return parser
 
@@ -90,6 +122,7 @@ def _payload(result):
 
 def main(argv=None):
     args = _parser().parse_args(argv)
+    machine = None
     try:
         machine = Machine(
             confirm=args.confirm,
@@ -103,6 +136,7 @@ def main(argv=None):
         # configuration, set after construction and therefore outside the panic
         # snapshot: reverting the machine must not drop them.
         machine.profile = args.profile
+        machine.budget_given = args.budget is not None
         machine.engagement_ref = args.ref
         transport = app.load_transport(args.transport, iface=machine.iface)
         result = app.run(
@@ -112,11 +146,21 @@ def main(argv=None):
             fmt=args.fmt,
             color=args.color,
             brief=args.brief,
+            engagement=args.ref,
+            reads=_reads_runner(),
+            sources_transport=transport if args.sources else None,
+            executor=_tool_runner() if args.sources else None,
         )
     except EgressError as exc:
+        if machine is None:
+            return _fail(exc.code, exc)
+        machine.panic()
         return _fail(exc.code, exc)
     except Exception as exc:  # noqa: BLE001 - unclassified errors map to exit 1
-        return _fail("E_GENERIC", exc)
+        if machine is None:
+            return _fail("E_GENERIC", exc)
+        machine.panic()
+        return _fail("E_PANIC", exc)
 
     sys.stdout.write(_payload(result))
     return 0

@@ -56,7 +56,7 @@ Hypothesis = TypedDict(
         "requires": list,
         "order": int,
         "status": str,
-        "razonamiento": Reasoning,
+        "reasoning": Reasoning,
         "tier": str,
         "why_unverified": NotRequired[str],  # SPEC §16: candidate only
         "promote_if": NotRequired[str],      # SPEC §16: candidate only

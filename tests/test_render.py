@@ -179,3 +179,14 @@ def test_long_command_is_intact():
     r = render([{"id": "m1", "has_direct_observation": True, "interest": 0, "command": cmd}],
                [], fmt="md")
     assert cmd in r.text
+
+
+def test_the_legend_explains_the_marker_and_v1():
+    r = render([], [], fmt="md", header={})
+    assert "legend:" in r.text
+    assert "not mean reachable" in r.text
+
+
+def test_json_carries_the_legend():
+    r = render([], [], fmt="json", header={})
+    assert "not mean reachable" in r.data["legend"]

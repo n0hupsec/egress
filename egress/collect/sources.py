@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from egress.analyze.extract import _host_kind
+from egress.collect import transport as transport_mod
 
 CRT_URL = "https://crt.sh/?q=%25.{domain}&output=json"
 CDX_URL = (
@@ -49,7 +50,7 @@ def _json(transport, url, label, harvest):
     try:
         response = transport(url)
         return json.loads(response.body)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, transport_mod.TransportError) as exc:
         harvest.notes.append(f"{label}: {exc}")
         return None
 

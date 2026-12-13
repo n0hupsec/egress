@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
@@ -43,6 +44,7 @@ def _fake_transport():
 
 def _run_cli(argv):
     argv = list(argv) + ([] if "--transport" in argv else ["--transport", "fake"])
+    argv += [] if "--no-sources" in argv else ["--no-sources"]
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
         code = cli.main(argv)
@@ -179,6 +181,7 @@ def test_exit_5_select_empty(monkeypatch):
             return []
 
     monkeypatch.setattr(app, "load_transport", lambda name, iface=None: EmptyTransport())
+    monkeypatch.setattr(cli, "_reads_runner", lambda: (lambda script: ""))
     code, out, err = _run_cli([URL])
     assert code == 5
     assert out == ""
@@ -239,7 +242,7 @@ def test_unclassified_error_is_exit_1_without_traceback(monkeypatch):
     code, out, err = _run_cli([URL])
     assert code == 1
     assert out == ""
-    _one_line_error(err, "E_GENERIC")
+    _one_line_error(err, "E_PANIC")
 
 
 
@@ -332,7 +335,7 @@ def test_thin_main_and_low_confidence_warnings_both_appear():
     assert "main list thin, review candidates" in warnings
     total = len(data["main"]) + len(data["candidates"])
     if total and len(data["main"]) / total < 0.3:
-        assert warnings == ["main list thin, review candidates", "low-confidence run"]
+        assert warnings[1].startswith("low-confidence run")
     else:
         assert warnings == ["main list thin, review candidates"]
 
@@ -384,3 +387,114 @@ def test_high_honeypot_scales_p_and_caps_veracity_at_v2(monkeypatch):
             assert row["p"][key] == pytest.approx(raw[row["id"]]["p"][key] * 0.5)
     for row in data["main"] + data["candidates"]:
         assert RANKS[row["veracity"]] <= RANKS["V2"]
+
+
+# --- wiring: the collaborators app.run needs are actually passed -----------
+def test_main_wires_reads_engagement_and_sources(monkeypatch):
+    seen = {}
+
+    class Result:
+        fmt = "md"
+        text = "ok"
+        data = {}
+
+    def fake_run(url, **kwargs):
+        seen.update(kwargs)
+        seen["url"] = url
+        return Result()
+
+    monkeypatch.setattr(cli.app, "run", fake_run)
+    code = cli.main([URL, "--ref", "ENG-1", "--transport", "fake"])
+    assert code == 0
+    assert seen["engagement"] == "ENG-1"
+    assert callable(seen["reads"])
+    assert seen["sources_transport"] is not None
+    assert callable(seen["executor"])
+
+
+def test_no_sources_drops_the_harvest(monkeypatch):
+    seen = {}
+
+    class Result:
+        fmt = "md"
+        text = "ok"
+        data = {}
+
+    def fake_run(url, **kwargs):
+        seen.update(kwargs)
+        return Result()
+
+    monkeypatch.setattr(cli.app, "run", fake_run)
+    code = cli.main([URL, "--no-sources", "--transport", "fake"])
+    assert code == 0
+    assert seen["sources_transport"] is None
+    assert seen["executor"] is None
+
+
+def test_a_missing_shell_degrades_to_empty_output(monkeypatch):
+    def boom(*a, **k):
+        raise FileNotFoundError("no sh")
+
+    monkeypatch.setattr(subprocess, "run", boom)
+    assert cli._shell(["sh", "-c", "true"]) == ""
+
+
+def test_candidates_do_not_share_one_why_unverified():
+    data = _json([URL, "--format", "json"])
+    reasons = [c["why_unverified"] for c in data["candidates"]]
+    assert len(set(reasons)) > 1
+
+def test_a_failure_after_start_panics_and_keeps_exit_1(monkeypatch):
+    def boom(*a, **k):
+        raise ValueError("boom")
+
+    monkeypatch.setattr(app, "run", boom)
+    code, out, err = _run_cli([URL])
+    assert code == 1
+    assert "E_PANIC" in err
+
+
+def test_a_failure_before_start_keeps_its_own_code(monkeypatch):
+    from egress.errors import E_NOT_ROOT
+
+    def boom(*a, **k):
+        raise E_NOT_ROOT("no root")
+
+    monkeypatch.setattr("egress.state.guards.ensure_runtime", boom)
+    code, out, err = _run_cli([URL])
+    assert code == 3
+    assert "E_PANIC" not in err
+
+
+def test_a_panic_lands_in_the_timeline_and_closes(monkeypatch):
+    created = []
+    real = cli.Machine
+
+    def factory(*a, **k):
+        machine = real(*a, **k)
+        created.append(machine)
+        return machine
+
+    def boom(*a, **k):
+        raise ValueError("boom")
+
+    monkeypatch.setattr(cli, "Machine", factory)
+    monkeypatch.setattr(app, "run", boom)
+    _run_cli([URL])
+    assert created and created[0].panicked is True
+    assert created[0].closed is True
+    assert created[0].timeline[-1][0] == "PANIC"
+
+
+def test_topology_a_needs_a_real_signal_not_a_class_a_row(monkeypatch):
+    monkeypatch.setattr("egress.infer.topology_signals.a_signals", lambda batch: [])
+    data = _json([URL, "--format", "json"])
+    assert data["header"]["topology"] != "A"
+    assert "A" not in data["header"]["branches"]
+
+
+def test_topology_a_appears_with_a_real_signal(monkeypatch):
+    monkeypatch.setattr("egress.infer.topology_signals.a_signals", lambda batch: ["rfc1918"])
+    data = _json([URL, "--format", "json"])
+    assert data["header"]["topology"] == "A"
+    assert data["header"]["branches"] == ["A"]

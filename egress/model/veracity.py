@@ -40,7 +40,7 @@ def compute_veracity(
         "refuted": refuted,
     }
     counted = [o for o in obs if o.ruled_out]
-    score = sum(WEIGHTS[o.weight] for o in counted)
+    score = sum(WEIGHTS.get(o.weight, WEIGHTS["supporting"]) for o in counted)
 
     if refuted:
         return Veracity("V0", score, ["refuted"], inputs)

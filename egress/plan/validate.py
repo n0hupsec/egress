@@ -54,13 +54,13 @@ def validate_hypothesis(h: dict) -> None:
         if h.get("promote_if"):
             raise ValidationError("promote_if", "not allowed in tier 'main'")
 
-    r = h.get("razonamiento")
+    r = h.get("reasoning")
     if r is None:
         return
     for entry in r.get("observed") or []:
         if not isinstance(entry, dict) or entry.get("kind") != "fact":
-            raise ValidationError("razonamiento.observed", "entries must be kind 'fact'")
+            raise ValidationError("reasoning.observed", "entries must be kind 'fact'")
     if r.get("inference") and _blank(r.get("bridging_assumption")):
         raise ValidationError(
-            "razonamiento.bridging_assumption", "inference requires a bridging assumption"
+            "reasoning.bridging_assumption", "inference requires a bridging assumption"
         )

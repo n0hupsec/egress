@@ -38,9 +38,12 @@ def forensic(packets: int, budget_total: float) -> str:
     """Packet band against the budget: never a duration."""
     packets = int(packets or 0)
     budget_total = float(budget_total or 0)
-    if packets <= budget_total / 2:
+    if budget_total <= 0:
+        return ">=10%" if packets else "<5%"
+    ratio = packets / budget_total
+    if ratio < 0.05:
         return "<5%"
-    if packets <= budget_total:
+    if ratio < 0.10:
         return "<10%"
     return ">=10%"
 
@@ -49,14 +52,32 @@ def _branches(topology) -> list:
     return list(getattr(topology, "branches", ()) or ())
 
 
-def _warnings(main: list, candidates: list) -> list:
-    """Both §3 warnings, independent, in a fixed order."""
+def _why(machine, main):
+    """The most likely cause, from what the run actually did."""
+    if not int(getattr(machine, "packets", 0) or 0):
+        return "; no packet was sent"
+    if main and all(isinstance(item, dict) and item.get("heuristic_only") for item in main):
+        return "; no direct observation"
+    used = int(getattr(machine, "budget_used", 0) or 0)
+    total = float(getattr(machine, "budget_total", 0) or 0)
+    if total and used >= total:
+        return "; budget exhausted"
+    return ""
+
+
+def _warnings(main: list, candidates: list, machine=None) -> list:
+    """Both §3 warnings, independent, in a fixed order, each with its cause."""
     warnings = []
     if candidates and len(main) < SHORT_MAIN_MIN:
         warnings.append(SHORT_MAIN_WARNING)
     total = len(main) + len(candidates)
     if total and len(main) / total < LOW_CONFIDENCE_RATIO:
-        warnings.append(LOW_CONFIDENCE_WARNING)
+        share = int(len(main) / total * 100)
+        limit = int(LOW_CONFIDENCE_RATIO * 100)
+        warnings.append(
+            f"{LOW_CONFIDENCE_WARNING}: {len(main)} of {total} in MAIN ({share}% < {limit}%)"
+            + _why(machine, main)
+        )
     return warnings
 
 
@@ -65,16 +86,17 @@ def build_header(machine, target, ip, topology, honeypot, engagement, *,
     """The §24 header. main and candidates are the real lists, not labels."""
     main = list(main)
     candidates = list(candidates)
-    budget_total = float(getattr(machine, "budget", 0) or 0)
+    budget_total = float(getattr(machine, "budget_total", None) or getattr(machine, "budget", 0) or 0)
     if budget_total.is_integer():
         budget_total = int(budget_total)
     packets = int(getattr(machine, "packets", 0) or 0)
     spent = int(getattr(machine, "spent", 0) or 0)
+    admitted = getattr(machine, "admitted", None)
     return {
         "target": str(target),
         "ip": str(ip),
         "profile": str(getattr(machine, "profile", "")),
-        "budget_used": spent,
+        "budget_used": spent if admitted is None else int(admitted),
         "budget_total": budget_total,
         "packets": packets,
         "forensic": forensic(packets, budget_total),
@@ -83,6 +105,6 @@ def build_header(machine, target, ip, topology, honeypot, engagement, *,
         "honeypot": getattr(honeypot, "level", honeypot),
         "timestamp": iso_z(machine.clock()),
         "engagement": engagement,
-        "warnings": _warnings(main, candidates)
+        "warnings": _warnings(main, candidates, machine)
         + [f"degraded: {item}" for item in degraded],
     }

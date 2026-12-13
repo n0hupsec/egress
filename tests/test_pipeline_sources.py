@@ -84,8 +84,10 @@ def test_without_sources_no_extra_calls():
 def test_a_secret_command_is_runnable():
     from egress.analyze.extract import Finding
 
-    raw = pipeline.raw_hypotheses([Finding("secret_candidate", "abc123", "u")], "10.0.0.1")[0]
-    assert raw["command"].startswith("grep -ro 'abc123' .")
+    raw = pipeline.raw_hypotheses(
+        [Finding("secret_candidate", "abc123", "u")], "10.0.0.1", platform="posix"
+    )[0]
+    assert raw["command"].startswith("grep -ro abc123 .")
 
 
 def test_the_same_value_keeps_the_richer_kind():
@@ -97,3 +99,63 @@ def test_the_same_value_keeps_the_richer_kind():
     ]
     raws = pipeline.raw_hypotheses(findings, "10.0.0.1")
     assert [raw["kind"] for raw in raws] == ["disallowed_path"]
+
+
+def test_windows_commands_are_executable_in_powershell():
+    from egress.analyze.extract import Finding
+
+    raw = pipeline.raw_hypotheses(
+        [Finding("secret_candidate", "abc123", "u")], "10.0.0.1", platform="windows"
+    )[0]
+    assert raw["command"].startswith("Get-ChildItem -Recurse -File | Select-String")
+
+
+def test_a_hostname_is_resolved_with_the_right_tool_per_platform():
+    from egress.analyze.extract import Finding
+
+    posix = pipeline.raw_hypotheses(
+        [Finding("internal_hostname", "db01", "u")], "10.0.0.1", platform="posix"
+    )[0]
+    windows = pipeline.raw_hypotheses(
+        [Finding("internal_hostname", "db01", "u")], "10.0.0.1", platform="windows"
+    )[0]
+    assert posix["command"] == "getent hosts db01"
+    assert windows["command"].startswith("Resolve-DnsName -Name 'db01'")
+
+
+def test_a_single_quote_survives_on_windows():
+    from egress.analyze.extract import Finding
+
+    raw = pipeline.raw_hypotheses(
+        [Finding("secret_candidate", "it's", "u")], "10.0.0.1", platform="windows"
+    )[0]
+    assert "'it''s'" in raw["command"]
+
+
+def test_a_dns_hypothesis_is_not_judged_by_http_codes():
+    from egress.analyze.extract import Finding
+
+    raw = pipeline.raw_hypotheses(
+        [Finding("internal_hostname", "db01", "u")], "10.0.0.1", platform="posix"
+    )[0]
+    change = raw["what_would_change_it"]
+    assert "404" not in change["downgrade"]
+    assert "resolve" in change["downgrade"]
+
+
+def test_a_secret_hypothesis_is_judged_by_the_served_tree():
+    from egress.analyze.extract import Finding
+
+    raw = pipeline.raw_hypotheses(
+        [Finding("secret_candidate", "abc123", "u")], "10.0.0.1", platform="posix"
+    )[0]
+    assert "served tree" in raw["what_would_change_it"]["upgrade"]
+
+
+def test_an_endpoint_still_uses_the_http_code():
+    from egress.analyze.extract import Finding
+
+    raw = pipeline.raw_hypotheses(
+        [Finding("js_endpoint", "/app.js", "u")], "10.0.0.1", platform="posix"
+    )[0]
+    assert "404" in raw["what_would_change_it"]["downgrade"]
