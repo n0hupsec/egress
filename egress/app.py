@@ -180,6 +180,31 @@ def _interest(raw, honeypot):
     return compute_interest(_interest_inputs(raw, honeypot))
 
 
+def _why_unverified(raw, observation):
+    """SPEC §16: the concrete reason this row is a candidate, with its value."""
+    if raw.get("why_unverified"):
+        return str(raw["why_unverified"])
+    seen = raw.get("observation") or observation.kind
+    if raw.get("heuristic_only") and not raw.get("has_direct_observation"):
+        return f"heuristic only, never checked from the lab: {seen}"
+    if not raw.get("has_direct_observation"):
+        return f"no direct observation yet: {seen}"
+    pending = int(raw.get("alternatives_unresolved", 0) or 0)
+    if pending:
+        return f"{pending} alternative(s) still unresolved for {seen}"
+    return f"no signal and low interest: {seen}"
+
+
+def _promote_if(raw):
+    """SPEC §16: the exact check that would move the row up, per kind."""
+    change = raw.get("what_would_change_it") or {}
+    return str(
+        raw.get("promote_if")
+        or change.get("upgrade")
+        or "a direct observation confirms the hypothesis"
+    )
+
+
 def _hypothesis(raw, observation, ip, index, stamp, honeypot):
     """Build one complete §16 hypothesis from one observation."""
     eligible = _main_eligible(raw)
@@ -241,13 +266,8 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot):
         "kind": observation.kind,
     }
     if not eligible:
-        hypothesis["why_unverified"] = str(
-            raw.get("why_unverified")
-            or "no direct observation with every alternative ruled out"
-        )
-        hypothesis["promote_if"] = str(
-            raw.get("promote_if") or "a direct observation confirms the hypothesis"
-        )
+        hypothesis["why_unverified"] = _why_unverified(raw, observation)
+        hypothesis["promote_if"] = _promote_if(raw)
     return hypothesis
 
 
@@ -315,7 +335,6 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         except (ValidationError, KeyError, TypeError):
             # One bad row must not cost the report for every other row.
             hypothesis["tier"] = "candidate"
-            hypothesis["why_unverified"] = "failed validation"
             hypothesis["why_unverified"] = "failed validation"
             hypothesis["promote_if"] = (
                 "a direct observation once the row validates"
