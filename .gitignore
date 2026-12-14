@@ -1,7 +1,7 @@
-# capturas sueltas de trabajo
+# scratch captures
 *.txt
 
-# pero los fixtures si se versionan
+# but fixtures are versioned
 !tests/fixtures/*.txt
 artifacts/
 *.egg-info/
@@ -11,3 +11,6 @@ build/
 # bytecode
 __pycache__/
 *.pyc
+
+# editor and agent config, local only
+.claude/

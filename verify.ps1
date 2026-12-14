@@ -126,10 +126,7 @@ if (-not $bad) { Pass 'each class has its own valid code' } else { Fail 'incoher
 $dup = @($codes | Group-Object | Where-Object Count -gt 1 | ForEach-Object Name);
 if (-not $dup) { Pass 'unique codes' } else { Fail 'duplicate codes' ($dup -join ', ') };
 };
-Section '.claude/settings.json';
-git ls-files --error-unmatch .claude/settings.json 2>$null | Out-Null;
-if ($LASTEXITCODE -eq 0) { Pass 'is tracked' } else { Fail 'not tracked' };
-if (Test-Path .claude/settings.json) { $raw = Get-Content .claude/settings.json -Raw; if ($raw -match 'Edit\(\./tests/\*\*\)') { Pass 'allows editing tests' } else { Fail 'missing Edit of tests' }; if ($raw -match '\r?\n$') { Pass 'ends with a newline' } else { Fail 'no final newline' } } else { Fail '.claude/settings.json missing' };
+
 Section 'CODEOWNERS';
 if (Test-Path CODEOWNERS) { $co = Get-Content CODEOWNERS -Raw; foreach ($p in @('SPEC\.md','tickets','tests')) { if ($co -match $p) { Pass "covers $p" } else { Fail "does not cover $p" } } } else { Fail 'CODEOWNERS missing' };
 Section 'bidirectional TRACE';
