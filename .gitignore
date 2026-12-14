@@ -7,3 +7,7 @@ artifacts/
 *.egg-info/
 .venv*/
 build/
+
+# bytecode
+__pycache__/
+*.pyc

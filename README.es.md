@@ -105,11 +105,7 @@ sin defender.
 
 ## Una ejecución real
 
-`lab/` monta un laboratorio de dos hosts en una máquina: una página de DMZ que
-filtra un host interno en un comentario y en una constante JS, y escuchas en el
-lado interno. Se lanza con `sudo bash lab/dmz_demo.sh` desde la raíz del repo.
-La transcripción completa está en
-[`lab/demo-output.txt`](lab/demo-output.txt); esto es el principio:
+`lab/` monta un laboratorio de dos hosts en una máquina: una página de DMZ que filtra un host interno en un comentario y en una constante JS, y escuchas en el lado interno. Se lanza con `sudo bash lab/dmz_demo.sh` desde la raíz del repo; el demo escribe en stdout. Esta es la forma de la salida:
 ```
 [!] degraded: /.git/HEAD: status 404
 [!] degraded: /.env: status 404

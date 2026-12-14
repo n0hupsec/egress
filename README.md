@@ -108,10 +108,7 @@ thirty undefended ones.
 
 ## A real run
 
-`lab/` builds a two-host lab on one machine: a DMZ page that leaks an internal
-host in a comment and a JS constant, and listeners on the internal side. Run
-`sudo bash lab/dmz_demo.sh` from the repo root. The full transcript is in
-[`lab/demo-output.txt`](lab/demo-output.txt); this is the top of it:
+`lab/` builds a two-host lab on one machine: a DMZ page that leaks an internal host in a comment and a JS constant, and listeners on the internal side. Run `sudo bash lab/dmz_demo.sh` from the repo root; the demo prints to stdout. This is the shape of the output:
 
 ```
 [!] degraded: /.git/HEAD: status 404

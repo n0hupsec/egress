@@ -272,7 +272,7 @@ def test_an_external_api_is_kept_and_a_doc_link_is_not():
     assert found == ["https://dog.ceo/api/breeds/image/random"]
 
 
-def test_a_regex_literal_is_not_a_path():
+def test_a_regex_literal_with_flags_is_not_a_path():
     text = "x.replace(/_/g, 'y'); if(/.test(a)) z(/%NS%/g)"
     assert extract.js_endpoints(text) == []
 
