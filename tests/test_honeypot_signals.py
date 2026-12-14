@@ -94,3 +94,9 @@ def test_signals_are_added_before_computing_the_level(monkeypatch):
     machine.has_route = True
     app.run(BASE, machine=machine, transport=lambda url: pages.get(url, Response(url, 404, {}, "")), fmt="json", color=False)
     assert seen["signals"]
+
+
+def test_derive_can_reach_high():
+    recon = _recon(_page(SAME), _page(SAME), _page(SAME))
+    signals = honeypot_signals.derive(recon, [SimpleNamespace(name=None)])
+    assert app.compute_honeypot(signals).level == "high"

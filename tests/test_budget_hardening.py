@@ -25,8 +25,11 @@ def test_confirm_keeps_the_unknown_role_at_six():
 
 
 def test_confirm_still_honours_the_hard_cap():
-    budget = Budget(_profile(), confirm=True, hard_cap=12)
-    assert budget.total("unknown") == 6
+    budget = Budget(_profile(), confirm=True, hard_cap=4)
+    assert budget.total("db") == 4
+    for index in range(20):
+        budget.admit(float(index) * 1000.0, "db")
+    assert budget.used == 4
 
 
 def test_negatives_throttle_after_eight():
