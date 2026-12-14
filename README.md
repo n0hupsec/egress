@@ -46,6 +46,12 @@ external script has an integrity hash, whether an https page still pulls http
 resources, and what `WWW-Authenticate` asks for. A disclosed version is matched
 against `data/cves.json`, curated, dated and offline, so no lookup leaves the box.
 
+Administration paths and injection candidates come from that same cached page: a
+curated list of panel routes (`/admin`, `/phpmyadmin`, `/manager`, `/console`) is
+reported as an endpoint on the target origin, and any form with a named input or any
+URL literal carrying a query parameter is listed as a candidate for manual testing.
+No payload is ever sent.
+
 Two checks do knock, once each and only when they apply: whether the http URL
 redirects to https, and whether a parameter makes the server fetch a URL handed
 to it.
@@ -158,9 +164,15 @@ Probing is the only thing that touches the target, so it is capped twice.
 | Window | 60 s | 60 s |
 
 A high honeypot signal multiplies the packet budget by 0.6 and caps the
-crossing at V2. `--budget N` lowers the run ceiling and is a hard cap: the
-engine is handed what is left, not the total. Budget zero at PROBE jumps to
-SELECT instead of aborting.
+crossing at V2. `--budget N` is a hard ceiling over every directed packet: routes,
+posture checks and gambles all count against it, and the engine is handed what is
+left, not the total. The passive phase keeps its own counter and never eats the
+directed allowance. Budget zero at PROBE jumps to SELECT instead of aborting.
+
+The header publishes the footprint in graduated bands of every packet the target saw
+(passive, directed and port connects) against that ceiling: `<5%`, `<10%`, `<25%`,
+`<50%`, `<75%`, `<100%` or `100%`. It answers one question: how much of a trace the
+run leaves for a forensic analyst to reconstruct.
 
 The numbers are a starting point chosen for a quiet assessment, not a
 measurement. They live in `data/opsec.yaml` and are meant to be edited per

@@ -47,6 +47,8 @@ integridad, si una página https sigue tirando de recursos http, y qué pide
 WWW-Authenticate. Una versión revelada se cruza con data/cves.json, curado, fechado
 y offline, así que ninguna consulta sale de la máquina.
 
+Las rutas de administración y los candidatos a inyección salen de esa misma página en caché: una lista curada de paneles (`/admin`, `/phpmyadmin`, `/manager`, `/console`) se publica como endpoint en el origen del objetivo, y cualquier formulario con un campo con nombre o cualquier URL literal con parámetros se lista como candidato a prueba manual. No se envía ningún payload.
+
 Dos comprobaciones sí llaman, una vez cada una y solo si aplican: si la URL http
 redirige a https, y si un parámetro hace que el servidor busque una URL que se le
 entrega.
@@ -154,9 +156,15 @@ El sondeo es lo único que toca el objetivo, así que está topado dos veces.
 | Ventana | 60 s | 60 s |
 
 Una señal alta de honeypot multiplica el presupuesto por 0,6 y topa el cruce en
-V2. `--budget N` baja el techo de la ejecución y es un tope duro: al motor se le
-pasa lo que queda, no el total. Presupuesto cero en PROBE salta a SELECT en vez
-de abortar.
+V2. `--budget N` es un techo duro sobre cada paquete dirigido: rutas, postura y
+gambas cuentan contra él, y al motor se le pasa lo que queda, no el total. La
+fase pasiva lleva su propio contador y nunca se come el margen dirigido. Presupuesto
+cero en PROBE salta a SELECT en vez de abortar.
+
+La cabecera publica la huella en escalones de todos los paquetes que vio el objetivo
+(pasivos, dirigidos y conexiones de puerto) contra ese techo: `<5%`, `<10%`, `<25%`,
+`<50%`, `<75%`, `<100%` o `100%`. Responde a una pregunta: cuánto rastro deja la
+ejecución para que un forense la reconstruya.
 
 Las cifras son un punto de partida elegido para una evaluación silenciosa, no
 una medición. Viven en `data/opsec.yaml` y están para editarlas por encargo.
