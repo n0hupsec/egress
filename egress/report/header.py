@@ -68,8 +68,11 @@ def _why(machine, main):
         return "; no packet was sent"
     if main and all(isinstance(item, dict) and item.get("heuristic_only") for item in main):
         return "; no direct observation"
-    used = int(getattr(machine, "budget_used", 0) or 0)
-    total = float(getattr(machine, "budget_total", 0) or 0)
+    used = int(getattr(machine, "spent", 0) or 0)
+    try:
+        total = float(getattr(machine, "budget_total", 0) or 0)
+    except (TypeError, ValueError):
+        total = 0.0
     if total and used >= total:
         return "; budget exhausted"
     return ""
