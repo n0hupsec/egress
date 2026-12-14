@@ -11,3 +11,4 @@ build/
 # bytecode
 __pycache__/
 *.pyc
+dist/

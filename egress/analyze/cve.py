@@ -3,9 +3,8 @@ import json
 import re
 from functools import lru_cache
 from importlib.resources import files
-from pathlib import Path
 
-DATA = Path(str(files("egress") / "data" / "cves.json"))
+DATA = files("egress") / "data" / "cves.json"
 BANNER_RE = re.compile(
     r"^[a-z0-9-]+:\s*(?P<product>[A-Za-z][A-Za-z0-9._-]*)/(?P<version>[0-9][0-9A-Za-z._-]*)"
 )
@@ -13,9 +12,10 @@ BANNER_RE = re.compile(
 
 @lru_cache(maxsize=1)
 def _table():
-    if not DATA.is_file():
+    try:
+        raw = json.loads(DATA.read_text(encoding="utf-8")) or {}
+    except (FileNotFoundError, OSError, AttributeError):
         return ()
-    raw = json.loads(DATA.read_text(encoding="utf-8")) or {}
     return tuple(raw.get("entries") or ())
 
 
