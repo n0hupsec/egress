@@ -52,6 +52,7 @@ A row leaves this file only with its test green.
 - The thin-main warning read budget counters the machine does not keep - `296d897`.
 - The interest inputs never carried path_depth, so deep paths never scored - `c692bc7`.
 - Route refutations looked the observation up by id instead of by position - `c692bc7`.
+- The CVE table went empty when the package was imported from a wheel: the resource was turned into a path - `6a0c4b5`.
 
 ## False positives
 - The interest inputs omit intel, external, blast_radius and honeypot: those are set by the run, not by the finding.
