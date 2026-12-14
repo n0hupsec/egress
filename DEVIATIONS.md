@@ -50,8 +50,11 @@ A row leaves this file only with its test green.
 - THIRD-PARTY.md described an optional module as a binary, in Spanish - `93980d1`.
 - The local agent config lived in the repository - `2e38d18`.
 - The thin-main warning read budget counters the machine does not keep - `296d897`.
+- The interest inputs never carried path_depth, so deep paths never scored - `c692bc7`.
+- Route refutations looked the observation up by id instead of by position - `c692bc7`.
 
 ## False positives
+- The interest inputs omit intel, external, blast_radius and honeypot: those are set by the run, not by the finding.
 - `POSTURE_BUDGET` ignores `--budget`: the directed posture checks keep their own two packets, like the gambles (SPEC 14).
 
 - `_interest` does not discard `target`: it applies it.
