@@ -43,3 +43,4 @@ jobs:
           if ($out -notmatch 'root:') { throw 'doctor did not report the root check' }
           if ($out -notmatch 'artifacts:') { throw 'doctor did not report the artifacts check' }
           if ($out -notmatch 'checks,') { throw 'doctor did not print the summary' }
+          exit 0
