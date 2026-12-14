@@ -93,3 +93,9 @@ def test_a_csp_header_becomes_a_finding(monkeypatch):
     stages = pipeline.collect("https://dmz.example/", transport)
     assert ("csp_host", "api.corp.example") in [(f.kind, f.value) for f in stages.findings]
 
+
+
+def test_the_second_cookie_domain_is_not_lost():
+    page = _page({"Set-Cookie": "a=1; Domain=.one.example, b=2; Domain=.two.example"})
+    found = [value for kind, value in leaks(page) if kind == "cookie_domain"]
+    assert found == ["one.example", "two.example"]

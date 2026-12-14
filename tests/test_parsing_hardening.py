@@ -33,15 +33,15 @@ def test_empty_observation_is_unknown_not_confirmed():
 
 
 # --- X2: comment text is interpolated into a shell command -----------------
-def test_comment_text_is_shell_quoted():
+def test_a_comment_with_a_path_becomes_a_command():
     findings = [
         finding
-        for finding in extract.analyze("<!-- TODO: rebuild cache -->")
+        for finding in extract.analyze("<!-- TODO: rebuild /cache/x -->")
         if finding.kind == "html_comment"
     ]
     assert findings
     command = raw_hypotheses(findings, "10.0.0.1", platform="posix")[0]["command"]
-    assert command == "curl -s 'TODO: rebuild cache'"
+    assert "/cache/x" in command
 
 
 
@@ -218,3 +218,8 @@ def test_absolute_and_relative_same_path_are_one_row():
     text = '<a href="/admin">x</a><loc>https://dmz.example/admin</loc>'
     values = [f.value for f in extract.analyze(text) if f.kind == "js_endpoint"]
     assert len(values) == 1
+
+
+def test_a_comment_without_a_path_is_not_a_row():
+    findings = extract.analyze("<!-- TODO: rebuild cache -->")
+    assert [f for f in findings if f.kind == "html_comment"] == []

@@ -92,7 +92,16 @@ def _parser():
     parser.add_argument("--format", dest="fmt", choices=("md", "json"), default="md")
     parser.add_argument("--no-color", dest="color", action="store_false")
     parser.add_argument("--brief", action="store_true", help="compact report")
-    parser.add_argument("--budget", type=_budget, default=10)
+    parser.add_argument("--budget", type=_budget, default=None)
+    parser.add_argument(
+        "--scope", default="", help="hosts, dot-suffixes or CIDRs the engagement allows"
+    )
+    parser.add_argument(
+        "--listen", default="", help="ADDR:PORT to receive the SSRF callback"
+    )
+    parser.add_argument(
+        "--internal", default="", help="ADDR[:PORT] to time from the target"
+    )
     parser.add_argument(
         "--profile", choices=("cloud", "onprem_ngfw"), default="onprem_ngfw"
     )
@@ -103,7 +112,7 @@ def _parser():
         action="store_false",
         help="skip crt.sh, Wayback, GitHub, gau and waybackurls",
     )
-    parser.add_argument("--ref", default=None)
+    parser.add_argument("--ref", "--engagement", dest="ref", default=None)
     return parser
 
 
@@ -111,8 +120,13 @@ def _one_line(text):
     return " ".join(str(text).splitlines())
 
 
-def _fail(code, exc):
-    sys.stderr.write(f"{code}: {_one_line(exc)}\n")
+def _fail(code, exc, machine=None):
+    line = f"{code}: {_one_line(exc)}"
+    if machine is not None:
+        sent = int(getattr(machine, "packets", 0) or 0)
+        asked = int(getattr(machine, "requests_passive", 0) or 0) + int(getattr(machine, "requests_directed", 0) or 0)
+        line += f"; {sent} packets, {asked} requests, {len(getattr(machine, 'hosts', ()) or ())} hosts already out"
+    sys.stderr.write(line + "\\n")
     return EXIT_CODES.get(code, 1)
 
 
@@ -131,7 +145,7 @@ def main(argv=None):
         machine = Machine(
             confirm=args.confirm,
             force=args.force,
-            budget=args.budget,
+            budget=10 if args.budget is None else args.budget,
             is_root=_root_flag(),
             syn=args.syn,
             all_ports=args.all,
@@ -141,6 +155,13 @@ def main(argv=None):
         # snapshot: reverting the machine must not drop them.
         machine.profile = args.profile
         machine.budget_given = args.budget is not None
+        from egress.plan import scope as scope_mod
+        machine.scope = scope_mod.parse(args.scope)
+        if args.listen:
+            from egress.collect import listener as listener_mod
+            host, _, port = args.listen.partition(":")
+            machine.listener = listener_mod.Listener(host, int(port or 0)).start()
+        machine.internal = args.internal
         machine.engagement_ref = args.ref
         transport = app.load_transport(args.transport, iface=machine.iface)
         result = app.run(
@@ -158,14 +179,14 @@ def main(argv=None):
         )
     except EgressError as exc:
         if machine is None:
-            return _fail(exc.code, exc)
+            return _fail(exc.code, exc, machine)
         machine.panic()
-        return _fail(exc.code, exc)
+        return _fail(exc.code, exc, machine)
     except Exception as exc:  # noqa: BLE001 - unclassified errors map to exit 1
         if machine is None:
-            return _fail("E_GENERIC", exc)
+            return _fail("E_GENERIC", exc, machine)
         machine.panic()
-        return _fail("E_PANIC", exc)
+        return _fail("E_PANIC", exc, machine)
 
     sys.stdout.write(_payload(result))
     return 0

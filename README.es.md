@@ -164,6 +164,14 @@ de abortar.
 
 Las cifras son un punto de partida elegido para una evaluación silenciosa, no
 una medición. Viven en `data/opsec.yaml` y están para editarlas por encargo.
+## Alcance y prueba del cruce
+
+`--scope` declara lo que permite el encargo: una lista separada por comas de hosts, sufijos con punto y CIDR. Lo que queda fuera no se toca: rutas, postura y gambas se degradan como `out of scope` sin gastar un paquete, y un redirect que aterriza fuera se nombra. Sin `--scope`, todo está en alcance.
+
+`--listen ADDR:PORT` abre un listener en el host de auditoría. El chequeo `ssrf_param` entrega al objetivo `http://ADDR:PORT/<token>` en lugar de un marcador muerto, y solo confirma si ese token vuelve. Es una petición que hizo el propio objetivo: la diferencia entre una reflexión y un cruce. Sin `--listen` el chequeo sigue siendo heurístico y el informe lo dice.
+
+`--internal ADDR:PORT` añade dos peticiones cronometradas por el mismo parámetro, una a la dirección interna y otra a `192.0.2.1` (TEST-NET-1). Los dos tiempos salen en la cabecera como línea `timing:`. No se confirma nada con ellos: una diferencia amplia es evidencia de que el host interno respondió desde el objetivo, y decide el auditor.
+
 ## Códigos de salida
 
 | Código | Significado |

@@ -70,3 +70,15 @@ PARSERS = sorted(name for name in vars(parsers) if name.startswith("parse_"))
 def test_every_parser_rejects_garbage(name):
     with pytest.raises(ValueError):
         getattr(parsers, name)("not a reading")
+
+def test_an_empty_arp_table_is_zero_neighbours_not_garbage():
+    from egress.collect.reads.parsers import parse_neigh
+    header = "IP address       HW type     Flags       HW address            Mask     Device\n"
+    assert parse_neigh(header) == ()
+    assert parse_neigh("") == ()
+
+
+def test_a_truncated_arp_row_is_still_garbage():
+    from egress.collect.reads.parsers import parse_neigh
+    with pytest.raises(ValueError):
+        parse_neigh("10.0.0.1 0x1 0x2\n")

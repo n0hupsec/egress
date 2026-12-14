@@ -6,7 +6,7 @@ from egress.collect.probes import connect as probe
 from egress.plan.budget import Budget, load_profile
 from egress.plan.ports import PortEntry
 
-OPSEC = pathlib.Path(__file__).resolve().parents[1] / "data" / "opsec.yaml"
+OPSEC = pathlib.Path(__file__).resolve().parents[1] / "egress" / "data" / "opsec.yaml"
 
 
 def _budget(**overrides):
@@ -88,3 +88,66 @@ def test_timeout_is_passed_through():
 
     probe.scan(_entries(80), "h", _budget(), connect=connect, timeout=7.5)
     assert seen["timeout"] == 7.5
+
+def test_udp_uses_a_datagram_socket(monkeypatch):
+    import importlib
+
+    connect_mod = importlib.import_module("egress.collect.probes.connect")
+    seen = {}
+
+    class _Sock:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def settimeout(self, value):
+            seen["timeout"] = value
+
+        def connect(self, address):
+            seen["address"] = address
+
+        def send(self, payload):
+            seen["sent"] = payload
+
+        def recv(self, size):
+            return b"\x00"
+
+    def fake_socket(family, kind):
+        seen["kind"] = kind
+        return _Sock()
+
+    monkeypatch.setattr(connect_mod.socket, "socket", fake_socket)
+    connect_mod._connect_udp("10.0.0.1", 500, 1.5)
+    assert seen["kind"] == connect_mod.socket.SOCK_DGRAM
+    assert seen["address"] == ("10.0.0.1", 500)
+    assert seen["timeout"] == 1.5
+
+
+def test_a_silent_udp_port_is_unknown_not_filtered(monkeypatch):
+    import importlib
+
+    connect_mod = importlib.import_module("egress.collect.probes.connect")
+
+    class _Sock:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def settimeout(self, value):
+            pass
+
+        def connect(self, address):
+            pass
+
+        def send(self, payload):
+            pass
+
+        def recv(self, size):
+            raise connect_mod.socket.timeout()
+
+    monkeypatch.setattr(connect_mod.socket, "socket", lambda *a: _Sock())
+    assert connect_mod._status(connect_mod._connect_udp, "h", 500, 1.0, "udp") == "unknown"

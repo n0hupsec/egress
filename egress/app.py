@@ -15,8 +15,10 @@ machine.clock(). Veracity is computed per hypothesis, interest from its explicit
 input dict, the honeypot exactly once over the target, and a "high" honeypot
 scales the probabilities and caps veracity at V2.
 """
-import importlib.util
+import importlib
 import hashlib
+import secrets
+import time
 from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -28,6 +30,7 @@ from egress.collect.probes import connect as probe_connect
 from egress.collect import reads as reads_mod, transport
 from egress.infer import honeypot_signals, topology_signals
 from egress.plan.budget import Budget, load_profile
+from egress.plan.scope import covers
 from egress.infer.topology import classify_topology
 from egress.model.honeypot import compute_honeypot
 from egress.model.hypothesis import Hypothesis
@@ -75,19 +78,12 @@ def _port_role(port):
 def load_transport(name, iface=None):
     """Return the transport named by --transport.
 
-    The fake is a test double living in tests/fixtures; it is loaded lazily so
+    The fake is a test double living in egress/fixtures; it is loaded lazily so
     the package itself never imports the test tree. An unknown name is an
     unclassified runtime failure (exit 1).
     """
     if name == "fake":
-        root = Path(__file__).resolve().parent.parent
-        path = root / "tests" / "fixtures" / "e2e_transport.py"
-        spec = importlib.util.spec_from_file_location("_egress_e2e_transport", path)
-        if spec is None or spec.loader is None:
-            raise RuntimeError(f"cannot load fake transport from {path}")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module.FakeTransport()
+        return importlib.import_module("egress.fixtures.fake").FakeTransport()
     if name == "real":
         return transport.HttpTransport(iface=iface)
     raise RuntimeError(f"unknown transport {name!r}")
@@ -276,6 +272,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot, target=""):
         "signal": raw.get("signal"),
         "kind": observation.kind,
         "url": str(raw.get("url") or ""),
+        "value": str(raw.get("value") or ""),
     }
     if not eligible:
         hypothesis["why_unverified"] = _why_unverified(raw, observation)
@@ -316,7 +313,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         machine._go("CLASSIFY")
         topology = stages.topology
         raws = pipeline.raw_hypotheses(stages.findings, ip)
-        extra.extend(honeypot_signals.derive(stages.recon))
+        extra.extend(honeypot_signals.derive(stages.recon, profile=getattr(machine, "profile", "onprem_ngfw")))
 
     machine.observe_host()
     if reads is not None:
@@ -355,7 +352,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
                 "a direct observation once the row validates"
             )
             hypothesis["heuristic_only"] = True
-    ordered = order_hypotheses(hypotheses)
+    ordered = order_hypotheses([h for h in hypotheses if h.get("veracity") != "V0"])
 
     machine._go("PLAN")
     actions = _actions(ordered, machine)
@@ -382,7 +379,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
     machine.enter_probe(actions)
     if machine.state == "PROBE" and noise != "quiet":
         _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations, degraded, recon)
-        ordered = order_hypotheses(hypotheses)
+        ordered = order_hypotheses([h for h in hypotheses if h.get("veracity") != "V0"])
         guards.ensure_select_viable(ordered, machine.force, detail)
         machine.select(ordered)
 
@@ -453,6 +450,20 @@ def _affects(action, hypotheses, ids):
         return matched
     else:
         return [h["id"] for h in hypotheses if h.get("kind") in _PATH_KINDS]
+def _offscope(url, response, label, degraded, scope=()):
+    """Name a redirect that left the target host or the declared scope."""
+    before = urlsplit(url).hostname or ""
+    landed = getattr(response, "url", "") or ""
+    after = urlsplit(landed).hostname or ""
+    if before and after and after != before:
+        degraded.append(f"{label}: redirect off-scope to {after}")
+        return True
+    if landed and not covers(landed, scope):
+        degraded.append(f"{label}: redirect off-scope to {after or landed}")
+        return True
+    return False
+
+
 def _routes(hypotheses, machine, budget, transport, observations, honeypot, degraded, recon=None):
     """Execute the path hypotheses: a 200 unlike the baseline confirms (SPEC 14)."""
     if transport is None:
@@ -466,6 +477,9 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
         url = hypothesis.get("url")
         if not url or hypothesis.get("kind") not in ROUTE_KINDS:
             continue
+        if not covers(url, getattr(machine, "scope", ())):
+            degraded.append(f"{hypothesis['id']}: out of scope")
+            continue
         admitted, _ = budget.admit(machine.clock(), role)
         if not admitted:
             break
@@ -478,12 +492,26 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
         except Exception as exc:  # noqa: BLE001 - a dead route is not a run failure
             degraded.append(f"{hypothesis['id']}: {type(exc).__name__}")
             continue
+        if _offscope(url, response, hypothesis["id"], degraded, getattr(machine, "scope", ())):
+            continue
         if response.status == 404:
+            matched = next((o for o in observations if getattr(o, "id", None) == hypothesis.get("id")), None)
+            if matched is not None:
+                _regrade(hypothesis, matched, honeypot, refuted=True)
             degraded.append(f"{hypothesis['id']}: status 404")
+            continue
+        if response.status == 401:
+            hits += 1
+            _confirm({"affects": [hypothesis["id"]]}, machine, hypotheses, observations, honeypot)
+            degraded.append(f"{hypothesis['id']}: status 401, exists behind auth")
+            continue
+        if response.status == 403:
+            degraded.append(
+                f"{hypothesis['id']}: status 403, may be a WAF or an ACL"
+            )
             continue
         if response.status >= 500 or not response.body:
             degraded.append(f"{hypothesis['id']}: status {response.status}")
-            continue
             continue
         if response.status == 200 and baseline and _digest(response.body) == baseline:
             degraded.append(f"{hypothesis['id']}: catch-all 200, same body as the baseline")
@@ -491,6 +519,16 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
         hits += 1
         _confirm({"affects": [hypothesis["id"]]}, machine, hypotheses, observations, honeypot)
     return hits
+
+
+def _fetch(transport, url, follow=True):
+    """Call with follow when the transport takes it; doubles may not."""
+    if follow:
+        return transport(url)
+    try:
+        return transport(url, follow=False)
+    except TypeError:
+        return transport(url)
 
 
 def _posture(hypotheses, machine, budget, transport, observations, honeypot, degraded):
@@ -502,11 +540,26 @@ def _posture(hypotheses, machine, budget, transport, observations, honeypot, deg
         url = hypothesis.get("url")
         if kind not in ("https_redirect_absent", "ssrf_param") or not url:
             continue
+        if not covers(url, getattr(machine, "scope", ())):
+            degraded.append(f"{hypothesis['id']}: out of scope")
+            continue
+        token = ""
+        listener = getattr(machine, "listener", None)
+        if kind == "ssrf_param" and listener is not None:
+            token = secrets.token_hex(8)
+            url = url.replace(f"https://{posture.SSRF_MARKER}/x", listener.url(token))
         admitted, _ = budget.admit(machine.clock(), role)
         if not admitted:
             break
         try:
-            response = transport(url)
+            baseline = ""
+            if kind == "ssrf_param":
+                try:
+                    baseline = (_fetch(transport, url.partition("?")[0]).body or "")[:4096]
+                    machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
+                except Exception:  # noqa: BLE001 - a missing baseline only weakens the check
+                    pass
+            response = _fetch(transport, url, follow=kind != "https_redirect_absent")
         except Exception as exc:  # noqa: BLE001 - a dead check is not a run failure
             degraded.append(f"{hypothesis['id']}: {type(exc).__name__}")
             continue
@@ -516,18 +569,47 @@ def _posture(hypotheses, machine, budget, transport, observations, honeypot, deg
         machine.hosts.add(urlsplit(url).hostname or "")
         if kind == "https_redirect_absent":
             held = not posture.redirected_to_https(response)
+        elif token:
+            held = any(token in entry for entry in listener.seen)
         else:
-            held = posture.fetched_the_marker(response)
+            held = posture.ssrf_holds(response, baseline)
         if not held:
-            degraded.append(f"{hypothesis['id']}: the check did not hold")
+            why = "the target did not call back" if token else "the check did not hold"
+            degraded.append(f"{hypothesis['id']}: {why}")
             continue
+        if token and getattr(machine, "internal", ""):
+            _timing_note(machine, transport, url, degraded)
         hits += 1
         _confirm({"affects": [hypothesis["id"]]}, machine, hypotheses, observations, honeypot)
     return hits
 
 
+def _timing_note(machine, transport, url, degraded):
+    """Two fetches through the same parameter: an internal host and a dead one."""
+    internal = getattr(machine, "internal", "")
+    base = url.partition("?next=")[0]
+    times = {}
+    for label, target in (
+        ("internal", f"http://{internal}/"),
+        ("dead", "http://192.0.2.1:9/"),
+    ):
+        start = time.monotonic()
+        try:
+            _fetch(transport, f"{base}?next={target}")
+        except Exception:  # noqa: BLE001 - a slow or dead target is the point
+            pass
+        machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
+        times[label] = time.monotonic() - start
+    degraded.append(
+        f"timing: {internal} answered in {times['internal'] * 1000:.0f} ms, "
+        f"a dead address in {times['dead'] * 1000:.0f} ms"
+    )
+
+
 def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, observations=(), degraded=None, recon=None):
     """Run the confirmed ports through the budget and mark what opened."""
+    if getattr(machine, "scope", ()) and degraded is not None:
+        degraded.append("scope: " + ",".join(machine.scope))
     skipped = [a for a in actions if "port" in a and not a.get("affects")]
     entries = [
         ports.PortEntry(
@@ -557,12 +639,28 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     posture_hits = _posture(
         hypotheses, machine, posture_budget, transport, observations, honeypot, degraded
     )
-    route_hits = _routes(hypotheses, machine, budget, transport, observations, honeypot, degraded, recon)
+    profile = load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud"))
+    route_budget = Budget(
+        replace(profile, burst=0, negatives=0),
+        confirm=machine.confirm,
+        hard_cap=_hard_cap(machine),
+        honeypot=getattr(honeypot, "level", "unknown"),
+    )
+    route_hits = _routes(
+        hypotheses, machine, route_budget, transport, observations, honeypot, degraded, recon
+    )
+    machine.spent += route_budget.used
+    budget = Budget(
+        profile,
+        confirm=machine.confirm,
+        hard_cap=_hard_cap(machine),
+        honeypot=getattr(honeypot, "level", "unknown"),
+    )
     results, _ = probe_connect.scan(
         entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
     )
     machine.spent += budget.used
-    machine.admitted = budget.used
+    machine.admitted = route_budget.used + budget.used
     gamble_hits = _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon)
     executed = [result for result in results if result.status != "skipped"]
     machine.packets = len(executed) + gamble_hits + route_hits + posture_hits
@@ -581,6 +679,9 @@ def _digest(text):
 
 def _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon=None):
     """The SPEC 14 betting set: paths that cost no budget and answer a lot."""
+    if not covers(url, getattr(machine, "scope", ())):
+        degraded.append("gambles: out of scope")
+        return 0
     if transport is None or not url:
         return 0
     degraded = [] if degraded is None else degraded
@@ -599,6 +700,8 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
             if not hasattr(machine, "hosts"):
                 machine.hosts = set()
             machine.hosts.add(urlsplit(urljoin(origin, action["path"])).hostname or "")
+            if _offscope(urljoin(origin, action["path"]), response, action["path"], degraded):
+                continue
         except Exception as exc:  # noqa: BLE001 - a dead gamble is not a run failure
             degraded.append(f"{action['path']}: {type(exc).__name__}")
             continue
@@ -625,11 +728,11 @@ def _confirm(action, machine, hypotheses, observations, honeypot):
             _regrade(hypothesis, observations[index], honeypot)
 
 
-def _regrade(hypothesis, observation, honeypot):
+def _regrade(hypothesis, observation, honeypot, refuted=False):
     """A confirmation moves the grade: the alternative is ruled out (SPEC 18)."""
     confirmed = replace(observation, executed=True, ruled_out=True)
     hypothesis["veracity"] = _cap_veracity(
-        compute_veracity([confirmed]).grade, honeypot
+        compute_veracity([confirmed], refuted=refuted).grade, honeypot
     )
     inputs = dict(hypothesis.get("interest_inputs") or {})
     inputs["has_direct_observation"] = True
@@ -643,6 +746,11 @@ def _regrade(hypothesis, observation, honeypot):
         hypothesis["tier"] = "main"
         hypothesis.pop("why_unverified", None)
         hypothesis.pop("promote_if", None)
+    if refuted:
+        hypothesis["tier"] = "candidate"
+        hypothesis.setdefault("why_unverified", "the check refuted it")
+        hypothesis.setdefault("promote_if", "a later run answers 200 from the lab")
+
 def _observe(reads, machine, resolver=None, extra=None):
     """Run the batch; return the rdns hypotheses and the batch itself."""
     batch = reads_mod.run(reads, privileged=bool(getattr(machine, "is_root", True)))

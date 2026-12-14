@@ -100,3 +100,25 @@ def test_a_second_private_interface_is_an_a_signal():
 def test_the_same_network_counts_once():
     batch = _Batch(routes=(_route("10.1.0.0", "255.255.0.0"), _route("10.1.0.0", "255.255.0.0")))
     assert len(topology_signals.a_signals(batch)) == 1
+
+
+def test_a_connected_route_is_not_a_signal():
+    from types import SimpleNamespace
+
+    from egress.infer.topology_signals import a_signals
+
+    route = SimpleNamespace(iface="eth0", destination="192.168.1.0",
+                            mask="255.255.255.0", gateway="0.0.0.0")
+    batch = SimpleNamespace(value=lambda name: (route,) if name == "routes" else ())
+    assert a_signals(batch) == []
+
+
+def test_the_same_route_behind_a_gateway_is_a_signal():
+    from types import SimpleNamespace
+
+    from egress.infer.topology_signals import a_signals
+
+    route = SimpleNamespace(iface="eth0", destination="192.168.1.0",
+                            mask="255.255.255.0", gateway="192.168.1.1")
+    batch = SimpleNamespace(value=lambda name: (route,) if name == "routes" else ())
+    assert a_signals(batch) == ["rfc1918_route:192.168.1.0/24"]

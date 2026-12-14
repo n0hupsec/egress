@@ -5,7 +5,7 @@ import pytest
 
 from egress.plan.budget import Budget, load_profile
 
-OPSEC = pathlib.Path(__file__).resolve().parents[1] / "data" / "opsec.yaml"
+OPSEC = pathlib.Path(__file__).resolve().parents[1] / "egress" / "data" / "opsec.yaml"
 
 
 def _profile(name="cloud"):

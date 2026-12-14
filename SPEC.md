@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.11
 frozen: 2026-12-13
-hash: 15b8537d43cce2b117572cd50e3ef4bd1c58a3e928471e4a57bc47618d9846d4
+hash: 2200ad01fc8615530669a2e338172380dd8ae78d34b4533f588e90db605c8939
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -17,6 +17,7 @@ range sweeps. No full nuclei. No brute force.
 - Every MAIN element has >=1 direct observation and no undiscarded alternative.
 - Heuristic-only evidence in MAIN is a validation error.
 - Every MAIN element is executed with a command, from another environment.
+- An authentication wall (401 or 403) is an observation but not a confirmation: the row stays a candidate.
 - Two independent confidence warnings:
   - "main list thin, review candidates" if MAIN < 3 and candidates exist (§23).
   - "low-confidence run" if MAIN / total < 0.3 with total > 0.
@@ -74,7 +75,6 @@ As a visitor (max 2; a known static asset is preferred over the root): robots.tx
 Redirects are followed. A redirect to another domain is out of scope and not probed, but
 the target is kept as a redirect_target finding: the edge handing over to another origin
 is what the run is looking for.
-probed).
 ALL subdomains are ranked by interest; 20 on screen, --all for the rest. They are
 intelligence, not targets; they are promoted only with --target. Dedupe by application
 fingerprint (favicon + title + header signature), one per cluster, noting size.
@@ -96,7 +96,6 @@ The exposure kinds default_page, verbose_error and auth_challenge read the shipp
 stack trace and the credential scheme the edge asks for.
 Everything feeds interest and open_questions. Leak kinds read headers and markup already
 fetched: they cost zero packets.
-spf_include, disallowed_path. Everything feeds interest and open_questions.
 
 ## §9 Source hardening
 secret_candidate: known prefix (AKIA, sk_, ghp_, AIza) OR high entropy, AND a context token
@@ -165,7 +164,7 @@ Rejected if observed contains interpretation or if inference has no bridging_ass
 ## §18 Veracity (existence only; signal does NOT influence)
 decisive=3, supporting=1, exact match=5, only with ruled_out:true.
 0 + executed decisive => none. 0 + not executed => unknown. 1-2 => V1. 3-5 => V2.
->=6 => V3. V4 only the auditor. Caps: inference only => V2; single weak source => V1;
+>=6 => V3. V4 only the auditor. A refuted hypothesis is V0 and leaves both lists; its trace stays in the degraded list. Caps: inference only => V2; single weak source => V1;
 unconfirmed requires => V2; refuted => V0. Decays one level per window; observed_at is
 stored and age is shown. The entries are stored.
 ## §19 Interest (derived, read-only)
@@ -181,7 +180,7 @@ is the gate; interest does not exceed it.
 
 ## §20 Order (lexicographic)
 requires satisfied -> veracity -> interest -> p.via -> p.service -> p.cred.
-blast_radius high last. A total tie is broken by id.
+blast_radius high last. V0 sorts below unknown. A total tie is broken by id.
 Run cap per class: run_max(k) = ceil(n_k / (n_others + 1)), with n_k the number of elements
 of class k and n_others that of the rest. Applied after ordering, keeping the relative
 order inside the class. Stable and idempotent. With a single class there is no effective
@@ -222,11 +221,11 @@ prefix; the consumer strips it when copying.
 ## §25 Non-functional
 Unit tests over captured fixtures, without network. Opt-in integration. THIRD-PARTY.md with
 binaries and licences. doctor verifies binaries, interface and degradation matrix. httpx
-always with -duc. GPLv3. No unjustified Python dependencies.
+is named in the design and unused in v1. GPLv3. No unjustified Python dependencies.
 
 ## §26 Structure
 egress/{cli.py,__main__.py,app.py,pipeline.py,doctor.py,state.py,guards.py,errors.py,model/,
-collect/,analyze/,infer/,plan/,report/}, data/, tests/fixtures/, tools/, examples/
+collect/,analyze/,infer/,plan/,report/}, egress/data/, tests/fixtures/, tools/, examples/
 
 ## §27 Immutability
 SPEC.md and tickets/ under CODEOWNERS. main protected, no direct push, stale approvals

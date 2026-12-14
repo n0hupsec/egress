@@ -1,6 +1,8 @@
 """Ticket 17 - passive sources, dedupe, degradation and hardening."""
 import pathlib
 
+import json
+
 from egress.collect import sources
 from egress.collect.transport import Response
 
@@ -113,3 +115,31 @@ def test_a_transport_failure_is_a_note_not_an_exception():
 
     harvest = sources.run(boom, "dmz.example", None)
     assert any("crt.sh" in note for note in harvest.notes)
+
+
+def test_a_name_that_merely_ends_with_the_domain_is_dropped():
+    body = json.dumps([{"name_value": "notexample.com"},
+                       {"name_value": "real.example.com"}])
+    transport = lambda url: Response(url, 200, {}, body)
+    harvest = sources.Harvest()
+    sources.crt_sh(transport, "example.com", harvest)
+    assert harvest.hosts == ("real.example.com",)
+
+
+def test_the_cdx_header_row_is_not_a_host():
+    body = json.dumps([["original"], ["http://example.com/a"]])
+    transport = lambda url: Response(url, 200, {}, body)
+    harvest = sources.Harvest()
+    sources.wayback(transport, "example.com", harvest)
+    assert "original" not in harvest.hosts
+
+
+def test_a_hostile_url_does_not_raise():
+    assert sources._normalise("http://[::1") is None
+
+
+def test_a_truncated_source_body_is_noted():
+    transport = lambda url: Response(url, 200, {}, "{", truncated=True)
+    harvest = sources.Harvest()
+    sources.crt_sh(transport, "example.com", harvest)
+    assert any("truncated" in note for note in harvest.notes)

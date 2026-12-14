@@ -119,7 +119,8 @@ def test_a_hostname_is_resolved_with_the_right_tool_per_platform():
     windows = pipeline.raw_hypotheses(
         [Finding("internal_hostname", "db01", "u")], "10.0.0.1", platform="windows"
     )[0]
-    assert posix["command"] == "getent hosts db01"
+    assert posix["command"].startswith("getent hosts db01")
+    assert "http://db01" in posix["command"]
     assert windows["command"].startswith("Resolve-DnsName -Name 'db01'")
 
 

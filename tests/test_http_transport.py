@@ -95,3 +95,21 @@ def test_fake_name_still_resolves_to_the_double():
 def test_response_dataclass_keeps_defaults():
     response = Response("u", 200, {})
     assert response.body == ""
+
+def test_follow_false_returns_the_30x_with_its_location():
+    class _ThirtyOne:
+        def open(self, request, timeout=None):
+            headers = {"Location": "https://dmz.example/"}
+            raise urllib.error.HTTPError(
+                request.full_url, 301, "Moved", headers, io.BytesIO(b"")
+            )
+
+    transport = HttpTransport(opener=_ThirtyOne())
+    response = transport("http://dmz.example/", follow=False)
+    assert response.status == 301
+    assert response.headers.get("Location") == "https://dmz.example/"
+
+
+def test_the_static_opener_is_not_the_following_one():
+    transport = HttpTransport()
+    assert transport._opener_static is not transport._opener

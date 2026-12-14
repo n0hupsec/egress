@@ -4,10 +4,12 @@ resolve(url) -> fixed IP; analyze(url, ip) -> the four captured observations.
 """
 import copy
 import json
-from pathlib import Path
+from importlib import resources
 
 _DATA = json.loads(
-    (Path(__file__).with_name("e2e_observations.json")).read_text(encoding="utf-8")
+    resources.files("egress.fixtures")
+    .joinpath("e2e_observations.json")
+    .read_text(encoding="utf-8")
 )
 
 

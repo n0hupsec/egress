@@ -80,7 +80,7 @@ def _fetch(transport, url, base_host, result):
         result.out_of_scope.append(final)
         result.redirects.append(final)
         return None
-    page = Page(final, response.status, dict(response.headers), response.body, response.raw)
+    page = Page(final, response.status, response.headers, response.body, response.raw)
     result.pages.append(page)
     return page
 

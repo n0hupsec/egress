@@ -82,3 +82,12 @@ def test_budget_used_counts_admissions_not_baseline_traffic(monkeypatch):
     )
     assert header["budget_used"] == 2
     assert header["packets"] == 2
+
+
+def test_the_hard_cap_is_none_when_the_budget_was_not_given():
+    from types import SimpleNamespace
+
+    from egress import app
+
+    assert app._hard_cap(SimpleNamespace(budget=10, budget_given=False)) is None
+    assert app._hard_cap(SimpleNamespace(budget=4, budget_given=True)) == 4

@@ -111,7 +111,8 @@ def _md_block(item: dict, *, green: bool, color: bool, candidate: bool,
     if item.get("veracity") is not None:
         extras.append(str(item["veracity"]))
     if item.get("interest") is not None:
-        extras.append(f"interest={float(item["interest"]):g}")
+        interest = float(item["interest"])
+        extras.append(f"interest={interest:g}")
     if extras:
         head += "  " + "  ".join(extras)
 
@@ -122,7 +123,7 @@ def _md_block(item: dict, *, green: bool, color: bool, candidate: bool,
         block.append(f"    {item['hypothesis']}")
     _reasoning_lines(item, block, brief)
     if item.get("command"):
-        # last in the item: a real md code block — a blank line, then the command
+        # last in the item: a real md code block â€” a blank line, then the command
         # line indented with exactly 4 spaces and a '$ ' prefix, never ANSI-wrapped.
         block.append("")
         block.append(f"    $ {item['command']}")

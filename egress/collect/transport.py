@@ -7,7 +7,7 @@ import urllib.request
 import zlib
 from dataclasses import dataclass
 
-MAX_BODY = 512 * 1024
+MAX_BODY = 2 * 1024 * 1024
 MAX_DECOMPRESSED = 2 * 1024 * 1024
 CHUNK = 64 * 1024
 USER_AGENT = "egress/0.1 (+black-box DMZ advisor)"
@@ -18,6 +18,29 @@ _FAILURES = (urllib.error.URLError, http.client.HTTPException, OSError, ValueErr
 class TransportError(Exception):
     """One documented failure type for every way a fetch can go wrong."""
 
+
+class Headers(dict):
+    """Header map that keeps every repeated value and looks up case-insensitively.
+
+    get returns the last value so existing call sites keep working; all returns
+    every value in order, which is what Set-Cookie needs.
+    """
+
+    def __init__(self, pairs=()):
+        super().__init__()
+        self._all = {}
+        for name, value in pairs:
+            self[name] = value
+            self._all.setdefault(name.lower(), []).append(value)
+
+    def get(self, name, default=None):
+        for key, value in self.items():
+            if key.lower() == name.lower():
+                return value
+        return default
+
+    def all(self, name):
+        return tuple(self._all.get(name.lower(), ()))
 
 @dataclass(frozen=True)
 class Response:
@@ -96,11 +119,18 @@ class _HTTPSHandler(urllib.request.HTTPSHandler):
         return self.do_open(self._conn, request, context=self._context)
 
 
-def _bound_opener(iface):
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Do not follow a 3xx; hand it back so Location stays visible."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _bound_opener(iface, follow=True):
     http = type("BoundHTTP", (_BoundHTTP,), {"iface": iface})
     https = type("BoundHTTPS", (_BoundHTTPS,), {"iface": iface})
     return urllib.request.build_opener(
-        _CappedRedirect(), _HTTPHandler(http), _HTTPSHandler(https)
+        (_CappedRedirect() if follow else _NoRedirect()), _HTTPHandler(http), _HTTPSHandler(https)
     )
 
 
@@ -161,6 +191,11 @@ class HttpTransport:
             self._opener = _bound_opener(iface)
         else:
             self._opener = urllib.request.build_opener(_CappedRedirect())
+        self._opener_static = opener or (
+            _bound_opener(iface, follow=False)
+            if iface
+            else urllib.request.build_opener(_NoRedirect())
+        )
 
     def _read(self, response, deadline):
         """Read one chunk per underlying recv so the deadline actually bites."""
@@ -180,18 +215,18 @@ class HttpTransport:
             chunks.append(chunk)
             size += len(chunk)
 
-    def __call__(self, url):
+    def __call__(self, url, follow=True):
         request = urllib.request.Request(
             url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
         )
         deadline = self._clock() + self.timeout
         try:
-            with self._opener.open(request, timeout=self.timeout) as response:
+            with (self._opener if follow else self._opener_static).open(request, timeout=self.timeout) as response:
                 raw, truncated = self._read(response, deadline)
                 return Response(
                     response.geturl(),
                     response.status,
-                    dict(response.headers),
+                    Headers(response.headers.items()),
                     _decode(raw, response.headers.get("Content-Encoding")),
                     truncated,
                     raw,
@@ -203,7 +238,7 @@ class HttpTransport:
                 return Response(
                     exc.geturl() or url,
                     exc.code,
-                    dict(exc.headers or {}),
+                    Headers((exc.headers or {}).items()),
                     _decode(raw, (exc.headers or {}).get("Content-Encoding")),
                     truncated,
                     raw,

@@ -2,9 +2,10 @@
 import json
 import re
 from functools import lru_cache
+from importlib.resources import files
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parents[2] / "data" / "cves.json"
+DATA = Path(str(files("egress") / "data" / "cves.json"))
 BANNER_RE = re.compile(
     r"^[a-z0-9-]+:\s*(?P<product>[A-Za-z][A-Za-z0-9._-]*)/(?P<version>[0-9][0-9A-Za-z._-]*)"
 )
@@ -23,7 +24,8 @@ def _numbers(version):
     for chunk in version.split("."):
         digits = re.match(r"\d+", chunk)
         parts.append(int(digits.group(0)) if digits else 0)
-    return tuple(parts)
+    letter = re.search(r"[a-z]+$", version.rsplit(".", 1)[-1].lower())
+    return tuple(parts) + ((ord(letter.group(0)[0]) - 96,) if letter else ())
 
 
 def match(banner):
@@ -34,10 +36,15 @@ def match(banner):
     product = found.group("product").lower()
     version = found.group("version")
     numbers = _numbers(version)
-    out = []
+    out = {}
     for entry in _table():
         if str(entry.get("product", "")).lower() != product:
             continue
-        if numbers < _numbers(str(entry.get("below", "0"))):
-            out.append(f"{entry.get("cve")} ({product} {version})")
-    return list(dict.fromkeys(out))
+        introduced = _numbers(str(entry.get("introduced", "0")))
+        fixed = _numbers(str(entry.get("fixed", "0")))
+        cve = entry.get("cve")
+        if introduced <= numbers < fixed:
+            out[cve] = f"{cve} ({product} {version})"
+        elif entry.get("introduced") and numbers < introduced:
+            out.setdefault(cve, f"{cve} ({product} {version}, possible backport)")
+    return list(out.values())

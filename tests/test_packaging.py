@@ -42,3 +42,19 @@ def test_lab_checklist_has_every_section():
 def test_build_backend_is_setuptools():
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert data["build-system"]["build-backend"] == "setuptools.build_meta"
+
+def test_bundled_data_is_declared_as_package_data():
+    data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert data["tool"]["setuptools"]["package-data"]["egress"] == ["data/*", "fixtures/*.json"]
+
+
+def test_the_engine_resolves_its_data_inside_the_package():
+    from importlib.resources import files
+
+    for name in ("opsec.yaml", "ports_by_role.yaml", "cves.json"):
+        assert (files("egress") / "data" / name).is_file()
+
+def test_the_fake_transport_ships_inside_the_package():
+    from importlib.resources import files
+
+    assert (files("egress.fixtures") / "e2e_observations.json").is_file()

@@ -146,9 +146,9 @@ def test_a_short_bare_host_with_context_is_kept():
     assert ("internal_hostname", "jump") in extract.internal_hostnames("host: jump")
 
 
-def test_a_first_level_page_is_not_an_endpoint():
+def test_a_first_level_route_is_kept_and_a_page_is_not():
     found = extract.js_endpoints('<a href="/public">x</a><a href="/about.html">y</a>')
-    assert "/public" not in found
+    assert "/public" in found
     assert "/about.html" not in found
 
 
@@ -226,3 +226,71 @@ def test_robots_txt_is_a_page_not_an_endpoint():
 
 def test_a_json_spec_is_still_an_endpoint():
     assert extract.js_endpoints('<a href="/spec.json">') == ["/spec.json"]
+
+def test_a_js_fragment_is_cut_at_its_delimiters():
+    values = extract.js_endpoints("a(/api/x)`)}return c(/%NS%/g) d(/api/v1/users)")
+    assert "/api/x" in values
+    assert "/api/v1/users" in values
+    assert all(")" not in value for value in values)
+
+
+def test_a_url_is_cut_at_its_fragment():
+    values = extract.js_endpoints("see https://angular.dev/a#b)`)}return")
+    assert values == ["https://angular.dev/a"]
+
+def test_a_minified_identifier_is_not_a_secret():
+    assert extract.secret_candidates("api findTestabilityInTree getOwnPropertySymbols") == []
+    assert extract.secret_candidates("token sk_live_4eC39HqLyjWDarjtT1zdp7dc") == [
+        "sk_live_4eC39HqLyjWDarjtT1zdp7dc"
+    ]
+
+
+def test_a_regex_literal_is_not_a_path():
+    assert extract.js_endpoints("x = /_/g; y = /a/.test(s); z = /api/v1/users") == ["/api/v1/users"]
+
+def test_a_url_without_a_host_dot_is_dropped():
+    assert extract.js_endpoints("see http://fake and http://localhost:3000/x") == ["http://localhost:3000/x"]
+
+
+def test_a_doc_link_on_another_host_is_dropped():
+    text = "see https://angular.dev/x and http://localhost:3000/users/check"
+    assert extract.js_endpoints(text, "http://localhost:4200/") == ["http://localhost:3000/users/check"]
+
+def test_a_parent_path_and_its_child_both_survive():
+    findings = extract.analyze(
+        "http://localhost:3000/users http://localhost:3000/users/check"
+    )
+    values = [f.value for f in findings if f.kind == "js_endpoint"]
+    assert values == [
+        "http://localhost:3000/users",
+        "http://localhost:3000/users/check",
+    ]
+
+def test_an_external_api_is_kept_and_a_doc_link_is_not():
+    text = "a('https://dog.ceo/api/breeds/image/random') b('https://angular.dev/best-practices/security')"
+    found = extract.js_endpoints(text, "http://localhost:4200/")
+    assert found == ["https://dog.ceo/api/breeds/image/random"]
+
+
+def test_a_regex_literal_is_not_a_path():
+    text = "x.replace(/_/g, 'y'); if(/.test(a)) z(/%NS%/g)"
+    assert extract.js_endpoints(text) == []
+
+
+def test_a_regex_port_is_not_a_path():
+    assert extract.js_endpoints("e.url.match(/8080\\//)") == []
+
+
+def test_a_composed_fragment_is_joined_to_its_variable_parent():
+    text = 'this.e="http://localhost:8080/api/proveedores";this.http.get(this.e+"/page/"+n)'
+    found = extract.js_endpoints(text, "http://localhost:4200/main.js")
+    assert "http://localhost:8080/api/proveedores/page" in found
+
+
+def test_a_route_becomes_absolute_on_the_target():
+    found = extract.js_endpoints('routerLink:"/home"', "http://localhost:4200/a.js")
+    assert found == ["http://localhost:4200/home"]
+
+
+def test_a_sixteen_character_identifier_is_not_a_secret():
+    assert extract.secret_candidates("u0275routerPageId lastCookieString") == []

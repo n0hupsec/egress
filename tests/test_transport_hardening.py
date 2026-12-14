@@ -2,6 +2,7 @@
 import gzip
 import http.client
 import socket
+import ssl
 import urllib.error
 import urllib.request
 
@@ -163,6 +164,8 @@ def test_https_tunnels_through_a_proxy(monkeypatch):
             calls.append(address)
 
     class _Context:
+        verify_mode = ssl.CERT_NONE
+        check_hostname = False
         def wrap_socket(self, sock, server_hostname=None):
             calls.append(("tls", server_hostname))
             return sock

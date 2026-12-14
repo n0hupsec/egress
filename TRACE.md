@@ -1,5 +1,7 @@
 | § SPEC | Ticket | Criteria |
 |---|---|---|
+| §3 quality bar | 15 | an auth wall is an observation, not a confirmation |
+| §18 veracity | 01 | a refuted row is V0 and leaves both lists |
 | §16 object | 01 | mandatory fields, rejections |
 | §17 reasoning | 01 | rejections |
 | §18 veracity | 01 | arithmetic and caps |
@@ -43,8 +45,7 @@
 | §12 OBSERVE_HOST | 18 | readings and rDNS wired |
 | §7 RECON_EXT | 19 | sources in the pipeline |
 | §21 honeypot | 20 | signals derived from data |
-| §17 reasoning | 21 | inference, bridge and questions || §7 RECON_EXT | 22 | transporte HTTP real |
-| §25 non functional | 22 | stdlib y tope de cuerpo |
+| §17 reasoning | 21 | inference, bridge and questions |
 | §7 RECON_EXT | 22 | transporte HTTP real |
 | §25 non functional | 22 | stdlib y tope de cuerpo |
 | §17 reasoning | 23 | reasoning rendered in md |
@@ -66,3 +67,4 @@
 | §18 veracity | 15 | grades capped, never averaged |
 | §17 reasoning | 23 | observed, inference and bridge |
 | §24 format | 23 | header, marker and code block |
+

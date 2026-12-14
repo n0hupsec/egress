@@ -311,6 +311,7 @@ def raw_hypotheses(findings, ip, platform=None):
             "id": f"h-{finding.kind}-{index}",
             "class": klass,
             "target": ip,
+            "value": finding.value,
             "kind": KIND_FOR.get(finding.kind, finding.kind),
             "weight": "supporting",
             "ruled_out": False,
@@ -367,8 +368,11 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
     for page in recon.pages:
         for kind, value in leaks(page):
             findings.append(Finding(kind, value, page.url))
-        for name in missing_security_headers(page):
-            findings.append(Finding("security_header_absent", name, page.url))
+        missing = sorted(missing_security_headers(page))
+        if missing:
+            findings.append(
+                Finding("security_header_absent", ", ".join(missing), page.url, len(missing))
+            )
         for value in posture.cookie_flags(page):
             findings.append(Finding("cookie_flag_absent", value, page.url))
         for value in posture.version_disclosure(page):
@@ -388,7 +392,7 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
     for target in recon.redirects:
         findings.append(Finding("redirect_target", target, url))
     for page in recon.pages[:1]:
-        https_url = posture.https_probe_url(page)
+        https_url = posture.https_probe_url(page, url)
         if https_url:
             findings.append(Finding("https_redirect_absent", https_url, https_url))
         ssrf_url = posture.ssrf_probe_url(page)

@@ -2,7 +2,8 @@
 *.txt
 
 # pero los fixtures si se versionan
-!tests/fixtures/*.txtartifacts/
-*.egg-info/
+!tests/fixtures/*.txt
 artifacts/
 *.egg-info/
+.venv*/
+build/

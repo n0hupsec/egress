@@ -3,19 +3,38 @@ on:
   push:
     branches: [main]
   pull_request:
+permissions:
+  contents: read
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        python: ['3.11', '3.12', '3.13']
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13'
+          python-version: ${{ matrix.python }}
       - shell: pwsh
         run: python -m pip install --upgrade pip pytest
       - shell: pwsh
         run: python -m pytest -q
+  wheel:
+    runs-on: ubuntu-latest
+    continue-on-error: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - shell: pwsh
+        run: python -m pip install .
+      - shell: pwsh
+        run: egress --help
+      - shell: pwsh
+        run: python -c "from egress import app; from egress.plan.budget import load_profile; load_profile(app._data('opsec.yaml'), 'onprem_ngfw'); print('data ok')"
+      - shell: pwsh
+        run: python -m egress.doctor

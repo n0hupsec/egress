@@ -35,11 +35,13 @@ def a_signals(batch):
         network = _network(route)
         if network is None or network.prefixlen == 0 or not _private(network):
             continue
-        if network.with_prefixlen in seen:
+        ifaces.add(getattr(route, "iface", ""))
+        if network.with_prefixlen in seen or str(getattr(route, "gateway", "")) == "0.0.0.0":
             continue
         seen.add(network.with_prefixlen)
         out.append(f"rfc1918_route:{network.with_prefixlen}")
-        ifaces.add(getattr(route, "iface", ""))
+        if str(getattr(route, "gateway", "")) == "0.0.0.0":
+            continue
     ifaces.discard("")
     if len(ifaces) > 1:
         out.append("second_interface_with_private_route:" + ",".join(sorted(ifaces)))

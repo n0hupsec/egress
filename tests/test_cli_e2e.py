@@ -1,11 +1,10 @@
-"""Ticket 07a — CLI skeleton and wiring, fake transport. Run: python -m pytest
+"""Ticket 07a - CLI skeleton and wiring, fake transport. Run: python -m pytest
 
 Contract exercised here:
   egress.cli.main(argv) -> int, no print, one sys.stdout.write on success.
   egress.app.run(url, *, machine, transport, fmt, color) walks the state machine.
-  Fake transport lives in tests/fixtures and returns a fixed IP + 4 observations.
+  Fake transport lives in egress/fixtures and returns a fixed IP + 4 observations.
 """
-import importlib.util
 import io
 import json
 import os
@@ -19,11 +18,11 @@ import egress.app as app
 import egress.cli as cli
 import egress.guards as guards
 from egress.errors import PartitionError
+from egress.fixtures.fake import _DATA, FakeTransport
 from egress.state import Machine
 
 URL = "https://dmz.example"
-FIX = Path(__file__).parent / "fixtures"
-DATA = json.loads((FIX / "e2e_observations.json").read_text(encoding="utf-8"))
+DATA = _DATA
 DIRECT = next(
     o for o in DATA["observations"]
     if o["has_direct_observation"]
@@ -34,12 +33,7 @@ HEURISTIC = next(o for o in DATA["observations"] if o["heuristic_only"])
 
 
 def _fake_transport():
-    spec = importlib.util.spec_from_file_location(
-        "e2e_transport", FIX / "e2e_transport.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.FakeTransport()
+    return FakeTransport()
 
 
 def _run_cli(argv):
@@ -498,3 +492,41 @@ def test_topology_a_appears_with_a_real_signal(monkeypatch):
     data = _json([URL, "--format", "json"])
     assert data["header"]["topology"] == "A"
     assert data["header"]["branches"] == ["A"]
+
+
+def test_the_flag_default_does_not_cap_confirm():
+    # 10 is the flag default, not a user ceiling; with --confirm the profile decides
+    # (6 for an unknown role, 30 otherwise), so the total must leave 10 behind.
+    assert _json([URL, "--confirm", "--format", "json"])["header"]["budget_total"] != 10
+
+
+def test_an_explicit_budget_still_caps_confirm():
+    assert _json([URL, "--confirm", "--budget", "4", "--format", "json"])["header"]["budget_total"] == 4
+
+
+def test_a_panic_says_what_already_left(monkeypatch):
+    def boom(*a, **k):
+        raise ValueError("boom")
+
+    monkeypatch.setattr(app, "run", boom)
+    code, out, err = _run_cli([URL])
+    assert code == 1
+    assert "already out" in err
+    assert len(err.strip().splitlines()) == 1
+
+
+def test_engagement_is_an_alias_of_ref(monkeypatch):
+    seen = {}
+
+    class Result:
+        fmt = "md"
+        text = "ok"
+        data = {}
+
+    def fake_run(url, **kwargs):
+        seen.update(kwargs)
+        return Result()
+
+    monkeypatch.setattr(cli.app, "run", fake_run)
+    assert cli.main([URL, "--engagement", "ENG-2", "--transport", "fake"]) == 0
+    assert seen["engagement"] == "ENG-2"

@@ -1,20 +1,16 @@
 """A row that fails validation must not cost the report (SPEC 3, 16, 23)."""
-import importlib.util
-from pathlib import Path
+
 
 import egress.app as app
+from egress.fixtures.fake import FakeTransport
 from egress.plan.validate import ValidationError
 from egress.state import Machine
 
 URL = "https://dmz.example"
-FIX = Path(__file__).parent / "fixtures"
 
 
 def _fake_transport():
-    spec = importlib.util.spec_from_file_location("e2e_transport", FIX / "e2e_transport.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.FakeTransport()
+    return FakeTransport()
 
 
 def _machine():
@@ -41,3 +37,30 @@ def test_a_row_that_fails_validation_degrades_instead_of_aborting(monkeypatch):
     assert any(row["why_unverified"] == "failed validation" for row in candidates)
     assert all(row.get("promote_if") for row in candidates)
     assert result.data["main"]
+
+
+def test_a_redirect_to_another_host_is_named():
+    from types import SimpleNamespace
+
+    degraded = []
+    app._offscope(
+        "http://dmz.example/a",
+        SimpleNamespace(url="http://cdn.example/a"),
+        "h1",
+        degraded,
+    )
+    assert degraded == ["h1: redirect off-scope to cdn.example"]
+
+
+def test_a_same_host_redirect_is_not_named():
+    from types import SimpleNamespace
+
+    degraded = []
+    off = app._offscope(
+        "http://dmz.example/a",
+        SimpleNamespace(url="http://dmz.example/b"),
+        "h2",
+        degraded,
+    )
+    assert off is False
+    assert degraded == []

@@ -44,12 +44,24 @@ CONTEXT_RE = re.compile(r"(?i)(api|token|key|secret|auth|bearer|passw)")
 PREFIX_RE = re.compile(
     r"\b(AKIA[0-9A-Z]{16}|sk_[A-Za-z0-9_]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,})"
 )
-TOKEN_RE = re.compile(r"[A-Za-z0-9_\-]{16,}")
+TOKEN_RE = re.compile(r"[A-Za-z0-9_\-]{18,}")
 HOST_RE = re.compile(
     r"\b([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)\b"
 )
 BARE_RE = re.compile(r"(?<![\w.])([a-z][a-z0-9-]{2,30})(?![\w.])")
 PATH_RE = re.compile(r"""(?<![\w/<])(/(?:[A-Za-z0-9._~%-]+/)*[A-Za-z0-9._~%-]+)""")
+BASE_RE = re.compile(
+    r"""([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*=\s*["'`](https?://[^"'`\s]+)["'`]"""
+)
+PARENT_LIT_RE = re.compile(
+    r"""["'`](https?://[^"'`\s]+)["'`]\s*\+\s*["'`]?$"""
+)
+PARENT_VAR_RE = re.compile(
+    r"""([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\+\s*["'`]?$"""
+)
+PATH_LITERAL_RE = re.compile(
+    r"""(?:^|(?<=["`'`\s(]))(/(?:[A-Za-z0-9._~%-]+/)*[A-Za-z0-9._~%-]+)"""
+)
 API_RE = re.compile(
     r"""https?://[^\s"'<>]+/(?:api|rest|graphql|v\d+)(?:/[^\s"'<>]*)?|"""
     r"""/(?:api|rest|graphql|v\d+)/[A-Za-z0-9._/-]+"""
@@ -185,10 +197,12 @@ def secret_candidates(text):
                 continue
             if not _context_ok(text, match.start(), match.end()):
                 continue
+            if regex is TOKEN_RE and not any(ch.isdigit() for ch in value):
+                continue
             if regex is TOKEN_RE and entropy(value) < 3.5:
                 continue
             out.append(value)
-    return out
+    return list(dict.fromkeys(out))
 
 
 def _page_path(low):
@@ -200,21 +214,72 @@ def _page_path(low):
     return low.count("/") == 2 and extension in PAGE_EXT
 
 
-def js_endpoints(text):
+def _bases(text):
+    """Variable name to absolute URL, so a composed path can be rebuilt."""
+    out = {}
+    for match in BASE_RE.finditer(text):
+        out[match.group(1)] = match.group(2).rstrip("/")
+    return out
+
+
+def _route(low):
+    """A quoted single segment without extension is an app route, not a page."""
+    tail = low.rsplit("/", 1)[-1]
+    return (
+        low.count("/") == 1
+        and "." not in tail
+        and len(tail) >= 3
+        and any(char.isalpha() for char in tail)
+    )
+
+
+def js_endpoints(text, source=""):
     out = []
-    for match in PATH_RE.finditer(text):
+    split = urlsplit(source)
+    own = split.hostname or ""
+    origin = f"{split.scheme}://{split.netloc}" if split.netloc else ""
+    bases = _bases(text)
+    for match in PATH_LITERAL_RE.finditer(text):
         path = match.group(1)
+        path = re.split(r"[)`}%#,;]", path, maxsplit=1)[0].rstrip(".")
+        if not path or " " in path:
+            continue
         low = path.lower()
         if any(part in low for part in LIBRARY_PARTS):
             continue
         if len(low) < 4:
             continue
-        if _page_path(low):
+        if low.startswith("/.") and low.count("/") <= 1:
+            continue
+        if re.match(r"^/[A-Za-z0-9_]/", low):
+            continue
+        if _page_path(low) and not _route(low):
+            continue
+        parent = ""
+        before = text[max(0, match.start() - 200):match.start()]
+        literal = PARENT_LIT_RE.search(before)
+        if literal is not None:
+            parent = literal.group(1)
+        else:
+            variable = PARENT_VAR_RE.search(before)
+            if variable is not None:
+                parent = bases.get(variable.group(1), "")
+        if parent:
+            out.append(parent.rstrip("/") + path)
+            continue
+        if origin:
+            out.append(origin + path)
             continue
         out.append(path)
     for match in re.finditer(r"https?://[^\s\"'<>]+", text):
         for url in re.split(r"(?=https?://)", match.group(0)):
-            url = url.rstrip(".,;)")
+            url = re.split(r"[)`}#,;]", url, maxsplit=1)[0].rstrip(".")
+            host = urlsplit(url).hostname or ""
+            if "." not in host and host != "localhost":
+                continue
+            if own and host not in (own, "localhost", "127.0.0.1"):
+                if not re.search(r"/(?:api|rest|graphql|v\d+)(?:/|$)", url):
+                    continue
             if not url:
                 continue
             low = url.lower()
@@ -223,6 +288,9 @@ def js_endpoints(text):
             out.append(url)
     for match in SRC_RE.finditer(text):
         path = match.group(1)
+        path = re.split(r"[)`}%#,;]", path, maxsplit=1)[0].rstrip(".")
+        if not path or " " in path:
+            continue
         if not path.startswith("/"):
             path = "/" + path
         low = path.lower()
@@ -234,9 +302,11 @@ def js_endpoints(text):
             continue
         if len(low) < 4:
             continue
+        if low.startswith("/.") or re.match(r"^/[A-Za-z0-9_]/", low):
+            continue
         if _page_path(low):
             continue
-        out.append(path)
+        out.append(origin + path if origin else path)
     return list(dict.fromkeys(out))
 
 
@@ -260,7 +330,9 @@ def html_comments(text):
         if not any(marker in body for marker in MARKERS):
             continue
         path = PATH_RE.search(body)
-        out.append(path.group(1) if path else body.strip()[:80])
+        if path is None:
+            continue
+        out.append(path.group(1))
     return out
 
 
@@ -310,7 +382,7 @@ def analyze(text, source="", siblings=()):
     for kind, value in internal_hostnames(text, siblings):
         findings.append(Finding(kind, value, source))
     findings += _wrap("secret_candidate", secret_candidates(text), source)
-    endpoints = js_endpoints(text)
+    endpoints = js_endpoints(text, source)
     assets = [value for value in endpoints if _asset(value)]
     findings += [
         Finding("static_asset", value[:MAX_VALUE], source, count)

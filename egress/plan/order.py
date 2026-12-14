@@ -17,7 +17,7 @@ class is preserved (stable). Deterministic and idempotent over the multiset
 import math
 from collections import Counter, deque
 
-VERACITY_RANK = {"V3": 5, "V2": 4, "V1": 3, "V0": 2, "none": 1, "unknown": 0}
+VERACITY_RANK = {"V3": 5, "V2": 4, "V1": 3, "none": 2, "unknown": 1, "V0": 0}
 
 
 def _p(item: dict, key: str) -> float:

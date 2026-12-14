@@ -238,3 +238,16 @@ def test_select_empty_detail_reaches_the_message():
     with pytest.raises(E_SELECT_EMPTY) as raised:
         guards.ensure_select_viable([], False, " (0 pages, 3 fetch failures)")
     assert "3 fetch failures" in str(raised.value)
+
+
+def test_panic_keeps_the_traffic_that_already_left():
+    m = Machine()
+    m.spent = 3
+    m.admitted = 3
+    m.packets = 3
+    m.requests_passive = 5
+    m.hosts = {"a.example"}
+    m.panic()
+    assert (m.spent, m.admitted, m.packets, m.requests_passive) == (3, 3, 3, 5)
+    assert m.hosts == {"a.example"}
+    assert m.panicked is True

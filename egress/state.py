@@ -13,6 +13,12 @@ import time
 
 from egress import guards
 
+# Traffic that already left cannot be undone by a revert (SPEC 6).
+_SURVIVES_PANIC = frozenset({
+    "spent", "admitted", "packets", "requests_passive", "requests_directed",
+    "hosts", "open_ports",
+})
+
 STATES = [
     "INIT", "RECON_EXT", "RESOLVE", "CLASSIFY", "OBSERVE_HOST", "ANALYZE",
     "PLAN", "PROBE", "SELECT", "REPORT", "EXIT",
@@ -93,7 +99,7 @@ class Machine:
             return self.state
         origin = self.state
         for key, value in self._snapshot.items():
-            if key == "timeline":
+            if key == "timeline" or key in _SURVIVES_PANIC:
                 continue  # append-only audit log
             setattr(self, key, copy.deepcopy(value))
         self.timeline.append(("PANIC", origin, self.clock()))

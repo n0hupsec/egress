@@ -21,6 +21,18 @@ LINK_RE = re.compile(r"(?is)<link[^>]+>")
 REL_RE = re.compile(r"(?i)rel\s*=\s*[\x22\x27]?([a-z0-9 -]+)")
 HREF_RE = re.compile(r"(?i)href\s*=\s*[\x22\x27]([^\x22\x27]+)[\x22\x27]")
 FORM_RE = re.compile(r"(?is)<form[^>]+action\s*=\s*[\x22\x27]([^\x22\x27]+)[\x22\x27]")
+_SPLIT_COOKIE = re.compile(r",\s*(?=[^;,]+=)")
+
+
+def _cookies(page):
+    """One string per Set-Cookie; a comma inside Expires is not a boundary."""
+    headers = page.headers or {}
+    if hasattr(headers, "all"):
+        raws = headers.all("set-cookie")
+    else:
+        raws = tuple(v for n, v in headers.items() if n.lower() == "set-cookie")
+    for raw in raws:
+        yield from (part.strip() for part in _SPLIT_COOKIE.split(raw) if part.strip())
 
 
 def _host(value, base):
@@ -73,7 +85,7 @@ def leaks(page):
             found.append(("cors_origin", host))
         elif origin == "*" and credential:
             found.append(("cors_origin", "*"))
-    for cookie in headers.get("set-cookie", "").split(","):
+    for cookie in _cookies(page):
         for domain in COOKIE_DOMAIN_RE.findall(cookie):
             host = _host(domain, base) or domain.lower()
             found.append(("cookie_domain", host))

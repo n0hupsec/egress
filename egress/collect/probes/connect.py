@@ -1,6 +1,9 @@
 """TCP connect probe with an injected connector (SPEC 13, 15; ticket 14)."""
+import errno
 import socket
 from dataclasses import dataclass
+
+_UNREACHABLE = frozenset({errno.EHOSTUNREACH, errno.ENETUNREACH, errno.EHOSTDOWN})
 
 
 @dataclass(frozen=True)
@@ -17,20 +20,28 @@ def _connect(host, port, timeout):
         pass
 
 
-def _status(connect, host, port, timeout):
+def _connect_udp(host, port, timeout):
+    """A datagram socket: connect() proves nothing, only an ICMP refusal does."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.settimeout(timeout)
+        sock.connect((host, port))
+        sock.send(b"")
+        sock.recv(1)
+
+def _status(connect, host, port, timeout, proto="tcp"):
     try:
         connect(host, port, timeout)
     except (socket.timeout, TimeoutError):
-        return "filtered"
-    except OSError:
-        return "closed"
+        return "unknown" if proto == "udp" else "filtered"
+    except OSError as exc:
+        return "filtered" if exc.errno in _UNREACHABLE else "closed"
     return "open"
 
 
 def scan(entries, host, budget, clock=None, connect=None, timeout=2.0, confirm=False,
          role="unknown"):
     clock = clock or (lambda: 0)
-    connect = connect or _connect
+    injected = connect
     results = []
     observations = []
     for entry in entries:
@@ -41,7 +52,8 @@ def scan(entries, host, budget, clock=None, connect=None, timeout=2.0, confirm=F
         if not admitted:
             results.append(ProbeResult(entry.port, entry.proto, "skipped", 0, False))
             continue
-        status = _status(connect, host, entry.port, timeout)
+        connector = injected or (_connect_udp if entry.proto == "udp" else _connect)
+        status = _status(connector, host, entry.port, timeout, entry.proto)
         if status in ("closed", "filtered"):
             budget.record_negative(clock())
         executed = status == "open"

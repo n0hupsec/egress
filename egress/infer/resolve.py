@@ -2,19 +2,19 @@
 from dataclasses import dataclass
 
 ORIGIN_SIGNALS = {
-    "a_direct_datacenter": ("A directo a datacenter", 0.9),
-    "cert_san_on_ip": ("SAN del certificado en la IP", 0.8),
-    "same_app_by_ip": ("misma app servida por IP", 0.6),
-    "non_cdn_ports": ("puertos no-CDN abiertos", 0.5),
-    "aaaa_unproxied": ("AAAA no proxificada", 0.4),
-    "subdomain_unproxied": ("subdominio no proxificado", 0.4),
-    "dns_history": ("historico DNS", 0.3),
+    "a_direct_datacenter": ("A record straight to a datacenter", 0.9),
+    "cert_san_on_ip": ("certificate SAN on the IP", 0.8),
+    "same_app_by_ip": ("same app served over the IP", 0.6),
+    "non_cdn_ports": ("non-CDN ports open", 0.5),
+    "aaaa_unproxied": ("AAAA not proxied", 0.4),
+    "subdomain_unproxied": ("subdomain not proxied", 0.4),
+    "dns_history": ("DNS history", 0.3),
 }
 EDGE_SIGNALS = {
-    "cname_to_cdn": ("CNAME a CDN", 0.9),
-    "cdn_asn": ("ASN de CDN", 0.8),
-    "cf_ray_header": ("cabecera cf-ray o equivalente", 0.7),
-    "edge_page_by_ip": ("pagina de borde servida por IP", 0.7),
+    "cname_to_cdn": ("CNAME to a CDN", 0.9),
+    "cdn_asn": ("CDN ASN", 0.8),
+    "cf_ray_header": ("cf-ray header or equivalent", 0.7),
+    "edge_page_by_ip": ("edge page served over the IP", 0.7),
 }
 ORIGIN_FLOOR = 0.6
 EDGE_CEILING = 0.4

@@ -5,7 +5,7 @@ import pytest
 
 from egress.plan import ports
 
-DATA = pathlib.Path(__file__).resolve().parents[1] / "data" / "ports_by_role.yaml"
+DATA = pathlib.Path(__file__).resolve().parents[1] / "egress" / "data" / "ports_by_role.yaml"
 
 
 def test_each_role_returns_exactly_its_file_list():
@@ -60,3 +60,16 @@ def test_unknown_role_falls_back_to_unknown():
 
 def test_all_ports_lifts_the_unknown_cap():
     assert len(ports.load_role(DATA, "nope", all_ports=True)) == len(ports.load_roles(DATA)["unknown"])
+
+def test_the_vpn_udp_ports_are_udp_class():
+    assert [entry.klass for entry in ports.order([1194, 500, 4500])] == ["udp"] * 3
+
+
+def test_the_vpn_udp_ports_are_dropped_without_confirm():
+    assert all(entry.proto != "udp" for entry in ports.build(DATA, "vpn").entries)
+
+
+def test_the_curated_file_order_decides_inside_a_class():
+    assert [entry.port for entry in ports.build(DATA, "web").entries] == [
+        443, 80, 8443, 8080, 8000
+    ]

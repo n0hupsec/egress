@@ -29,7 +29,7 @@ tests/fixtures/e2e_transport.py, tests/fixtures/e2e_observations.json
 8. El informe sale sin --confirm; report-only es el defecto.
 9. header.build_header(machine, target, ip, topology, honeypot, engagement) -> dict con
    todos los campos de §24, incluidos los dos avisos de §3 y la estimación forense
-   (paquetes <= budget/2 => "<5%", <= budget => "<10%", si no ">=10%").
+   (packets/budget < 0.05 => "<5%", < 0.10 => "<10%", si no ">=10%").
 10. render(..., brief=..., header=...) pinta la cabecera y, con brief, omite razonamiento
     y suposiciones.
 11. Los EgressError se mapean por §5.x; stderr una línea; stdout solo el informe.

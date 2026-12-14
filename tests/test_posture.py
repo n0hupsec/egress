@@ -9,6 +9,7 @@ from egress.analyze.posture import (
     https_probe_url,
     mixed_content,
     redirected_to_https,
+    ssrf_holds,
     ssrf_probe_url,
     fetched_the_marker,
     scripts_without_sri,
@@ -123,3 +124,31 @@ def test_the_auth_scheme_is_read_and_nothing_else():
     assert auth_challenge(_page({"WWW-Authenticate": "Basic realm=x"})) == ["Basic"]
     assert auth_challenge(_page()) == []
 
+
+
+def test_two_set_cookies_are_both_read():
+    page = _page({"Set-Cookie": "a=1; Path=/, b=2; Path=/"})
+    assert len(cookie_flags(page)) == 2
+
+
+def test_an_expires_comma_does_not_create_a_fake_cookie():
+    page = _page({"Set-Cookie": "sid=1; Expires=Wed, 21 Oct 2027 07:28:00 GMT; Secure"})
+    assert cookie_flags(page) == ["sid without httponly, samesite"]
+
+
+def test_a_lowercase_header_name_is_found():
+    page = _page({"set-cookie": "sid=1; Path=/"})
+    assert cookie_flags(page) == ["sid without secure, httponly, samesite"]
+
+
+def test_ssrf_holds_needs_the_body_to_move():
+    from egress.collect.transport import Response
+    page = Response("http://dmz.example/?next=x", 200, {}, "you asked for https://egress.invalid/x")
+    assert ssrf_holds(page, "the plain page") is True
+    assert ssrf_holds(page, page.body) is False
+
+
+def test_ssrf_holds_rejects_a_body_without_the_marker():
+    from egress.collect.transport import Response
+    plain = Response("http://dmz.example/", 200, {}, "the plain page")
+    assert ssrf_holds(plain, "x") is False

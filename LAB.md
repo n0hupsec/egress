@@ -6,7 +6,7 @@ accepted.
 ## Preparation
 
 - Isolated DMZ, a single entry URL, no access from the auditor into the internal network.
-- egress installed with `pip install -e .` and `egress doctor` green.
+- egress installed with `pip install -e .` and `python -m egress.doctor` green.
 - opsec profile chosen and written down; budget and hard cap recorded.
 - Auditor clock synchronised: timestamps are compared afterwards.
 

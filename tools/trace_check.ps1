@@ -5,7 +5,15 @@ $trace = Get-Content (Join-Path $root 'TRACE.md') -Raw -Encoding UTF8
 $spec  = Get-Content (Join-Path $root 'SPEC.md') -Raw -Encoding UTF8
 $errors = New-Object System.Collections.Generic.List[string]
 
-$rows = [regex]::Matches($trace, '(?m)^\|\s*[^0-9|]*§?([0-9]+[0-9A-Za-z.]*)[^|]*\|\s*([0-9A-Za-z]+)\s*\|')
+$rows = [regex]::Matches($trace, '(?m)^\|\s*[^0-9|]*\xA7?([0-9]+[0-9A-Za-z.]*)[^|]*\|\s*([0-9A-Za-z]+)\s*\|')
+$seen = @{}
+foreach ($m in $rows) {
+  $key = ($trace.Substring($m.Index) -split "\r?\n")[0].Trim()
+  if ($seen.ContainsKey($key)) { $errors.Add("duplicate row: $key") } else { $seen[$key] = $true }
+}
+foreach ($line in ($trace -split "`n")) {
+  if ($line -match '\|\|') { $errors.Add("two rows on one line") }
+}
 foreach ($m in $rows) {
   $sec = $m.Groups[1].Value
   $tid = $m.Groups[2].Value
@@ -22,7 +30,7 @@ foreach ($f in Get-ChildItem -Path $root -Filter 'ticket*.md' -Recurse -ErrorAct
   foreach ($tok in ($m.Groups[1].Value -split ',')) {
     $t = ($tok.Trim() -replace '[^0-9A-Za-z.]','')
     if (-not $t) { continue }
-    $pat = '(?m)^\|\s*[^0-9|]*§?' + [regex]::Escape($t) + '(?![0-9A-Za-z.])[^|]*\|\s*' + [regex]::Escape($tid) + '\s*\|'
+    $pat = '(?m)^\|\s*[^0-9|]*\xA7?' + [regex]::Escape($t) + '(?![0-9A-Za-z.])[^|]*\|\s*' + [regex]::Escape($tid) + '\s*\|'
     if ([regex]::Matches($trace, $pat).Count -eq 0) { $errors.Add("no pair for section $t of $tid") }
   }
 }

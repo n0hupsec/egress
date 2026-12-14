@@ -1,0 +1,18 @@
+{
+  "_doc": "Curated, dated, offline. One row per product branch: introduced <= version < fixed.",
+  "version": 3,
+  "dated": "2026-12-14",
+  "entries": [
+    {"product": "nginx", "introduced": "0.6.18", "fixed": "1.20.1", "cve": "CVE-2021-23017", "note": "resolver off-by-one"},
+    {"product": "nginx", "introduced": "1.23.0", "fixed": "1.23.2", "cve": "CVE-2022-41741", "note": "mp4 module memory disclosure"},
+    {"product": "apache", "introduced": "2.4.49", "fixed": "2.4.51", "cve": "CVE-2021-42013", "note": "path traversal through encoded slashes"},
+    {"product": "httpd", "introduced": "2.4.49", "fixed": "2.4.51", "cve": "CVE-2021-42013", "note": "path traversal through encoded slashes"},
+    {"product": "openssh", "introduced": "8.5", "fixed": "9.8", "cve": "CVE-2024-6387", "note": "regreSSHion, unauthenticated RCE race"},
+    {"product": "tomcat", "introduced": "9.0.0", "fixed": "9.0.31", "cve": "CVE-2020-1938", "note": "ghostcat, AJP file read and include"},
+    {"product": "jquery", "fixed": "3.5.0", "cve": "CVE-2020-11022", "note": "htmlPrefilter XSS"},
+    {"product": "php", "introduced": "7.3", "fixed": "7.4.26", "cve": "CVE-2021-21707", "note": "special character in URL parsing"},
+    {"product": "php", "introduced": "8.0", "fixed": "8.0.13", "cve": "CVE-2021-21707", "note": "special character in URL parsing"},
+    {"product": "lighttpd", "fixed": "1.4.60", "cve": "CVE-2022-22707", "note": "out-of-bounds read in mod_extforward"},
+    {"product": "openssl", "introduced": "1.1.1", "fixed": "1.1.1l", "cve": "CVE-2021-3711", "note": "SM2 decryption buffer overflow"}
+  ]
+}

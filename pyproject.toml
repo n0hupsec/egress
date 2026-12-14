@@ -15,6 +15,9 @@ dependencies = []
 [project.scripts]
 egress = "egress.cli:main"
 
+[tool.setuptools.package-data]
+egress = ["data/*", "fixtures/*.json"]
+
 [tool.setuptools.packages.find]
 include = ["egress*"]
 

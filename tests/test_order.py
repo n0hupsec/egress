@@ -129,3 +129,13 @@ def test_run_breaker_is_idempotent():
     once = order_hypotheses(items)
     twice = order_hypotheses(once)
     assert _ids(once) == _ids(twice)
+
+
+def test_a_refuted_row_sorts_below_an_unverified_one():
+    assert _ids(order_hypotheses([_h("refuted", veracity="V0"),
+                                  _h("blind", veracity="unknown")])) == ["blind", "refuted"]
+
+
+def test_a_refuted_row_sorts_below_a_decisive_absence():
+    assert _ids(order_hypotheses([_h("refuted", veracity="V0"),
+                                  _h("absent", veracity="none")])) == ["absent", "refuted"]

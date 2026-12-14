@@ -169,6 +169,14 @@ The numbers are a starting point chosen for a quiet assessment, not a
 measurement. They live in `data/opsec.yaml` and are meant to be edited per
 engagement.
 
+## Scope and the crossing proof
+
+`--scope` declares what the engagement allows: a comma-separated list of hosts, dot-suffixes and CIDRs. Anything outside it is not touched: routes, posture checks and gambles are degraded as `out of scope` without spending a packet, and a redirect that lands outside is named. No scope means everything is in scope.
+
+`--listen ADDR:PORT` opens a listener on the audit host. The `ssrf_param` check then hands the target `http://ADDR:PORT/<token>` instead of a dead marker, and confirms only when that token comes back. That is a request the target itself made: the difference between a reflection and a crossing. Without `--listen` the check stays a heuristic and the report says so.
+
+`--internal ADDR:PORT` adds two timed fetches through the same parameter, one to the internal address and one to `192.0.2.1` (TEST-NET-1). Both times go to the header as a `timing:` line. Nothing is confirmed from them: a wide difference is evidence that the internal host answered from the target, and the auditor decides.
+
 ## Exit codes
 
 | Code | Meaning |

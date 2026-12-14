@@ -111,7 +111,10 @@ def parse_neigh(text):
             ip=match.group(1), mac=mac, iface=match.group(4), flags=match.group(2)
         ))
     if not out:
-        raise ValueError("no neighbours")
+        lines = [line for line in text.splitlines() if line.strip()]
+        if any(not line.lstrip().lower().startswith("ip address") for line in lines):
+            raise ValueError("no neighbour rows")
+        return ()
     return tuple(out)
 
 

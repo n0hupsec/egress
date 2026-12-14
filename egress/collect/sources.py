@@ -39,7 +39,10 @@ def _normalise(value):
         return None
     if "://" not in value:
         value = "//" + value
-    parts = urlsplit(value)
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return None
     host = parts.netloc.lower()
     if not host:
         return None
@@ -49,6 +52,8 @@ def _normalise(value):
 def _json(transport, url, label, harvest):
     try:
         response = transport(url)
+        if response.truncated:
+            harvest.notes.append(f"{label}: body truncated, partial")
         return json.loads(response.body)
     except (OSError, ValueError, transport_mod.TransportError) as exc:
         harvest.notes.append(f"{label}: {exc}")
@@ -64,7 +69,7 @@ def crt_sh(transport, domain, harvest):
     for row in rows:
         for name in str(row.get("name_value", "")).splitlines():
             name = name.strip().lower().lstrip("*.")
-            if name.endswith(domain):
+            if name == domain or name.endswith("." + domain):
                 harvest.add(name)
 
 
@@ -73,7 +78,7 @@ def wayback(transport, domain, harvest):
     if rows is None:
         return
     for row in rows:
-        if isinstance(row, list) and row:
+        if isinstance(row, list) and row and row[0] != "original":
             harvest.add(row[0])
 
 

@@ -132,3 +132,9 @@ def test_a_hostname_alone_does_not_make_the_topology_a():
     transport = _transport(**{"/sitemap.xml": '<script>var h="db01";</script>'})
     stages = pipeline.collect(BASE, transport)
     assert stages.topology.klass != "A"
+
+
+def test_the_candidate_carries_its_value():
+    from egress.analyze.extract import Finding
+    raws = pipeline.raw_hypotheses([Finding("js_endpoint", "/api/x", "u")], "10.0.0.1")
+    assert raws[0]["value"] == "/api/x"

@@ -5,7 +5,7 @@ import pathlib
 from egress.plan.budget import Budget, load_profile
 from egress.plan.probe import Action, plan
 
-OPSEC = pathlib.Path(__file__).resolve().parents[1] / "data" / "opsec.yaml"
+OPSEC = pathlib.Path(__file__).resolve().parents[1] / "egress" / "data" / "opsec.yaml"
 
 
 def _budget(**overrides):

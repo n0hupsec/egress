@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 GATES = frozenset({22, 3389, 5985, 445, 21, 2049})
-FILTERS = frozenset({6379, 9200, 3306, 5432, 1433, 25, 587, 465, 993, 1194, 500, 4500})
+FILTERS = frozenset({6379, 9200, 3306, 5432, 1433, 25, 587, 465, 993})
 WEB = frozenset({443, 80, 8443, 8080, 8000})
 UDP = frozenset({623, 161, 1194, 500, 4500})
 CLASS_ORDER = ("gate", "filter", "web", "udp")
@@ -84,11 +84,13 @@ def order(ports, open_ports=()):
         )
         for port in ports
     ]
-    return tuple(sorted(entries, key=lambda entry: (entry.cost, CLASS_RANK[entry.klass], entry.port)))
+    ranked = list(enumerate(entries))
+    ranked.sort(key=lambda pair: (pair[1].cost, CLASS_RANK[pair[1].klass], pair[0]))
+    return tuple(entry for _, entry in ranked)
 
 
 def build(path, role, *, open_ports=(), confirm=False, syn=False, all_ports=False):
     entries = order(load_role(path, role, all_ports), open_ports)
     if not confirm:
-        entries = tuple(entry for entry in entries if entry.klass != "udp")
+        entries = tuple(entry for entry in entries if entry.proto != "udp")
     return PortPlan(entries, "syn" if syn else "connect")

@@ -20,8 +20,9 @@ def _digest(page):
     return hashlib.sha256(page.body.encode("utf-8", "surrogateescape")).hexdigest()
 
 
-def catch_all(pages, not_found=()):
+def catch_all(pages, not_found=(), profile="onprem_ngfw"):
     """A repeated body. A 200 on the unknown path is a router fallback, not a honeypot."""
+    cloud = profile == "cloud"
     html = [p for p in pages if not p.url.split("?")[0].endswith(RESOURCE_EXT)]
     if not html:
         return None
@@ -38,11 +39,11 @@ def catch_all(pages, not_found=()):
             "catch-all: the unknown path repeats the root body",
             "a CMS may serve the same 200 page for any path",
         )
-    if len(html) < CATCH_ALL_SUPPORTING:
+    if len(html) < (1 if cloud else CATCH_ALL_SUPPORTING):
         return None
     if len({_digest(page) for page in html}) != 1:
         return None
-    weight = "decisive" if len(html) >= CATCH_ALL_DECISIVE else "supporting"
+    weight = "decisive" if len(html) >= (1 if cloud else CATCH_ALL_DECISIVE) else "supporting"
     return Signal(
         weight, True, True,
         f"catch-all: {len(html)} paths return the same body",
@@ -78,13 +79,13 @@ def missing_ptr(neighbours):
     )
 
 
-def derive(recon, neighbours=()):
+def derive(recon, neighbours=(), profile="onprem_ngfw"):
     pages = list(recon.pages)
     not_found = list(getattr(recon, "not_found", ()))
     html = [p for p in pages if not p.url.split("?")[0].endswith(RESOURCE_EXT)]
     out = []
     for candidate in (
-        catch_all(pages, not_found),
+        catch_all(pages, not_found, profile),
         missing_etag(html + not_found),
         missing_ptr(neighbours),
     ):

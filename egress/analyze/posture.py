@@ -12,7 +12,7 @@ MIXED_RE = re.compile(r"(?i)(?:src|href)\s*=\s*[\x22\x27](http://[^\x22\x27]+)")
 def cookie_flags(page):
     """Cookies set without Secure, HttpOnly or SameSite (A07)."""
     out = []
-    for cookie in (page.headers or {}).get("Set-Cookie", "").split(","):
+    for cookie in _cookies(page):
         name = cookie.split("=", 1)[0].strip()
         if not name:
             continue
@@ -52,21 +52,40 @@ def mixed_content(page):
     return list(dict.fromkeys(MIXED_RE.findall(page.body or "")))
 
 
+_SPLIT_COOKIE = re.compile(r",\s*(?=[^;,]+=)")
+
+
+def _cookies(page):
+    """One string per Set-Cookie; a comma inside Expires is not a boundary."""
+    headers = page.headers or {}
+    if hasattr(headers, "all"):
+        raws = headers.all("set-cookie")
+    else:
+        raws = tuple(v for n, v in headers.items() if n.lower() == "set-cookie")
+    for raw in raws:
+        yield from (part.strip() for part in _SPLIT_COOKIE.split(raw) if part.strip())
+
 SSRF_MARKER = "egress.invalid"
 
 
-def https_probe_url(page):
+def https_probe_url(page, requested=""):
+    """The requested URL when it is http, else the page's own (A02)."""
+    for candidate in (requested, page.url):
+        if candidate and candidate.startswith("http://"):
+            return candidate
+    return ""
     """The page itself when it is served over http, else empty (A02)."""
-    return page.url if page.url.startswith("http://") else ""
 
 
-def ssrf_probe_url(page):
+
+def ssrf_probe_url(page, callback=""):
     """The page with a parameter that takes a URL (A10)."""
     if not page.url.startswith("http"):
         return ""
     base, _, query = page.url.partition("?")
     joiner = "&" if query else "?"
-    return f"{base}{joiner}next=https://{SSRF_MARKER}/x"
+    target = callback or f"https://{SSRF_MARKER}/x"
+    return f"{base}{joiner}next={target}"
 
 
 def redirected_to_https(response):
@@ -80,6 +99,13 @@ def redirected_to_https(response):
 def fetched_the_marker(response):
     """The server pulled the URL we handed it (A10)."""
     return SSRF_MARKER in (response.body or "")
+
+def ssrf_holds(response, baseline=b""):
+    """The parameter reached out: our marker came back and the body moved."""
+    body = response.body or ""
+    if SSRF_MARKER not in body:
+        return False
+    return body != (baseline or "")
 
 
 DEFAULT_PAGE = (
