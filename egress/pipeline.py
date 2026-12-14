@@ -413,8 +413,10 @@ def _interest_inputs(kind, value, occurrences=1):
     """SPEC §19 inputs derived from the finding itself."""
     low = value.lower()
     hints = [hint for hint in NAME_HINTS if hint in low]
+    path = urlsplit(value).path if "://" in value else value
     return {
         "base": BASE_BY_KIND.get(kind, 10),
+        "path_depth": path.count("/"),
         "role": "vpn" if hints and any(h in PIVOT_HINTS for h in hints) else "web",
         "name_hints": len(hints),
         "signal": "preauth" if kind in ("disallowed_path", "api_base") else None,

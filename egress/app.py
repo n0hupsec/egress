@@ -473,7 +473,7 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
         baseline = _digest(recon.not_found[0].body)
     role = _role(hypotheses)
     hits = 0
-    for hypothesis in hypotheses:
+    for index, hypothesis in enumerate(hypotheses):
         url = hypothesis.get("url")
         if not url or hypothesis.get("kind") not in ROUTE_KINDS:
             continue
@@ -495,7 +495,7 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
         if _offscope(url, response, hypothesis["id"], degraded, getattr(machine, "scope", ())):
             continue
         if response.status == 404:
-            matched = next((o for o in observations if getattr(o, "id", None) == hypothesis.get("id")), None)
+            matched = observations[index] if index < len(observations) else None
             if matched is not None:
                 _regrade(hypothesis, matched, honeypot, refuted=True)
             degraded.append(f"{hypothesis['id']}: status 404")

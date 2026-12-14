@@ -71,3 +71,7 @@ def test_every_kind_has_a_base():
 
 def test_without_hints_the_interest_is_still_positive():
     assert _interest("js_endpoint", "/s.js") > 0
+
+def test_the_path_depth_is_derived_from_the_value():
+    assert pipeline._interest_inputs("js_endpoint", "/a/b/c")["path_depth"] == 3
+    assert pipeline._interest_inputs("js_endpoint", "https://a.example/x")["path_depth"] == 1
