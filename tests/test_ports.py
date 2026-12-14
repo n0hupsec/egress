@@ -59,7 +59,11 @@ def test_unknown_role_falls_back_to_unknown():
 
 
 def test_all_ports_lifts_the_unknown_cap():
-    assert len(ports.load_role(DATA, "nope", all_ports=True)) == len(ports.load_roles(DATA)["unknown"])
+    full = ports.load_roles(DATA)["unknown"]
+    capped = ports.load_role(DATA, "nope")
+    lifted = ports.load_role(DATA, "nope", all_ports=True)
+    assert lifted == full
+    assert len(capped) == min(len(full), ports.UNKNOWN_COUNT)
 
 def test_the_vpn_udp_ports_are_udp_class():
     assert [entry.klass for entry in ports.order([1194, 500, 4500])] == ["udp"] * 3

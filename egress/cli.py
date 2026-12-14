@@ -88,7 +88,7 @@ def _parser():
     )
     parser.add_argument("--force", action="store_true", help="allow empty SELECT")
     parser.add_argument("--all", action="store_true", help="rank every subdomain, not only 20")
-    parser.add_argument("--syn", action="store_true", help="label the plan as SYN instead of connect")
+    parser.add_argument("--syn", action="store_true", help="label the plan as SYN; no raw packet is emitted")
     parser.add_argument("--format", dest="fmt", choices=("md", "json"), default="md")
     parser.add_argument("--no-color", dest="color", action="store_false")
     parser.add_argument("--brief", action="store_true", help="compact report")

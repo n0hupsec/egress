@@ -1,6 +1,6 @@
 """Honeypot risk (SPEC §21). Only the resolved DMZ target host, never subdomains.
 
-Arithmetic mirrors veracity (3/1/5), bands 1-2 low / 3-5 medium / >=6 high.
+Arithmetic mirrors veracity (3/1/5), bands 1-2 low / 3-4 medium / >=5 high.
 high requires at least one executed decisive signal (ruled_out:true). A signal
 counts only with ruled_out:true. high caps the cross at V2, scales p by 0.6, and
 caps the budget. Honeypot never suppresses a hypothesis.
@@ -39,10 +39,10 @@ def compute_honeypot(signals, *, is_target: bool = True) -> Honeypot:
         decisive_executed = any(s.weight == "decisive" and s.executed for s in sig)
         return Honeypot("none" if decisive_executed else "unknown", 0)
 
-    if score >= 6 and decisive_ok:
+    if score >= 5 and decisive_ok:
         level = "high"  # high requires >=1 executed decisive signal
     elif score >= 3:
-        level = "medium"  # includes >=6 supporting-only (no decisive): capped at medium
+        level = "medium"  # includes >=5 supporting-only (no decisive): capped at medium
     else:
         level = "low"
 

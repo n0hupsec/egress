@@ -43,7 +43,8 @@ def _green_eligible(item: dict) -> bool:
     """SPEC 24: a door, not a hint. Observed, not a honeypot, worth the trip."""
     if not item.get("has_direct_observation"):
         return False
-    if item.get("honeypot") == "high":
+    level = item.get("honeypot") or (item.get("interest_inputs") or {}).get("honeypot")
+    if level == "high":
         return False
     if item.get("signal") == "preauth":
         return True
