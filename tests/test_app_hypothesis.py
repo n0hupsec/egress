@@ -115,10 +115,10 @@ def test_a_refuted_confirmation_grades_V0():
     assert hypothesis["veracity"] == "V0"
 
 
-def test_the_same_confirmation_without_refutation_stays_V1():
+def test_a_confirmation_without_refutation_reaches_V2():
     from types import SimpleNamespace
 
     hypothesis = {"interest_inputs": {"has_direct_observation": False, "base": 30},
                   "interest": 0}
     app._regrade(hypothesis, _obs(), SimpleNamespace(level="low"))
-    assert hypothesis["veracity"] == "V1"
+    assert hypothesis["veracity"] == "V2"

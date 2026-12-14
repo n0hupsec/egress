@@ -39,7 +39,7 @@ def test_normal_is_the_default(monkeypatch):
 
 
 
-def test_the_directed_checks_have_their_own_packets(monkeypatch):
+def test_a_declared_budget_is_a_total_ceiling(monkeypatch):
     monkeypatch.setattr(pipeline, "resolve_host", lambda url, r=None: "203.0.113.10")
 
     def transport(url):
@@ -50,6 +50,19 @@ def test_the_directed_checks_have_their_own_packets(monkeypatch):
     machine.budget_given = True
     app.run("http://dmz.example/", machine=machine, transport=transport,
             fmt="json", color=False)
-    assert machine.requests_directed >= 2
+    assert machine.requests_directed <= 1
     assert machine.admitted <= 1
 
+
+
+def test_without_a_budget_the_posture_keeps_its_packets(monkeypatch):
+    monkeypatch.setattr(pipeline, "resolve_host", lambda url, r=None: "203.0.113.10")
+
+    def transport(url):
+        return Response(url, 200, {}, "<html></html>")
+
+    machine = _machine()
+    machine.budget_given = False
+    app.run("http://dmz.example/", machine=machine, transport=transport,
+            fmt="json", color=False)
+    assert machine.requests_directed >= 2

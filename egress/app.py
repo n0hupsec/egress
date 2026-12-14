@@ -306,7 +306,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         for page in getattr(stages.recon, "pages", ()):
             machine.hosts.add(urlsplit(page.url).hostname or "")
         recon = stages.recon
-        machine.spent += int(getattr(stages.recon, "requests", 0) or 0)
+        # The passive phase has its own counter: --budget is about directed packets.
         b_signals = list(getattr(stages, "b_signals", ()))
         ip = stages.ip
         machine._go("RESOLVE")
@@ -548,17 +548,20 @@ def _posture(hypotheses, machine, budget, transport, observations, honeypot, deg
         if kind == "ssrf_param" and listener is not None:
             token = secrets.token_hex(8)
             url = url.replace(f"https://{posture.SSRF_MARKER}/x", listener.url(token))
-        admitted, _ = budget.admit(machine.clock(), role)
-        if not admitted:
-            break
         try:
             baseline = ""
             if kind == "ssrf_param":
+                admitted, _ = budget.admit(machine.clock(), role)
+                if not admitted:
+                    break
                 try:
                     baseline = (_fetch(transport, url.partition("?")[0]).body or "")[:4096]
                     machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
                 except Exception:  # noqa: BLE001 - a missing baseline only weakens the check
                     pass
+            admitted, _ = budget.admit(machine.clock(), role)
+            if not admitted:
+                break
             response = _fetch(transport, url, follow=kind != "https_redirect_absent")
         except Exception as exc:  # noqa: BLE001 - a dead check is not a run failure
             degraded.append(f"{hypothesis['id']}: {type(exc).__name__}")
@@ -630,15 +633,17 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     role = _role(hypotheses)
     if degraded is not None:
         degraded.extend(f"{a['id']}: no hypothesis it can change" for a in skipped)
+    posture_cap = _hard_cap(machine)
     posture_budget = Budget(
         load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud")),
         confirm=machine.confirm,
-        hard_cap=POSTURE_BUDGET,
+        hard_cap=POSTURE_BUDGET if posture_cap is None else min(POSTURE_BUDGET, posture_cap),
         honeypot=getattr(honeypot, "level", "unknown"),
     )
     posture_hits = _posture(
         hypotheses, machine, posture_budget, transport, observations, honeypot, degraded
     )
+    machine.spent += posture_budget.used
     profile = load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud"))
     route_budget = Budget(
         replace(profile, burst=0, negatives=0),
@@ -660,10 +665,10 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
         entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
     )
     machine.spent += budget.used
-    machine.admitted = route_budget.used + budget.used
+    machine.admitted = route_budget.used + budget.used + posture_budget.used
     gamble_hits = _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon)
     executed = [result for result in results if result.status != "skipped"]
-    machine.packets = len(executed) + gamble_hits + route_hits + posture_hits
+    machine.packets = getattr(machine, "requests_directed", 0) + len(executed)
     opened = {result.port for result in results if result.status == "open"}
     if opened:
         machine.open_ports = tuple(sorted(set(machine.open_ports) | opened))
@@ -687,6 +692,9 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
     degraded = [] if degraded is None else degraded
     parts = urlsplit(url)
     origin = f"{parts.scheme}://{parts.netloc}"
+    ceiling = None
+    if getattr(machine, "budget_given", False):
+        ceiling = int(getattr(machine, "budget", 0) or 0)
     hits = 0
     baseline = ""
     if recon is not None and getattr(recon, "not_found", None):
@@ -694,9 +702,13 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
     for action in actions:
         if "path" not in action:
             continue
+        if ceiling is not None and getattr(machine, "spent", 0) >= ceiling:
+            degraded.append("gambles: budget exhausted")
+            break
         try:
             response = transport(urljoin(origin, action["path"]))
             machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
+            machine.spent = getattr(machine, "spent", 0) + 1
             if not hasattr(machine, "hosts"):
                 machine.hosts = set()
             machine.hosts.add(urlsplit(urljoin(origin, action["path"])).hostname or "")
@@ -730,7 +742,16 @@ def _confirm(action, machine, hypotheses, observations, honeypot):
 
 def _regrade(hypothesis, observation, honeypot, refuted=False):
     """A confirmation moves the grade: the alternative is ruled out (SPEC 18)."""
-    confirmed = replace(observation, executed=True, ruled_out=True)
+    if refuted:
+        confirmed = replace(observation, executed=True, ruled_out=True, source_strength="strong")
+    else:
+        confirmed = replace(
+            observation,
+            executed=True,
+            ruled_out=True,
+            source_strength="strong",
+            weight="decisive",
+        )
     hypothesis["veracity"] = _cap_veracity(
         compute_veracity([confirmed], refuted=refuted).grade, honeypot
     )
