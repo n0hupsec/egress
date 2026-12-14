@@ -39,18 +39,30 @@ def iso_z(stamp: float) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+FORENSIC_BANDS = (
+    (0.05, "<5%"),
+    (0.10, "<10%"),
+    (0.25, "<25%"),
+    (0.50, "<50%"),
+    (0.75, "<75%"),
+    (1.00, "<100%"),
+)
+
+
 def forensic(packets: int, budget_total: float) -> str:
-    """Packet band against the budget: never a duration."""
+    """How loud the run was: packets the target saw, in graduated bands."""
     packets = int(packets or 0)
     budget_total = float(budget_total or 0)
+    if packets <= 0:
+        return "none"
     if budget_total <= 0:
-        return ">=10%" if packets else "<5%"
-    ratio = packets / budget_total
-    if ratio < 0.05:
-        return "<5%"
-    if ratio < 0.10:
-        return "<10%"
-    return ">=10%"
+        return "no budget declared"
+    share = min(packets / budget_total, 1.0)
+    for limit, label in FORENSIC_BANDS:
+        if share < limit:
+            return label
+    return "100%"
+
 
 
 def _branches(topology) -> list:

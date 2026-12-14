@@ -87,7 +87,7 @@ def test_packets_come_from_machine():
 
 
 def test_forensic_is_derived_from_packets_and_budget():
-    assert header(machine=Machine(packets=99, budget=100))["forensic"] == ">=10%"
+    assert header(machine=Machine(packets=99, budget=100))["forensic"] == "<100%"
 
 
 def test_topology_emits_klass():
@@ -165,12 +165,22 @@ def test_header_with_both_warnings_keeps_them_in_order():
 
 
 @pytest.mark.parametrize(
-    "packets,budget,tramo",
-        [(0, 100, "<5%"), (4, 100, "<5%"), (9, 100, "<10%"), (10, 100, ">=10%"),
-         (100, 100, ">=10%"), (0, 0, "<5%"), (1, 0, ">=10%")],
+    "packets,budget,band",
+    [
+        (0, 100, "none"),
+        (4, 100, "<5%"),
+        (9, 100, "<10%"),
+        (20, 100, "<25%"),
+        (40, 100, "<50%"),
+        (70, 100, "<75%"),
+        (99, 100, "<100%"),
+        (100, 100, "100%"),
+        (200, 100, "100%"),
+        (5, 0, "no budget declared"),
+    ],
 )
-def test_the_three_forensic_bands(packets, budget, tramo):
-    assert forensic(packets, budget) == tramo
+def test_the_forensic_bands_are_graduated(packets, budget, band):
+    assert forensic(packets, budget) == band
 
 
 def test_forensic_is_a_share_of_the_budget():
@@ -178,9 +188,15 @@ def test_forensic_is_a_share_of_the_budget():
 
     assert forensic(1, 30) == "<5%"
     assert forensic(2, 30) == "<10%"
-    assert forensic(3, 30) == ">=10%"
-    assert forensic(3, 6) == ">=10%"
-    assert forensic(0, 0) == "<5%"
+    assert forensic(3, 30) == "<25%"
+    assert forensic(3, 6) == "<75%"
+    assert forensic(0, 0) == "none"
+
+
+def test_forensic_never_exceeds_one_hundred_percent():
+    from egress.report.header import forensic
+
+    assert forensic(40, 30) == "100%"
 
 
 def test_low_confidence_warning_carries_the_numbers_and_the_cause():
