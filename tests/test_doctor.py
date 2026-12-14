@@ -17,7 +17,6 @@ ROWS = {
     "_check_route": "without default route: no egress, RESOLVE stays passive",
     "_check_gau": "recon_ext degraded to DNS and Wayback",
     "_check_waybackurls": "recon_ext degraded to gau and DNS",
-    "_check_curl_cffi": "without JA3, p loses the fingerprint",
     "_check_artifacts": "without artifacts: no HTML/JS cache, ANALYZE stays at zero",
     "_check_dns": "without target DNS: no RESOLVE, cache only",
 }
@@ -84,13 +83,6 @@ def test_missing_gau_exits_1(all_ok, monkeypatch):
     assert "recon_ext degraded to DNS and Wayback" in out
 
 
-def test_missing_curl_cffi_exits_1(all_ok, monkeypatch):
-    monkeypatch.setattr(doctor, "_check_curl_cffi", lambda target=None: (False, "x"))
-    code, out = _run()
-    assert code == doctor.EXIT_DEGRADED
-    assert "without JA3, p loses the fingerprint" in out
-
-
 # --- acceptance 5: every matrix line has its test ----------------------------
 @pytest.mark.parametrize("name", sorted(ROWS))
 def test_each_matrix_line_has_its_row(all_ok, monkeypatch, name):
@@ -129,12 +121,6 @@ def test_binary_missing(monkeypatch):
     monkeypatch.setattr(doctor.shutil, "which", lambda n, path=None: None)
     ok, detail = doctor._check_gau()
     assert not ok and "PATH" in detail
-
-
-def test_curl_cffi_missing(monkeypatch):
-    monkeypatch.setattr(doctor.importlib.util, "find_spec", lambda n, path=None: None)
-    ok, detail = doctor._check_curl_cffi()
-    assert not ok and "not importable" in detail
 
 
 def test_iface_present(monkeypatch):
@@ -182,7 +168,7 @@ def test_artifacts_ok(monkeypatch, tmp_path):
 def test_artifacts_missing(monkeypatch, tmp_path):
     monkeypatch.setenv(doctor.ARTIFACTS_ENV, str(tmp_path / "nope"))
     ok, detail = doctor._check_artifacts()
-    assert ok and "created" in detail
+    assert not ok and "missing" in detail
 
 
 @pytest.mark.skipif(os.name == "nt", reason="mode bits are synthetic on Windows")
@@ -249,7 +235,7 @@ def test_only_loopback_is_missing(monkeypatch):
     assert "loopback" in detail
 
 
-def test_artifacts_dir_is_created(monkeypatch, tmp_path):
+def test_artifacts_dir_is_not_created(monkeypatch, tmp_path):
     import os
 
     from egress import doctor
@@ -257,10 +243,9 @@ def test_artifacts_dir_is_created(monkeypatch, tmp_path):
     target = tmp_path / "artifacts"
     monkeypatch.setenv(doctor.ARTIFACTS_ENV, str(target))
     ok, detail = doctor._check_artifacts()
-    assert ok is True
-    assert target.is_dir()
-    if os.name != "nt":
-        assert target.stat().st_mode & 0o777 == 0o750
+    assert ok is False
+    assert "missing" in detail
+    assert not target.exists()
 
 
 def test_the_standard_directories_are_searched_without_a_path(monkeypatch):

@@ -85,7 +85,8 @@ class _BoundHTTPS(http.client.HTTPSConnection):
             self.sock = sock
             self._tunnel()
             sock = self.sock
-        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+        name = self._tunnel_host or self.host
+        self.sock = self._context.wrap_socket(sock, server_hostname=name)
 
 
 class _CappedRedirect(urllib.request.HTTPRedirectHandler):
@@ -134,6 +135,13 @@ def _bound_opener(iface, follow=True):
     )
 
 
+def _proxy_opener(proxy, follow=True):
+    """A proxy is a decision, not a default: no proxy means a direct fetch."""
+    handlers = [_CappedRedirect() if follow else _NoRedirect()]
+    handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
+    return urllib.request.build_opener(*handlers)
+
+
 def _socket_of(response):
     for path in ("fp.raw._sock", "fp.fp.raw._sock"):
         node = response
@@ -179,23 +187,25 @@ def _decode(raw, encoding):
 
 
 class HttpTransport:
-    def __init__(self, timeout=10.0, opener=None, iface=None, clock=None):
+    def __init__(self, timeout=10.0, opener=None, iface=None, clock=None, proxy=""):
         if timeout is None or float(timeout) <= 0:
             raise ValueError("timeout must be a positive number of seconds")
         self.timeout = float(timeout)
         self.iface = iface
         self._clock = clock or time.monotonic
+        self.proxy = proxy or ""
         if opener is not None:
             self._opener = opener
+            self._opener_static = opener
+        elif proxy:
+            self._opener = _proxy_opener(proxy, follow=True)
+            self._opener_static = _proxy_opener(proxy, follow=False)
         elif iface:
             self._opener = _bound_opener(iface)
+            self._opener_static = _bound_opener(iface, follow=False)
         else:
             self._opener = urllib.request.build_opener(_CappedRedirect())
-        self._opener_static = opener or (
-            _bound_opener(iface, follow=False)
-            if iface
-            else urllib.request.build_opener(_NoRedirect())
-        )
+            self._opener_static = urllib.request.build_opener(_NoRedirect())
 
     def _read(self, response, deadline):
         """Read one chunk per underlying recv so the deadline actually bites."""

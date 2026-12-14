@@ -1,6 +1,6 @@
 """Doctor: runtime prerequisites and degradation matrix (SPEC §5, §25; ticket 07c).
 
-Checks root, usable interface, default route, gau, waybackurls, curl_cffi, the
+Checks root, usable interface, default route, gau, waybackurls, the
 artifact directory permissions and DNS resolution of the target. One line per
 check, no colour off a TTY, no network beyond the DNS resolution itself.
 
@@ -112,16 +112,6 @@ def _check_waybackurls(target=None):
     return _binary("waybackurls")
 
 
-def _check_curl_cffi(target=None):
-    if importlib.util.find_spec("curl_cffi") is None:
-        return False, "module not importable"
-    try:
-        import curl_cffi
-    except Exception as exc:  # noqa: BLE001 - any import failure is the finding
-        return False, f"import failed: {exc}"
-    return True, str(getattr(curl_cffi, "__version__", "present"))
-
-
 def _artifacts_dir():
     return os.environ.get(ARTIFACTS_ENV) or ARTIFACTS_DEFAULT
 
@@ -129,12 +119,7 @@ def _artifacts_dir():
 def _check_artifacts(target=None):
     path = _artifacts_dir()
     if not os.path.isdir(path):
-        try:
-            os.makedirs(path, mode=0o750, exist_ok=True)
-            os.chmod(path, 0o750)
-        except OSError as exc:
-            return False, f"{path} missing and cannot be created: {exc}"
-        return True, f"{path} created 0750"
+        return False, f"{path} missing"
     if not os.access(path, os.W_OK):
         return False, f"{path} not writable"
     if os.name == "nt":
@@ -174,8 +159,6 @@ def _checks(target=None):
         Check("gau", False, _check_gau, "recon_ext degraded to DNS and Wayback"),
         Check("waybackurls", False, _check_waybackurls,
               "recon_ext degraded to gau and DNS"),
-        Check("curl_cffi", False, _check_curl_cffi,
-              "without JA3, p loses the fingerprint"),
         Check("artifacts", True, _check_artifacts,
               "without artifacts: no HTML/JS cache, ANALYZE stays at zero"),
         Check("dns", True, _check_dns,

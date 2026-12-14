@@ -176,7 +176,7 @@ def test_https_tunnels_through_a_proxy(monkeypatch):
     conn._tunnel = lambda: calls.append("tunnel")
     conn.connect()
     assert "tunnel" in calls
-    assert ("tls", "proxy.example") in calls
+    assert ("tls", "dmz.example") in calls
 
 
 def test_ipv6_literals_use_the_right_family(monkeypatch):

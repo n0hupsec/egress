@@ -89,6 +89,9 @@ def _parser():
     parser.add_argument("--force", action="store_true", help="allow empty SELECT")
     parser.add_argument("--all", action="store_true", help="rank every subdomain, not only 20")
     parser.add_argument("--syn", action="store_true", help="label the plan as SYN; no raw packet is emitted")
+    parser.add_argument(
+        "--proxy", default="", help="http(s) proxy URL; empty means direct"
+    )
     parser.add_argument("--format", dest="fmt", choices=("md", "json"), default="md")
     parser.add_argument("--no-color", dest="color", action="store_false")
     parser.add_argument("--brief", action="store_true", help="compact report")
@@ -163,7 +166,7 @@ def main(argv=None):
             machine.listener = listener_mod.Listener(host, int(port or 0)).start()
         machine.internal = args.internal
         machine.engagement_ref = args.ref
-        transport = app.load_transport(args.transport, iface=machine.iface)
+        transport = app.load_transport(args.transport, iface=machine.iface, proxy=args.proxy)
         result = app.run(
             args.url,
             machine=machine,
