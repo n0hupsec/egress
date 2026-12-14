@@ -2,7 +2,7 @@
 verify.ps1 - closing gate for the egress repo.
 
 WHO RUNS IT: an agent with a shell. It does not edit it while it runs.
-COMO: powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1
+USAGE: powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1
 
 RULES, in order of importance:
 
@@ -41,7 +41,7 @@ Section 'script integrity';
 $rawSelf = Get-Content -Raw $self;
 $mangled = $false;
 if (-not $rawSelf) { Write-Host '  fichero vacio o ilegible' -ForegroundColor Red; $mangled = $true };
-try { [scriptblock]::Create($rawSelf) | Out-Null } catch { Write-Host '  no parsea: se perdieron saltos de linea o llaves' -ForegroundColor Red; $mangled = $true };
+try { [scriptblock]::Create($rawSelf) | Out-Null } catch { Write-Host '  does not parse: line breaks or braces were lost' -ForegroundColor Red; $mangled = $true };
 $badDollar = ([regex]::Matches($rawSelf, '\$\.')).Count;
 if ($badDollar -gt 0) { Write-Host ('  ' + $badDollar + ' wrong occurrences with a dot') -ForegroundColor Red; $mangled = $true };
 $badStar = ([regex]::Matches($rawSelf, '\$\*')).Count;
@@ -63,7 +63,7 @@ if (-not (Test-Path $exe)) { continue };
 $o = (& $exe @pre -c "print(1)" 2>&1 | Out-String);
 if ($LASTEXITCODE -eq 0 -and $o.Trim() -eq '1') { $py = $exe; $pyPre = $pre; break };
 };
-if (-not $py) { Fail 'no usable python interpreter'; Head (($cands | ForEach-Object { $_[0] }) -join [char]10) } else { Pass ('interprete: ' + $py + ' ' + ($pyPre -join ' ')); & $py @pyPre -c "import sys; print(sys.version.split()[0])" 2>&1 | ForEach-Object { Write-Host ('        ' + $_) } };
+if (-not $py) { Fail 'no usable python interpreter'; Head (($cands | ForEach-Object { $_[0] }) -join [char]10) } else { Pass ('interpreter: ' + $py + ' ' + ($pyPre -join ' ')); & $py @pyPre -c "import sys; print(sys.version.split()[0])" 2>&1 | ForEach-Object { Write-Host ('        ' + $_) } };
 if (-not $py) { Write-Host 'Without python there is nothing to verify.' -ForegroundColor Red; if ($log) { Stop-Transcript | Out-Null }; exit 1 };
 Section 'repo state';
 $b = (git rev-parse --abbrev-ref HEAD).Trim();

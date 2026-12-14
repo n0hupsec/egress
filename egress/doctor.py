@@ -170,8 +170,8 @@ def _mark(ok, essential, color):
     if ok:
         return f"{GREEN}ok{RESET}" if color else "ok"
     if essential:
-        return f"{RED}FALTA{RESET}" if color else "MISSING"
-    return f"{YELLOW}DEGRADA{RESET}" if color else "DEGRADED"
+        return f"{RED}MISSING{RESET}" if color else "MISSING"
+    return f"{YELLOW}DEGRADED{RESET}" if color else "DEGRADED"
 
 
 def main(argv=None, out=None):
