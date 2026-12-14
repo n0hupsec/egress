@@ -38,7 +38,7 @@ jobs:
         run: python -c "from egress import app; from egress.plan.budget import load_profile; load_profile(app._data('opsec.yaml'), 'onprem_ngfw'); print('data ok')"
       - shell: pwsh
         run: |
-          $out = python -m egress.doctor
+          $out = python -m egress.doctor | Out-String
           $out
           if ($out -notmatch 'root:') { throw 'doctor did not report the root check' }
           if ($out -notmatch 'artifacts:') { throw 'doctor did not report the artifacts check' }
