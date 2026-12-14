@@ -40,8 +40,19 @@ A row leaves this file only with its test green.
 - Engagement scope undeclared: `--scope` with hosts, suffixes and CIDR, nothing outside is touched - `ab8011d`.
 - The DMZ to internal crossing was not measured: `--listen` with a token and a callback - `39777ca`.
 - DMZ to APP unmeasured: `--internal` publishes the timings against an internal host and a dead address - `d18d49f`.
+- The honeypot could never reach high: three producers score 3+1+1 against a threshold of 6 - `93980d1`.
+- `_green_eligible` read an item key the pipeline never wrote, so the rule was inert - `93980d1`.
+- `--all` is a no-op while the curated unknown list holds exactly UNKNOWN_COUNT ports - `93980d1`.
+- `--syn` labelled the plan but emitted no raw packet - `93980d1`.
+- verify.ps1 checked its integrity anchors inside its own array and froze SPEC against main - `93980d1`.
+- The runtime image shipped pytest and curl it never uses - `93980d1`.
+- opsec.yaml carried default_profile and hard_cap that nothing read - `93980d1`.
+- THIRD-PARTY.md described an optional module as a binary, in Spanish - `93980d1`.
+- The local agent config lived in the repository - `2e38d18`.
+- The thin-main warning read budget counters the machine does not keep - `296d897`.
 
 ## False positives
+- `POSTURE_BUDGET` ignores `--budget`: the directed posture checks keep their own two packets, like the gambles (SPEC 14).
 
 - `_interest` does not discard `target`: it applies it.
 - `raw_hypotheses` dedupes by value: by id.
