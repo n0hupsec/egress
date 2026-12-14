@@ -11,6 +11,3 @@ build/
 # bytecode
 __pycache__/
 *.pyc
-
-# editor and agent config, local only
-.claude/
