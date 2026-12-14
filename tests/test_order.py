@@ -2,7 +2,7 @@
 
 Contract:
   egress.plan.order.order_hypotheses(items: list[dict]) -> list[dict]
-Order: requires -> veracidad -> interés -> p.via -> p.service -> p.cred,
+Order: requires -> veracity -> interest -> p.via -> p.service -> p.cred,
        blast high last at equal veracity, total tie broken by id, and the run
        breaker caps runs per class at racha_max(k) = ceil(n_k / (n_others + 1)).
 """
@@ -46,7 +46,7 @@ def test_veracity_outranks_interest():
     ])) == ["b", "a"]
 
 
-# AC: orden requires -> veracidad -> interés -> p.via -> p.service -> p.cred
+# AC: order requires -> veracity -> interest -> p.via -> p.service -> p.cred
 def test_requires_satisfied_first():
     unsat = _h("a", requires_satisfied=False, veracity="V3", interest=100)
     sat = _h("b", requires_satisfied=True, veracity="V0", interest=0)
@@ -60,7 +60,7 @@ def test_full_lexicographic_chain():
     assert _ids(order_hypotheses([a, b, c])) == ["c", "b", "a"]
 
 
-# AC: blast high al final a igual veracidad
+# AC: blast high al final a igual veracity
 def test_blast_high_sinks_within_same_veracity():
     assert _ids(order_hypotheses([
         _h("a", blast_radius="high", interest=0), _h("b", blast_radius="low", interest=0)
@@ -73,12 +73,12 @@ def test_blast_high_does_not_outrank_higher_veracity():
     ])) == ["a", "b"]
 
 
-# AC: empate total resuelto por id
+# AC: a total tie is broken by id
 def test_total_tie_broken_by_id():
     assert _ids(order_hypotheses([_h("z"), _h("a"), _h("m")])) == ["a", "m", "z"]
 
 
-# AC: máx de racha por clase = ceil(n_k / (n_others + 1))  (renamed from the old
+# AC: max burst per class = ceil(n_k / (n_others + 1))  (renamed from the old
 # two-per-class test; the formula is documented in order._break_class_runs)
 def _mix(spec):
     # spec: {"A": n, "B": m, ...}; ids sort so classes group deterministically

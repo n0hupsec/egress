@@ -20,7 +20,7 @@ CASES = json.loads((FIX / "topo_cases.json").read_text(encoding="utf-8"))["cases
 
 
 # AC: 1 A signal => A; 5 B and 0 A => B; 2 B => unknown; never B below 4;
-#     contradicción posterior baja a unknown
+#     a later contradiction drops it to unknown
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
 def test_topology_classification(case):
     t = classify_topology(
@@ -53,7 +53,7 @@ def test_decided_class_emits_single_branch():
     assert classify_topology([], ["b"] * 4).branches == ("B",)
 
 
-# AC: contradicción posterior baja a unknown (and then emits both branches)
+# AC: a later contradiction drops it to unknown (and then emits both branches)
 def test_contradiction_drops_to_unknown_and_splits():
     t = classify_topology(["a"], ["b"] * 5, contradiction=True)
     assert t.klass == "unknown"

@@ -1,4 +1,4 @@
-# Puertos por rol. Curado, fechado y versionado.
+# Ports by role. Curated, dated and versioned.
 version: 2026-12-11
 roles:
   web: [443, 80, 8443, 8080, 8000]
