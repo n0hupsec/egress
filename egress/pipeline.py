@@ -18,6 +18,8 @@ KIND_MAP = {
     "internal_hostname": ("A", "internal hostname reachable from the DMZ"),
     "staging_hostname": ("A", "staging hostname pointing inside"),
     "js_endpoint": ("B", "endpoint may reach the internal network"),
+    "admin_panel": ("B", "administration panel may be exposed"),
+    "injectable_param": ("B", "parameter takes input into a query"),
     "static_asset": ("B", "static asset served under the edge"),
     "api_base": ("B", "api base may front an internal service"),
     "secret_candidate": ("B", "candidate secret may unlock a crossing"),
@@ -54,6 +56,8 @@ BASE_BY_KIND = {
     "api_base": 25,
     "secret_candidate": 25,
     "js_endpoint": 20,
+    "admin_panel": 25,
+    "injectable_param": 20,
     "static_asset": 8,
     "sourcemap": 20,
     "html_comment": 15,
@@ -142,6 +146,8 @@ VALUE_PRIORITY = {
     "sourcemap": 4,
     "secret_candidate": 5,
     "js_endpoint": 6,
+    "admin_panel": 5,
+    "injectable_param": 7,
     "txt_token": 7,
     "spf_include": 8,
     "xss_indicated": 9,
@@ -199,6 +205,14 @@ CHANGE_BY_KIND = {
     "js_endpoint": {
         "downgrade": "the path answers 404 from the lab",
         "upgrade": "the path answers 200 from the lab",
+    },
+    "admin_panel": {
+        "downgrade": "the panel answers 404 from the lab",
+        "upgrade": "the panel answers 200 or 401 from the lab",
+    },
+    "injectable_param": {
+        "downgrade": "the parameter is static and never leaves the page",
+        "upgrade": "the parameter reaches a query: test it by hand",
     },
     "static_asset": {
         "downgrade": "the asset answers 404 from the lab",

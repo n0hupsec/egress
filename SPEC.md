@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.11
 frozen: 2026-12-13
-hash: 2200ad01fc8615530669a2e338172380dd8ae78d34b4533f588e90db605c8939
+hash: ca543783f4f8813864f6e8c45049ceb5a81ffe7e37b521296f5b2b8a05e560a4
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -84,7 +84,7 @@ Only over cached HTML/JS: internal and staging hostnames, API bases, endpoint ro
 sourceMappingURL and source maps, HTML comments and pending markers with routes, candidate
 secrets, TXT verification tokens, SPF includes, Disallow routes.
 Kinds: js_endpoint, api_base, html_comment, sourcemap, secret_candidate, txt_token,
-spf_include, disallowed_path, and the passive leaks csp_host, cors_origin, cookie_domain,
+spf_include, disallowed_path, admin_panel, injectable_param, and the passive leaks csp_host, cors_origin, cookie_domain,
 proxy_header, preconnect, form_action, redirect_target, security_header_absent, and the
 posture gaps cookie_flag_absent, version_disclosure, sri_absent, mixed_content. The
 directed pair https_redirect_absent and ssrf_param costs one request each and only runs with
@@ -104,6 +104,10 @@ js_endpoint: well-formed route/host AND not a library route (node_modules, polyf
 cdn.jsdelivr, webpack).
 internal_hostname: no dot, or .local/.corp/.lan, or RFC1918, or a discovered sibling
 domain.
+admin_panel: a curated administration path (admin, administrator, manager, phpmyadmin,
+adminer, pma, console, wp-admin), reported as an absolute URL on the target origin.
+injectable_param: a form action with at least one named input, or a URL literal carrying
+a query parameter. It is a candidate for manual testing: no payload is ever sent.
 name_hint or rDNS alone never promote. Banner or version alone never promote without a
 configuration signature.
 ## §10 RESOLVE

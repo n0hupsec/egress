@@ -294,3 +294,25 @@ def test_a_route_becomes_absolute_on_the_target():
 
 def test_a_sixteen_character_identifier_is_not_a_secret():
     assert extract.secret_candidates("u0275routerPageId lastCookieString") == []
+
+
+def test_an_admin_panel_becomes_an_absolute_endpoint():
+    assert extract.admin_panels('href="/phpmyadmin/"', "http://a.example/p") == [
+        "http://a.example/phpmyadmin"
+    ]
+
+
+def test_a_form_with_a_named_input_is_an_injection_candidate():
+    found = extract.injectable_params(
+        '<form action="/login"><input name="user"></form>', "http://a.example/p"
+    )
+    assert found == ["http://a.example/login?user="]
+
+
+def test_a_url_with_a_query_is_an_injection_candidate():
+    found = extract.injectable_params('fetch("/api/items?id=1")', "http://a.example/p")
+    assert found == ["http://a.example/api/items?id=1"]
+
+
+def test_a_form_without_inputs_is_not_a_candidate():
+    assert extract.injectable_params('<form action="/x"></form>', "http://a.example/p") == []

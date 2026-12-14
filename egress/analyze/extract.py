@@ -59,6 +59,16 @@ PARENT_LIT_RE = re.compile(
 PARENT_VAR_RE = re.compile(
     r"""([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\+\s*["'`]?$"""
 )
+ADMIN_RE = re.compile(
+    r"""(?i)(?:^|["'`\s(=,])(/(?:admin|administrator|manager|phpmyadmin|adminer|pma|console|wp-admin)"""
+    r"""(?:/[A-Za-z0-9._~%-]+)*)"""
+)
+FORM_RE = re.compile(r"""(?is)<form\b[^>]*>(.*?)</form>""")
+ACTION_RE = re.compile(r"""(?is)<form\b[^>]*\baction\s*=\s*["']([^"']*)["']""")
+INPUT_RE = re.compile(
+    r"""(?is)<(?:input|textarea|select)\b[^>]*\bname\s*=\s*["']([^"']+)["']"""
+)
+QUERY_RE = re.compile(r"""["'`](/(?:[A-Za-z0-9._~%/-]*)\?[A-Za-z0-9_.-]+=[^"'`\s]*)["'`]""")
 PATH_LITERAL_RE = re.compile(
     r"""(?:^|(?<=["`'`\s(]))(/(?:[A-Za-z0-9._~%-]+/)*[A-Za-z0-9._~%-]+)"""
 )
@@ -212,6 +222,45 @@ def _page_path(low):
     if low.count("/") <= 1:
         return extension in PAGE_EXT or not extension
     return low.count("/") == 2 and extension in PAGE_EXT
+
+
+def _origin(source):
+    split = urlsplit(source)
+    return f"{split.scheme}://{split.netloc}" if split.netloc else ""
+
+
+def admin_panels(text, source=""):
+    """A path that looks like an administration panel: existence, not exploitation."""
+    origin = _origin(source)
+    out = []
+    for match in ADMIN_RE.finditer(text):
+        path = match.group(1).rstrip(".")
+        out.append(origin + path if origin else path)
+    return list(dict.fromkeys(out))
+
+
+def injectable_params(text, source=""):
+    """An endpoint that takes input: a candidate for manual injection testing."""
+    origin = _origin(source)
+    out = []
+    for block in FORM_RE.finditer(text):
+        names = INPUT_RE.findall(block.group(1) or "")
+        if not names:
+            continue
+        action = ACTION_RE.search(block.group(0))
+        target = action.group(1) if action else ""
+        if not target:
+            target = urlsplit(source).path or "/"
+        if "://" not in target:
+            target = origin + "/" + target.lstrip("/") if origin else target
+        joiner = "&" if "?" in target else "?"
+        out.append(f"{target}{joiner}{names[0]}=")
+    for match in QUERY_RE.finditer(text):
+        path = match.group(1)
+        if "://" not in path and origin:
+            path = origin + path
+        out.append(path)
+    return list(dict.fromkeys(out))
 
 
 def _bases(text):
@@ -382,6 +431,8 @@ def analyze(text, source="", siblings=()):
     for kind, value in internal_hostnames(text, siblings):
         findings.append(Finding(kind, value, source))
     findings += _wrap("secret_candidate", secret_candidates(text), source)
+    findings += _wrap("admin_panel", admin_panels(text, source), source)
+    findings += _wrap("injectable_param", injectable_params(text, source), source)
     endpoints = js_endpoints(text, source)
     assets = [value for value in endpoints if _asset(value)]
     findings += [
