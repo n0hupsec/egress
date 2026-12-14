@@ -53,6 +53,9 @@ A row leaves this file only with its test green.
 - The interest inputs never carried path_depth, so deep paths never scored - `c692bc7`.
 - Route refutations looked the observation up by id instead of by position - `c692bc7`.
 - The CVE table went empty when the package was imported from a wheel: the resource was turned into a path - `6a0c4b5`.
+- The bound HTTPS connection wrapped with the proxy host as SNI under a tunnel - `50579ba`.
+- doctor imported a module the code never uses and created the artifacts directory as a side effect - `50579ba`.
+- The runtime guard had no coverage because conftest stubs reality for the whole suite - `50579ba`.
 
 ## False positives
 - The interest inputs omit intel, external, blast_radius and honeypot: those are set by the run, not by the finding.
