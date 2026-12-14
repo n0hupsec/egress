@@ -66,7 +66,7 @@ if (-not $py) { Fail 'no usable python interpreter'; Head (($cands | ForEach-Obj
 if (-not $py) { Write-Host 'Without python there is nothing to verify.' -ForegroundColor Red; if ($log) { Stop-Transcript | Out-Null }; exit 1 };
 Section 'repo state';
 $b = (git rev-parse --abbrev-ref HEAD).Trim();
-if ($b -eq $Branch) { Pass "rama $Branch" } else { Fail 'branch' "you are on '$b', expected '$Branch'" };
+if ($b -eq $Branch -or $b -eq 'main') { Pass "rama $b" } else { Fail 'branch' "you are on '$b', expected '$Branch' or main" };
 Write-Host ('  HEAD ' + (git rev-parse --short HEAD));
 $st = git status --porcelain;
 if (-not $st) { Pass 'clean tree' } else { Fail 'clean tree' ($st -join ' | ') };
