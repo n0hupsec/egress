@@ -114,6 +114,11 @@ def _parser():
         help="seconds per port before calling it filtered, never closed",
     )
     parser.add_argument(
+        "--user-agent", default="",
+        help="User-Agent to send; the tool identifies itself by default",
+    )
+    parser.add_argument("--referer", default="", help="Referer to send with each request")
+    parser.add_argument(
         "--profile", choices=("cloud", "onprem_ngfw"), default="onprem_ngfw"
     )
     parser.add_argument("--transport", choices=("fake", "real"), default="real")
@@ -176,7 +181,7 @@ def main(argv=None):
         machine.scanports = args.scanports
         machine.scan_timeout = args.scan_timeout
         machine.engagement_ref = args.ref
-        transport = app.load_transport(args.transport, iface=machine.iface, proxy=args.proxy)
+        transport = app.load_transport(args.transport, iface=machine.iface, proxy=args.proxy, user_agent=args.user_agent, referer=args.referer)
         result = app.run(
             args.url,
             machine=machine,

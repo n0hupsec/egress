@@ -1,5 +1,6 @@
 """RECON_EXT as a visitor, zero packets (SPEC 7; ticket 10)."""
 import hashlib
+import secrets
 import re
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit
@@ -16,7 +17,9 @@ STATIC_PATHS = (
     "/.well-known/security.txt",
     "/favicon.ico",
 )
-BASELINE_PATH = "/egress-404-baseline"
+def baseline_path():
+    """A fresh path per run: a constant path is a signature."""
+    return "/.well-known/" + secrets.token_hex(8) + "-missing"
 
 VOLATILE_HEADERS = frozenset({
     "date", "set-cookie", "expires", "age", "x-cache", "cf-ray", "via",
@@ -136,7 +139,7 @@ def visitor(transport, base_url, max_pages=VISITOR_MAX):
         if page is not None:
             _absorb(path, page, result)
             seen.add(path)
-    baseline = _fetch(transport, urljoin(base_url, BASELINE_PATH), base_host, result)
+    baseline = _fetch(transport, urljoin(base_url, baseline_path()), base_host, result)
     if baseline is not None:
         result.pages[:] = [page for page in result.pages if page is not baseline]
         result.not_found.append(baseline)

@@ -174,7 +174,7 @@ def test_exit_5_select_empty(monkeypatch):
         def analyze(self, url, ip):
             return []
 
-    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="": EmptyTransport())
+    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="": EmptyTransport())
     monkeypatch.setattr(cli, "_reads_runner", lambda: (lambda script: ""))
     code, out, err = _run_cli([URL])
     assert code == 5
@@ -190,7 +190,7 @@ def test_exit_5_select_empty_force_reports(monkeypatch):
         def analyze(self, url, ip):
             return []
 
-    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="": EmptyTransport())
+    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="": EmptyTransport())
     code, out, err = _run_cli([URL, "--force"])
     assert code == 0
     assert err == ""
@@ -232,7 +232,7 @@ def test_unclassified_error_is_exit_1_without_traceback(monkeypatch):
         def analyze(self, url, ip):
             return []
 
-    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="": BoomTransport())
+    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="": BoomTransport())
     code, out, err = _run_cli([URL])
     assert code == 1
     assert out == ""

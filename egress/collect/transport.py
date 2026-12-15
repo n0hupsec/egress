@@ -186,14 +186,27 @@ def _decode(raw, encoding):
     return raw[:MAX_DECOMPRESSED].decode("utf-8", "replace")
 
 
+def _headers(user_agent, referer):
+    headers = {
+        "User-Agent": user_agent,
+        "Accept-Encoding": "gzip",
+        "Connection": "close",
+    }
+    if referer:
+        headers["Referer"] = referer
+    return headers
+
+
 class HttpTransport:
-    def __init__(self, timeout=10.0, opener=None, iface=None, clock=None, proxy=""):
+    def __init__(self, timeout=10.0, opener=None, iface=None, clock=None, proxy="", user_agent="", referer=""):
         if timeout is None or float(timeout) <= 0:
             raise ValueError("timeout must be a positive number of seconds")
         self.timeout = float(timeout)
         self.iface = iface
         self._clock = clock or time.monotonic
         self.proxy = proxy or ""
+        self.user_agent = user_agent or USER_AGENT
+        self.referer = referer or ""
         if opener is not None:
             self._opener = opener
             self._opener_static = opener
@@ -227,7 +240,7 @@ class HttpTransport:
 
     def __call__(self, url, follow=True):
         request = urllib.request.Request(
-            url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip", "Connection": "close"}
+            url, headers=_headers(self.user_agent, self.referer)
         )
         deadline = self._clock() + self.timeout
         try:
