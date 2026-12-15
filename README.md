@@ -159,14 +159,17 @@ Python's TLS fingerprint behind.
 | --- | --- |
 | `--user-agent TEXT` | the User-Agent sent; a `Mozilla/` value keeps the browser header set, anything else sends the plain auditor headers |
 | `--referer URL` | a Referer on every request |
-| `--jitter S` | a random pause of up to S seconds before each directed request |
+| `--jitter WINDOW` | a random point in a window before each request: `S` means zero to `S`, `A-B` is an explicit window, `0` turns it off. On by default at 0.15-0.75 s directed and 0.02-0.15 s between assets |
 | `--impersonate BROWSER` | the curl_cffi profile for the handshake and HTTP/2; `none` forces the stdlib client |
+| `--ca-bundle PATH` | a PEM file with the CA that signs the targets, for internal PKI |
+| `--insecure` | no certificate verification; the header says so |
 
 `EGRESS_USER_AGENT` sets the User-Agent without repeating the flag. Certificates
 are read once per host with a browser-shaped handshake (ALPN `h2`, Chrome cipher
 order), so the report keeps the SAN evidence without a Python-looking connection
 per request. Over plain HTTP there is no handshake to imitate; only the headers
-differ.
+differ. The header names the client and the TLS policy, so the report never hides which
+footprint the run left behind.
 
 ## Budget
 

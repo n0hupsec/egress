@@ -152,14 +152,17 @@ son los de Chrome y se reutiliza una conexión por host como haría un navegador
 | --- | --- |
 | `--user-agent TEXT` | el User-Agent enviado; un valor `Mozilla/` mantiene el juego de cabeceras de navegador, cualquier otro envía las planas de auditor |
 | `--referer URL` | un Referer en cada petición |
-| `--jitter S` | una pausa aleatoria de hasta S segundos antes de cada petición dirigida |
+| `--jitter VENTANA` | un punto aleatorio en una ventana antes de cada petición: `S` es de cero a `S`, `A-B` es una ventana explícita, `0` la apaga. Activa por defecto: 0,15-0,75 s dirigidas y 0,02-0,15 s entre assets |
 | `--impersonate BROWSER` | el perfil de curl_cffi para el handshake y el HTTP/2; `none` fuerza el cliente stdlib |
+| `--ca-bundle RUTA` | un fichero PEM con la CA que firma los objetivos, para PKI interna |
+| `--insecure` | sin verificación de certificado; la cabecera lo dice |
 
 `EGRESS_USER_AGENT` fija el User-Agent sin repetir la bandera. Los certificados se leen
 una vez por host con un handshake de forma de navegador (ALPN `h2`, orden de cifrados de
 Chrome), así que el informe conserva la evidencia de los SAN sin una conexión que parezca
 Python por petición. Sobre HTTP plano no hay handshake que imitar; solo cambian las
-cabeceras.
+cabeceras. La cabecera nombra el cliente y la política TLS, así que el informe nunca
+esconde la huella que dejó la ejecución.
 
 ## Presupuesto
 
