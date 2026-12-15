@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.11
 frozen: 2026-12-13
-hash: cf17592e0b89e120f065d9807879d1d601afadd0aeced8a20d1f753dce62980f
+hash: 5994c9e882abfb57b8bbcc604661989a2bcac441126d4a3af7621b00cfbee5c3
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
