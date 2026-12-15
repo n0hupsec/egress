@@ -1,4 +1,4 @@
-﻿"""The declared scope."""
+"""The declared scope."""
 
 from egress.plan import scope
 

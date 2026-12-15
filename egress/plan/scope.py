@@ -1,4 +1,4 @@
-﻿"""What the engagement allows us to touch."""
+"""What the engagement allows us to touch."""
 
 import ipaddress
 from urllib.parse import urlsplit

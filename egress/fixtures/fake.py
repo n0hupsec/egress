@@ -14,6 +14,13 @@ _DATA = json.loads(
 
 
 class FakeTransport:
+    """A double that answers nothing, so the demo never invents a hit."""
+
+    def __call__(self, url, follow=True):
+        from egress.collect.transport import Response
+
+        return Response(url, 404, {}, "")
+
     def resolve(self, url):
         return _DATA["ip"]
 

@@ -1,4 +1,4 @@
-﻿| component | license | use | degraded without it |
+| component | license | use | degraded without it |
 |---|---|---|---|
 | gau | MIT | recon_ext | lost; Wayback remains |
 | waybackurls | MIT | recon_ext | lost; CDX remains |

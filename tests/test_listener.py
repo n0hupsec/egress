@@ -1,4 +1,4 @@
-﻿"""The listener that proves the target made the request."""
+"""The listener that proves the target made the request."""
 
 import urllib.request
 

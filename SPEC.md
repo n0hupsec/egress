@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.11
 frozen: 2026-12-13
-hash: ca543783f4f8813864f6e8c45049ceb5a81ffe7e37b521296f5b2b8a05e560a4
+hash: 9e5a534bb7de727e9456ebf6df249a496f759cfa1f77e675251d4533d69635d0
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -10,7 +10,7 @@ afterwards by a human, isolated, from a lab. The tool advises; it never exploits
 
 ## §2 Non-goals
 No authentication attempts. No exploitation. No tunnel. No persistence on the target. No
-shell staging in v1. No dashboard. No bundled binaries. No multi-host. No Windows. No
+shell staging in v1. No dashboard. No bundled binaries. No multi-host. No Windows as the audit host. No
 range sweeps. No full nuclei. No brute force.
 
 ## §3 Quality bar (non-negotiable)
@@ -69,7 +69,8 @@ reverts and closes. Report-only by default; --confirm enables PROBE.
 ## §7 RECON_EXT (0-2 packets)
 Zero packets: crt.sh API, DNS (A/AAAA/CNAME/MX/TXT/NS/SOA), ASN, WHOIS, Wayback/CDX, gau,
 waybackurls, GitHub by domain and framework, keyed indexes.
-As a visitor (max 2; a known static asset is preferred over the root): robots.txt
+As a visitor (at most 2 of these; a known static asset is preferred over the root):
+robots.txt
 (capturing Disallow), sitemap.xml, security.txt, humans.txt, /.well-known/, favicon hash,
 404 page, TLS chain, headers.
 Redirects are followed. A redirect to another domain is out of scope and not probed, but
@@ -225,7 +226,8 @@ prefix; the consumer strips it when copying.
 ## §25 Non-functional
 Unit tests over captured fixtures, without network. Opt-in integration. THIRD-PARTY.md with
 binaries and licences. doctor verifies binaries, interface and degradation matrix. httpx
-is named in the design and unused in v1. GPLv3. No unjustified Python dependencies.
+is named in the design and unused in v1. GPL-3.0-or-later. No unjustified Python
+dependencies.
 
 ## §26 Structure
 egress/{cli.py,__main__.py,app.py,pipeline.py,doctor.py,state.py,guards.py,errors.py,model/,

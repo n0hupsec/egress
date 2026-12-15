@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 r"""tools/driver.py — implementer loop for egress.
 
 Usage:

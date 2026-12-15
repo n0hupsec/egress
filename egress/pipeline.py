@@ -314,9 +314,10 @@ def raw_hypotheses(findings, ip, platform=None):
     seen = set()
     ordered = sorted(findings, key=lambda item: VALUE_PRIORITY.get(item.kind, 99))
     for index, finding in enumerate(ordered):
-        if finding.value in seen:
+        key = urlsplit(finding.value).path if "://" in finding.value else finding.value
+        if key in seen:
             continue
-        seen.add(finding.value)
+        seen.add(key)
         entry = KIND_MAP.get(finding.kind)
         if entry is None:
             continue
