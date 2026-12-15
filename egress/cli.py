@@ -119,6 +119,10 @@ def _parser():
     )
     parser.add_argument("--referer", default="", help="Referer to send with each request")
     parser.add_argument(
+        "--impersonate", default="",
+        help="browser wire signature via curl_cffi: chrome, firefox, safari",
+    )
+    parser.add_argument(
         "--jitter", type=float, default=0.0,
         help="seconds of random pause before each directed request",
     )
@@ -186,7 +190,7 @@ def main(argv=None):
         machine.scan_timeout = args.scan_timeout
         machine.jitter = args.jitter
         machine.engagement_ref = args.ref
-        transport = app.load_transport(args.transport, iface=machine.iface, proxy=args.proxy, user_agent=args.user_agent, referer=args.referer)
+        transport = app.load_transport(args.transport, iface=machine.iface, proxy=args.proxy, user_agent=args.user_agent, referer=args.referer, impersonate=args.impersonate)
         result = app.run(
             args.url,
             machine=machine,

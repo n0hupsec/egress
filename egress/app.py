@@ -76,7 +76,7 @@ def _port_role(port):
     return _PORT_ROLES.get(port)
 
 
-def load_transport(name, iface=None, proxy="", user_agent="", referer=""):
+def load_transport(name, iface=None, proxy="", user_agent="", referer="", impersonate=""):
     """Return the transport named by --transport.
 
     The fake is a test double living in egress/fixtures; it is loaded lazily so
@@ -86,7 +86,13 @@ def load_transport(name, iface=None, proxy="", user_agent="", referer=""):
     if name == "fake":
         return importlib.import_module("egress.fixtures.fake").FakeTransport()
     if name == "real":
-        return transport.HttpTransport(iface=iface, proxy=proxy, user_agent=user_agent, referer=referer)
+        if impersonate:
+            from egress.collect.impersonate import ImpersonatedTransport
+
+            return ImpersonatedTransport(profile=impersonate)
+        return transport.HttpTransport(
+            iface=iface, proxy=proxy, user_agent=user_agent, referer=referer
+        )
     raise RuntimeError(f"unknown transport {name!r}")
 
 

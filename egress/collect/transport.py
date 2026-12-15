@@ -4,6 +4,7 @@ import socket
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 import zlib
 from dataclasses import dataclass
 
@@ -186,25 +187,40 @@ def _decode(raw, encoding):
     return raw[:MAX_DECOMPRESSED].decode("utf-8", "replace")
 
 
-def _headers(user_agent, referer, browser=False):
-    headers = {
-        "User-Agent": user_agent,
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Encoding": "gzip",
-        "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
-        "Connection": "close",
-    }
+def _headers(user_agent, referer, browser=False, language="", cookie=""):
     if browser:
-        headers["sec-ch-ua"] = '"Chromium";v="131", "Not_A Brand";v="24"'
-        headers["sec-ch-ua-mobile"] = "?0"
-        headers["sec-ch-ua-platform"] = '"Windows"'
+        headers = {
+            "sec-ch-ua": '"Chromium";v="131", "Not_A Brand";v="24"',
+            "sec-ch-ua-mobile": "?0",
+            "sec-ch-ua-platform": '"Windows"',
+            "Upgrade-Insecure-Requests": "1",
+            "User-Agent": user_agent,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,"
+                      "image/avif,image/webp,*/*;q=0.8",
+            "Sec-Fetch-Site": "none",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-User": "?1",
+            "Sec-Fetch-Dest": "document",
+            "Connection": "close",
+            "Accept-Encoding": "gzip, deflate",
+            "Accept-Language": language or "en-US,en;q=0.9",
+        }
+    else:
+        headers = {
+            "User-Agent": user_agent,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Encoding": "gzip",
+            "Connection": "close",
+        }
+    if cookie:
+        headers["Cookie"] = cookie
     if referer:
         headers["Referer"] = referer
     return headers
 
 
 class HttpTransport:
-    def __init__(self, timeout=10.0, opener=None, iface=None, clock=None, proxy="", user_agent="", referer=""):
+    def __init__(self, timeout=10.0, opener=None, iface=None, clock=None, proxy="", user_agent="", referer="", language=""):
         if timeout is None or float(timeout) <= 0:
             raise ValueError("timeout must be a positive number of seconds")
         self.timeout = float(timeout)
@@ -214,6 +230,8 @@ class HttpTransport:
         self.user_agent = user_agent or USER_AGENT
         self.referer = referer or ""
         self.browser = bool(user_agent)
+        self.language = language or ""
+        self._cookies = {}
         if opener is not None:
             self._opener = opener
             self._opener_static = opener
@@ -226,6 +244,21 @@ class HttpTransport:
         else:
             self._opener = urllib.request.build_opener(_CappedRedirect())
             self._opener_static = urllib.request.build_opener(_NoRedirect())
+
+    def _cookie(self, url):
+        jar = self._cookies.get(urlsplit(url).hostname or "") or {}
+        return "; ".join(f"{name}={value}" for name, value in jar.items())
+
+    def _store(self, url, headers):
+        values = headers.all("Set-Cookie") if hasattr(headers, "all") else ()
+        if not values:
+            return
+        jar = self._cookies.setdefault(urlsplit(url).hostname or "", {})
+        for raw in values:
+            pair = raw.split(";", 1)[0]
+            name, _, value = pair.partition("=")
+            if name.strip():
+                jar[name.strip()] = value.strip()
 
     def _read(self, response, deadline):
         """Read one chunk per underlying recv so the deadline actually bites."""
@@ -247,12 +280,15 @@ class HttpTransport:
 
     def __call__(self, url, follow=True):
         request = urllib.request.Request(
-            url, headers=_headers(self.user_agent, self.referer, self.browser)
+            url, headers=_headers(
+                self.user_agent, self.referer, self.browser, self.language, self._cookie(url)
+            )
         )
         deadline = self._clock() + self.timeout
         try:
             with (self._opener if follow else self._opener_static).open(request, timeout=self.timeout) as response:
                 raw, truncated = self._read(response, deadline)
+                self._store(response.geturl() or url, response.headers)
                 return Response(
                     response.geturl(),
                     response.status,
