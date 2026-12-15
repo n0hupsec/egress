@@ -151,6 +151,10 @@ applies the budget. The mode is published in the header. Quiet is not a budget o
 it is a contract that no port and no route is touched.
 The two directed posture checks carry their own budget of two, outside the port budget, so a
 long route queue cannot starve them.
+Pacing is part of the budget: directed and passive traffic waits a random point inside a
+window, never a fixed interval. Defaults are 0.15-0.75 s between directed requests and
+0.02-0.15 s between passive assets; --jitter takes S or A-B and 0 turns it off. A fixture
+transport is never paced, because there is no wire to shape.
 
 ## §16 Hypothesis object
 id, class, source, target, proto, role, evidence[] (>=1, each entry {id, kind §8, weight
@@ -214,8 +218,8 @@ MAIN < 3 with non-empty candidates => "main list thin, review candidates".
 ## §24 Format
 English. Reasoning visible by default; --brief collapses reasoning and assumptions, never
 the command nor the [+] mark.
-Mandatory header in md and json: target with resolved IP, profile, consumed and total
-budget, emitted packets, forensic trail estimate, topology with its branches, honeypot
+Mandatory header in md and json: target with resolved IP, profile, the client signature and the TLS policy applied,
+consumed and total budget, emitted packets, forensic trail estimate, topology with its branches, honeypot
 level, timestamp, engagement if any, the passive and directed request counts, the hosts
 contacted and the resulting footprint line, and the applicable confidence warnings.
 Green ONLY in MAIN with a direct observation, no high honeypot, and (preauth or interest
