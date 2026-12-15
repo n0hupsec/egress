@@ -10,7 +10,7 @@ from dataclasses import dataclass
 MAX_BODY = 2 * 1024 * 1024
 MAX_DECOMPRESSED = 2 * 1024 * 1024
 CHUNK = 64 * 1024
-USER_AGENT = "egress/0.1 (+black-box DMZ advisor)"
+USER_AGENT = "egress"
 _BIND_OPT = getattr(socket, "SO_BINDTODEVICE", None)
 _FAILURES = (urllib.error.URLError, http.client.HTTPException, OSError, ValueError)
 
