@@ -114,41 +114,35 @@ thirty undefended ones.
 
 ## A real run
 
-`lab/` builds a two-host lab on one machine: a DMZ page that leaks an internal host in a comment and a JS constant, and listeners on the internal side. Run `sudo bash lab/dmz_demo.sh` from the repo root; the demo prints to stdout. This is the shape of the output:
-
+The command below is reproducible: it points at the author's own page, which carries a
+few deliberate positives, and it needs no lab.
 ```
-[!] degraded: /.git/HEAD: status 404
-[!] degraded: /.env: status 404
-[!] degraded: /backup.zip: status 404
-
-target: http://10.0.2.24:8080/
-ip: 10.0.2.24
-profile: onprem_ngfw
-budget_used: 3
-budget_total: 6
-packets: 3
-forensic: <5%
-topology: B
-honeypot: low
-
-MAIN
-[+] h-api_base-1 V1 interest=70
-api base may front an internal service: http://db01.corp.internal:5432/v1/orders
-observed: api_base = http://db01.corp.internal:5432/v1/orders
-inference: the api_base seen at the edge may repeat behind the DMZ
-bridge: the DMZ service shares its deployment with the internal one
-downgrade: the command returns 404 from the lab
-upgrade: the command returns 200 with the same body as the edge
-
-$ curl -s -o /dev/null -w '%{http_code}' http://db01.corp.internal:5432/v1/orders
-
+py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
 ```
 
-Three things to notice. The gambles that 404 are reported as degradations
-rather than silently dropped. The two hypotheses that a probe confirmed moved
-to MAIN with `[+]`; the four that did not stayed in CANDIDATES with their
-reason. And the run stopped at three packets, because the burst pacing allows
-three before it wants a gap, even with budget left.
+The full report of a run like this, with its reasoning and its commands, is in
+[`examples/report.md`](examples/report.md).
+
+A row is marked `[+]` when it is defended: a direct observation, no high honeypot and
+either a preauth signal or an interest of at least 70. When nothing reaches that bar the
+report says so, and that is the honest result: a page that answers does not prove a
+crossing.
+
+## Client signature
+
+Every request identifies itself as `egress` by default. Four knobs change what the target
+sees, and none of them changes what the report claims.
+
+| Flag | Effect |
+| --- | --- |
+| `--user-agent TEXT` | the User-Agent sent; also switches on the browser header set |
+| `--referer URL` | a Referer on every request |
+| `--jitter S` | a random pause of up to S seconds before each directed request |
+| `--impersonate BROWSER` | a curl_cffi profile: that browser's TLS handshake and HTTP/2 |
+
+`EGRESS_USER_AGENT` sets the User-Agent without repeating the flag. Impersonation needs
+the extra: `pip install egress[ja3]`. Over plain HTTP there is no handshake to imitate, so
+it only adds header order; over HTTPS it is what matters.
 
 ## Budget
 

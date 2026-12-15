@@ -107,40 +107,35 @@ sin defender.
 
 ## Una ejecución real
 
-`lab/` monta un laboratorio de dos hosts en una máquina: una página de DMZ que filtra un host interno en un comentario y en una constante JS, y escuchas en el lado interno. Se lanza con `sudo bash lab/dmz_demo.sh` desde la raíz del repo; el demo escribe en stdout. Esta es la forma de la salida:
-```
-[!] degraded: /.git/HEAD: status 404
-[!] degraded: /.env: status 404
-[!] degraded: /backup.zip: status 404
-
-target: http://10.0.2.24:8080/
-ip: 10.0.2.24
-profile: onprem_ngfw
-budget_used: 3
-budget_total: 6
-packets: 3
-forensic: <5%
-topology: B
-honeypot: low
-
-MAIN
-[+] h-api_base-1 V1 interest=70
-api base may front an internal service: http://db01.corp.internal:5432/v1/orders
-observed: api_base = http://db01.corp.internal:5432/v1/orders
-inference: the api_base seen at the edge may repeat behind the DMZ
-bridge: the DMZ service shares its deployment with the internal one
-downgrade: the command returns 404 from the lab
-upgrade: the command returns 200 with the same body as the edge
-
-$ curl -s -o /dev/null -w '%{http_code}' http://db01.corp.internal:5432/v1/orders```
+El comando de abajo es reproducible: apunta a la página del propio autor, que lleva
+unos positivos a propósito, y no necesita laboratorio.
 
 ```
+py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
+```
 
-Hay tres cosas que mirar. Las apuestas que devuelven 404 se reportan como
-degradaciones en vez de desaparecer. Las dos hipótesis que un sondeo confirmó
-subieron a MAIN con `[+]`; las cuatro que no, se quedaron en CANDIDATAS con su
-motivo. Y la ejecución se paró a los tres paquetes, porque el ritmo de ráfaga
-permite tres antes de pedir una pausa, aunque quedara presupuesto.
+El informe completo de una ejecución así, con su razonamiento y sus comandos, está en
+[`examples/report.md`](examples/report.md).
+
+Una fila lleva `[+]` cuando está defendida: observación directa, sin honeypot alto y con
+señal de preauth o un interés de 70 o más. Cuando nada llega a ese listón, el informe lo
+dice, y ese es el resultado honesto: una página que responde no prueba un cruce.
+
+## Firma del cliente
+
+Cada petición se identifica como `egress` por defecto. Cuatro mandos cambian lo que ve el
+objetivo, y ninguno cambia lo que afirma el informe.
+
+| Banderas | Efecto |
+| --- | --- |
+| `--user-agent TEXT` | el User-Agent enviado; además activa el juego de cabeceras de navegador |
+| `--referer URL` | un Referer en cada petición |
+| `--jitter S` | una pausa aleatoria de hasta S segundos antes de cada petición dirigida |
+| `--impersonate BROWSER` | perfil de curl_cffi: el handshake TLS y el HTTP/2 de ese navegador |
+
+`EGRESS_USER_AGENT` fija el User-Agent sin repetir la bandera. La impersonación necesita el
+extra: `pip install egress[ja3]`. Sobre HTTP plano no hay handshake que imitar, así que solo
+aporta el orden de cabeceras; sobre HTTPS es lo que importa.
 
 ## Presupuesto
 
