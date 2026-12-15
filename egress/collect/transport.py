@@ -1,6 +1,7 @@
 """Injectable HTTP transport: no client, no retries, no magic."""
 import http.client
 import socket
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -113,8 +114,8 @@ class _HTTPHandler(urllib.request.HTTPHandler):
 
 
 class _HTTPSHandler(urllib.request.HTTPSHandler):
-    def __init__(self, conn):
-        super().__init__()
+    def __init__(self, conn, context=None):
+        super().__init__(context=context)
         self._conn = conn
 
     def https_open(self, request):
@@ -128,18 +129,22 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def _bound_opener(iface, follow=True):
+def _bound_opener(iface, follow=True, context=None):
     http = type("BoundHTTP", (_BoundHTTP,), {"iface": iface})
     https = type("BoundHTTPS", (_BoundHTTPS,), {"iface": iface})
     return urllib.request.build_opener(
-        (_CappedRedirect() if follow else _NoRedirect()), _HTTPHandler(http), _HTTPSHandler(https)
+        (_CappedRedirect() if follow else _NoRedirect()),
+        _HTTPHandler(http),
+        _HTTPSHandler(https, context),
     )
 
 
-def _proxy_opener(proxy, follow=True):
+def _proxy_opener(proxy, follow=True, context=None):
     """A proxy is a decision, not a default: no proxy means a direct fetch."""
     handlers = [_CappedRedirect() if follow else _NoRedirect()]
     handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
+    if context is not None:
+        handlers.append(_HTTPSHandler(http.client.HTTPSConnection, context))
     return urllib.request.build_opener(*handlers)
 
 
@@ -225,8 +230,22 @@ def _headers(user_agent, referer, browser=False, language="", cookie=""):
     return headers
 
 
+def _tls_context(ca_bundle="", insecure=False):
+    """The outbound verification policy, or None when the default applies."""
+    if not ca_bundle and not insecure:
+        return None
+    if insecure:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        return context
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=ca_bundle)
+    return context
+
+
 class HttpTransport:
-    def __init__(self, timeout=10.0, opener=None, iface=None, clock=None, proxy="", user_agent="", referer="", language=""):
+    def __init__(self, timeout=10.0, opener=None, iface=None, clock=None, proxy="", user_agent="", referer="", language="", ca_bundle="", insecure=False):
         if timeout is None or float(timeout) <= 0:
             raise ValueError("timeout must be a positive number of seconds")
         self.timeout = float(timeout)
@@ -238,18 +257,27 @@ class HttpTransport:
         self.browser = self.user_agent.startswith("Mozilla/")
         self.language = language or ""
         self._cookies = {}
+        self.verify = not insecure
+        self.ca_bundle = ca_bundle or ""
+        self.client = "stdlib"
+        self.tls_policy = "insecure" if insecure else ("ca-bundle" if ca_bundle else "verified")
+        context = _tls_context(self.ca_bundle, insecure)
         if opener is not None:
             self._opener = opener
             self._opener_static = opener
         elif proxy:
-            self._opener = _proxy_opener(proxy, follow=True)
-            self._opener_static = _proxy_opener(proxy, follow=False)
+            self._opener = _proxy_opener(proxy, follow=True, context=context)
+            self._opener_static = _proxy_opener(proxy, follow=False, context=context)
         elif iface:
-            self._opener = _bound_opener(iface)
-            self._opener_static = _bound_opener(iface, follow=False)
+            self._opener = _bound_opener(iface, context=context)
+            self._opener_static = _bound_opener(iface, follow=False, context=context)
         else:
-            self._opener = urllib.request.build_opener(_CappedRedirect())
-            self._opener_static = urllib.request.build_opener(_NoRedirect())
+            self._opener = urllib.request.build_opener(
+                _CappedRedirect(), _HTTPSHandler(http.client.HTTPSConnection, context)
+            )
+            self._opener_static = urllib.request.build_opener(
+                _NoRedirect(), _HTTPSHandler(http.client.HTTPSConnection, context)
+            )
 
     def _cookie(self, url):
         jar = self._cookies.get(urlsplit(url).hostname or "") or {}

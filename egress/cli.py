@@ -75,6 +75,15 @@ def _root_flag():
     return None if hasattr(os, "geteuid") else True
 
 
+def _jitter(text):
+    """A number means zero to that; A-B is an explicit window."""
+    raw = str(text).strip()
+    if "-" in raw:
+        low, _, high = raw.partition("-")
+        return (float(low or 0), float(high))
+    return (0.0, float(raw))
+
+
 def _parser():
     parser = argparse.ArgumentParser(
         prog="egress",
@@ -123,7 +132,15 @@ def _parser():
         help="browser wire signature via curl_cffi: chrome, firefox, safari",
     )
     parser.add_argument(
-        "--jitter", type=float, default=0.0,
+        "--ca-bundle", default="",
+        help="PEM file with the CA that signs the targets' certificates",
+    )
+    parser.add_argument(
+        "--insecure", action="store_true",
+        help="do not verify certificates; the report says so",
+    )
+    parser.add_argument(
+        "--jitter", type=_jitter, default=(0.15, 0.75),
         help="seconds of random pause before each directed request",
     )
     parser.add_argument(
@@ -150,7 +167,7 @@ def _fail(code, exc, machine=None):
         sent = int(getattr(machine, "packets", 0) or 0)
         asked = int(getattr(machine, "requests_passive", 0) or 0) + int(getattr(machine, "requests_directed", 0) or 0)
         line += f"; {sent} packets, {asked} requests, {len(getattr(machine, 'hosts', ()) or ())} hosts already out"
-    sys.stderr.write(line + "\\n")
+    sys.stderr.write(line + "\n")
     return EXIT_CODES.get(code, 1)
 
 
@@ -163,7 +180,14 @@ def _payload(result):
 
 
 def main(argv=None):
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if args.ca_bundle:
+        try:
+            with open(args.ca_bundle, "rb") as handle:
+                handle.read(1)
+        except OSError as exc:
+            parser.error(f"--ca-bundle {args.ca_bundle!r}: {exc}")
     machine = None
     try:
         machine = Machine(
@@ -188,9 +212,18 @@ def main(argv=None):
         machine.internal = args.internal
         machine.scanports = args.scanports
         machine.scan_timeout = args.scan_timeout
-        machine.jitter = args.jitter
+        machine.jitter = args.jitter if args.transport == "real" else (0.0, 0.0)
         machine.engagement_ref = args.ref
-        transport = app.load_transport(args.transport, iface=machine.iface, proxy=args.proxy, user_agent=args.user_agent, referer=args.referer, impersonate=args.impersonate)
+        transport = app.load_transport(
+            args.transport,
+            iface=machine.iface,
+            proxy=args.proxy,
+            user_agent=args.user_agent,
+            referer=args.referer,
+            impersonate=args.impersonate,
+            ca_bundle=args.ca_bundle,
+            insecure=args.insecure,
+        )
         result = app.run(
             args.url,
             machine=machine,

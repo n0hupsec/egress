@@ -77,7 +77,17 @@ def _port_role(port):
     return _PORT_ROLES.get(port)
 
 
-def load_transport(name, iface=None, proxy="", user_agent="", referer="", impersonate=""):
+def _client_label(client):
+    """What the operator is leaving on the wire, for the report header."""
+    name = getattr(client, "client", "")
+    policy = getattr(client, "tls_policy", "")
+    if not name:
+        return ""
+    return f"{name} | tls {policy}" if policy else str(name)
+
+
+def load_transport(name, iface=None, proxy="", user_agent="", referer="", impersonate="",
+                   ca_bundle="", insecure=False):
     """Return the transport named by --transport.
 
     The fake is a test double living in egress/fixtures; it is loaded lazily so
@@ -86,6 +96,12 @@ def load_transport(name, iface=None, proxy="", user_agent="", referer="", impers
     """
     if name == "fake":
         return importlib.import_module("egress.fixtures.fake").FakeTransport()
+    if ca_bundle:
+        try:
+            with open(ca_bundle, "rb") as handle:
+                handle.read(1)
+        except OSError as exc:
+            raise transport.TransportError(f"--ca-bundle {ca_bundle!r}: {exc}") from None
     if name == "real":
         if impersonate != "none":
             try:
@@ -97,6 +113,8 @@ def load_transport(name, iface=None, proxy="", user_agent="", referer="", impers
                     referer=referer,
                     proxy=proxy,
                     iface=iface,
+                    ca_bundle=ca_bundle,
+                    insecure=insecure,
                 )
             except transport.TransportError:
                 if impersonate:
@@ -107,7 +125,12 @@ def load_transport(name, iface=None, proxy="", user_agent="", referer="", impers
                     "Install it with: pip install curl_cffi\n"
                 )
         return transport.HttpTransport(
-            iface=iface, proxy=proxy, user_agent=user_agent, referer=referer
+            iface=iface,
+            proxy=proxy,
+            user_agent=user_agent,
+            referer=referer,
+            ca_bundle=ca_bundle,
+            insecure=insecure,
         )
     raise RuntimeError(f"unknown transport {name!r}")
 
@@ -420,6 +443,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         main=parts.main,
         candidates=parts.candidates,
         degraded=degraded,
+        client=_client_label(transport),
     )
 
     machine._go("REPORT")

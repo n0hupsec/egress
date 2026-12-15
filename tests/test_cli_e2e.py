@@ -174,7 +174,7 @@ def test_exit_5_select_empty(monkeypatch):
         def analyze(self, url, ip):
             return []
 
-    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="": EmptyTransport())
+    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="", ca_bundle="", insecure=False: EmptyTransport())
     monkeypatch.setattr(cli, "_reads_runner", lambda: (lambda script: ""))
     code, out, err = _run_cli([URL])
     assert code == 5
@@ -190,7 +190,7 @@ def test_exit_5_select_empty_force_reports(monkeypatch):
         def analyze(self, url, ip):
             return []
 
-    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="": EmptyTransport())
+    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="", ca_bundle="", insecure=False: EmptyTransport())
     code, out, err = _run_cli([URL, "--force"])
     assert code == 0
     assert err == ""
@@ -530,3 +530,17 @@ def test_engagement_is_an_alias_of_ref(monkeypatch):
     monkeypatch.setattr(cli.app, "run", fake_run)
     assert cli.main([URL, "--engagement", "ENG-2", "--transport", "fake"]) == 0
     assert seen["engagement"] == "ENG-2"
+
+
+def test_jitter_accepts_a_window(monkeypatch):
+    class EmptyTransport:
+        def resolve(self, url):
+            return "203.0.113.10"
+
+        def analyze(self, url, ip):
+            return []
+
+    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="", ca_bundle="", insecure=False: EmptyTransport())
+    monkeypatch.setattr(cli, "_reads_runner", lambda: (lambda script: ""))
+    code, out, err = _run_cli([URL, "--jitter", "0-3"])
+    assert code == 5

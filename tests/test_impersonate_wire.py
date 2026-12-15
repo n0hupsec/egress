@@ -102,3 +102,34 @@ def test_adapter_name_is_not_bound_on_windows(monkeypatch):
 def test_adapter_name_is_bound_elsewhere(monkeypatch):
     monkeypatch.setattr(impersonate.os, "name", "posix")
     assert impersonate._interface("eth0") == "eth0"
+
+
+def test_verify_follows_the_ca_policy(monkeypatch):
+    _fake_curl_cffi(monkeypatch)
+    assert "verify" not in ImpersonatedTransport(profile="chrome")._kwargs
+    assert ImpersonatedTransport(profile="chrome", insecure=True)._kwargs["verify"] is False
+    assert ImpersonatedTransport(profile="chrome", ca_bundle="ca.pem")._kwargs["verify"] == "ca.pem"
+
+
+def test_tls_context_is_none_without_policy():
+    from egress.collect.transport import _tls_context
+
+    assert _tls_context() is None
+
+
+def test_tls_context_drops_verification():
+    import ssl
+
+    from egress.collect.transport import _tls_context
+
+    context = _tls_context("", True)
+    assert context.verify_mode == ssl.CERT_NONE
+    assert context.check_hostname is False
+
+
+def test_missing_ca_bundle_is_an_error(tmp_path):
+    from egress.app import load_transport
+    from egress.collect.transport import TransportError
+
+    with pytest.raises(TransportError):
+        load_transport("real", ca_bundle=str(tmp_path / "nope.pem"))

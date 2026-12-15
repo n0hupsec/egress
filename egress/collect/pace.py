@@ -7,11 +7,20 @@ import random
 import time
 
 
-def wait(seconds, sleep=time.sleep):
-    """Sleep a random slice of `seconds` so the cadence is not a signature."""
+def wait(window, sleep=time.sleep):
+    """Sleep a random point in the window so the cadence is not a signature.
+
+    A bare number means "somewhere between zero and that"; a pair is an
+    explicit window. Nothing here is ever a fixed interval.
+    """
+    if isinstance(window, (tuple, list)) and len(window) == 2:
+        low, high = window
+    else:
+        low, high = 0, window
     try:
-        span = float(seconds or 0)
+        low = float(low or 0)
+        high = float(high or 0)
     except (TypeError, ValueError):
         return
-    if span > 0:
-        sleep(random.uniform(0, span))
+    if high > low:
+        sleep(random.uniform(low, high))

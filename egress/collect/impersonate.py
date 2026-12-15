@@ -3,7 +3,6 @@ import ipaddress
 import os
 import socket
 import ssl
-import sys
 from urllib.parse import urlsplit
 
 from egress.collect.transport import MAX_BODY, Headers, Response, TransportError
@@ -77,7 +76,8 @@ class ImpersonatedTransport:
     """Same interface as HttpTransport, with a browser's wire signature."""
 
     def __init__(self, profile="chrome", timeout=10.0, user_agent="", referer="",
-                 proxy="", iface="", language="", tls_probe=True):
+                 proxy="", iface="", language="", tls_probe=True, ca_bundle="",
+                 insecure=False):
         try:
             from curl_cffi import requests
         except ImportError:  # noqa: F401 - the extra is optional
@@ -91,18 +91,19 @@ class ImpersonatedTransport:
         self.tls_probe = bool(tls_probe)
         self._sans = {}
         self._session = requests.Session()
+        self.client = f"curl_cffi {profile}"
+        self.tls_policy = "insecure" if insecure else ("ca-bundle" if ca_bundle else "verified")
         self._kwargs = {}
+        if insecure:
+            self._kwargs["verify"] = False
+        elif ca_bundle:
+            self._kwargs["verify"] = ca_bundle
         if proxy:
             self._kwargs["proxies"] = {"http": proxy, "https": proxy}
         bound = _interface(iface)
+        self.iface_ignored = bool(iface) and not bound
         if bound:
             self._kwargs["interface"] = bound
-        elif iface:
-            sys.stderr.write(
-                "warning: --iface %r is an adapter name that libcurl cannot bind "
-                "here; pass the local address instead (for example 192.0.2.10)\n"
-                % iface
-            )
 
     def _headers(self):
         """Only what the caller overrides: the profile already sends the rest."""
