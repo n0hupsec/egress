@@ -20,7 +20,8 @@ ANSI_RESET = "\x1b[0m"
 
 COMMAND_HELP = (
     "commands: 'curl -s -o /dev/null -w %{http_code}' prints only the status code "
-    "(200 exists, 401 exists behind auth, 404 missing); 'curl -s' prints the body; "
+    "(200 exists, 401 exists behind auth, 404 missing, 000 no response and -sS says "
+    "why: DNS, refused or timeout); 'curl -s' prints the body; "
     "'curl -sI' prints the headers."
 )
 

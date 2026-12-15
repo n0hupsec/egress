@@ -14,7 +14,7 @@ target: http://n0hupsec.github.io
 ip: 185.199.108.153
 profile: onprem_ngfw
 noise: normal
-client: curl_cffi chrome | tls verified
+client: curl_cffi chrome | tls verified | iface ignored
 budget_used: 16
 budget_total: 30
 packets: 26
@@ -26,9 +26,9 @@ footprint: 6 passive, 16 directed, 1 host
 topology: B
 branches: B
 honeypot: unknown
-timestamp: 2026-12-15T17:06:55Z
+timestamp: 2026-12-15T17:32:38Z
 engagement: -
-commands: 'curl -s -o /dev/null -w %{http_code}' prints only the status code (200 exists, 401 exists behind auth, 404 missing); 'curl -s' prints the body; 'curl -sI' prints the headers.
+commands: 'curl -s -o /dev/null -w %{http_code}' prints only the status code (200 exists, 401 exists behind auth, 404 missing, 000 no response and -sS says why: DNS, refused or timeout); 'curl -s' prints the body; 'curl -sI' prints the headers.
 
 legend: ('[+] means defended in MAIN: a direct observation, no high honeypot and either a', ' preauth signal or an interest >= 70. It does not mean reachable; V1 is inference', ' or a single weak source.')
 
@@ -72,15 +72,15 @@ CANDIDATES
 | 6  | dns_record             | 10.0.0.5                                                     | unknown | 30       | never checked | dns              |
 | 7  | ssrf_param             | next                                                         | unknown | 30       | never checked | url parameter    |
 | 8  | dns_record             | corp.local                                                   | unknown | 30       | never checked | dns              |
-| 9  | proxy_header           | x-served-by: cache-toj-leto2350044-TOJ                       | unknown | 27       | never checked | proxy header     |
+| 9  | proxy_header           | x-served-by: cache-toj-leto2350077-TOJ                       | unknown | 27       | never checked | proxy header     |
 | 10 | dns_record             | fd00::1                                                      | unknown | 30       | never checked | dns              |
-| 11 | proxy_header           | x-served-by: cache-toj-leto2350075-TOJ                       | unknown | 27       | never checked | proxy header     |
+| 11 | proxy_header           | x-served-by: cache-mad22062-MAD                              | unknown | 27       | never checked | proxy header     |
 | 12 | dns_record             | fileserver01.corp.local                                      | unknown | 30       | never checked | dns              |
-| 13 | proxy_header           | x-served-by: cache-mad2200115-MAD                            | unknown | 27       | never checked | proxy header     |
-| 14 | proxy_header           | x-served-by: cache-toj-leto2350046-TOJ                       | unknown | 27       | never checked | proxy header     |
+| 13 | proxy_header           | x-served-by: cache-toj-leto2350071-TOJ                       | unknown | 27       | never checked | proxy header     |
+| 14 | proxy_header           | x-served-by: cache-toj-leto2350060-TOJ                       | unknown | 27       | never checked | proxy header     |
 | 15 | secret_candidate       | Kd9fQ2mLp7XzQ8vN4tRb                                         | unknown | 25       | never checked | candidate secret |
 | 16 | secret_candidate       | sk_live_4Qm2Xr9Tb1Vn                                         | unknown | 25       | never checked | candidate secret |
-| 17 | proxy_header           | x-served-by: cache-mad22026-MAD                              | unknown | 25       | never checked | proxy header     |
+| 17 | proxy_header           | x-served-by: cache-mad2200107-MAD                            | unknown | 25       | never checked | proxy header     |
 | 18 | security_header_absent | content-security-policy, permissions-policy, referrer-policy | unknown | 20       | never checked | missing headers  |
 
 [7] h-internal_hostname-5  unknown  interest=59
@@ -116,7 +116,7 @@ CANDIDATES
 
     $ Resolve-DnsName -Name 'corp.local' -Type A -ErrorAction SilentlyContinue; curl.exe -s -o NUL -w "%{http_code}" http://'corp.local'
 [15] h-proxy_header-30  unknown  interest=27
-    why_unverified: heuristic only, never checked from the lab: proxy_header = x-served-by: cache-toj-leto2350044-TOJ
+    why_unverified: heuristic only, never checked from the lab: proxy_header = x-served-by: cache-toj-leto2350077-TOJ
 
     $ curl.exe -sI 'https://n0hupsec.github.io/humans.txt'
 [16] h-internal_hostname-3  unknown  interest=30
@@ -124,7 +124,7 @@ CANDIDATES
 
     $ Resolve-DnsName -Name 'fd00::1' -Type A -ErrorAction SilentlyContinue; curl.exe -s -o NUL -w "%{http_code}" http://'fd00::1'
 [17] h-proxy_header-27  unknown  interest=27
-    why_unverified: heuristic only, never checked from the lab: proxy_header = x-served-by: cache-toj-leto2350075-TOJ
+    why_unverified: heuristic only, never checked from the lab: proxy_header = x-served-by: cache-mad22062-MAD
 
     $ curl.exe -sI 'https://n0hupsec.github.io/robots.txt'
 [18] h-internal_hostname-4  unknown  interest=30
@@ -132,11 +132,11 @@ CANDIDATES
 
     $ Resolve-DnsName -Name 'fileserver01.corp.local' -Type A -ErrorAction SilentlyContinue; curl.exe -s -o NUL -w "%{http_code}" http://'fileserver01.corp.local'
 [19] h-proxy_header-28  unknown  interest=27
-    why_unverified: heuristic only, never checked from the lab: proxy_header = x-served-by: cache-mad2200115-MAD
+    why_unverified: heuristic only, never checked from the lab: proxy_header = x-served-by: cache-toj-leto2350071-TOJ
 
     $ curl.exe -sI 'https://n0hupsec.github.io/sitemap.xml'
 [20] h-proxy_header-29  unknown  interest=27
-    why_unverified: heuristic only, never checked from the lab: proxy_header = x-served-by: cache-toj-leto2350046-TOJ
+    why_unverified: heuristic only, never checked from the lab: proxy_header = x-served-by: cache-toj-leto2350060-TOJ
 
     $ curl.exe -sI 'https://n0hupsec.github.io/security.txt'
 [21] h-secret_candidate-13  unknown  interest=25
@@ -148,7 +148,7 @@ CANDIDATES
 
     $ Get-ChildItem -Recurse -File | Select-String -SimpleMatch 'sk_live_4Qm2Xr9Tb1Vn'
 [23] h-proxy_header-26  unknown  interest=25
-    why_unverified: heuristic only, never checked from the lab: proxy_header = x-served-by: cache-mad22026-MAD
+    why_unverified: heuristic only, never checked from the lab: proxy_header = x-served-by: cache-mad2200107-MAD
 
     $ curl.exe -sI 'https://n0hupsec.github.io/'
 [24] h-security_header_absent-31  unknown  interest=20
