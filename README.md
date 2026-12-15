@@ -148,12 +148,19 @@ crossing.
 
 ## Client signature
 
-Every request identifies itself as a browser, not as the tool: a current Chrome
+Every request identifies itself as a browser, not as the tool: a Chrome
 User-Agent, its `Accept`, `Accept-Language` and `Sec-Fetch-*` headers, and a
-ClientHello that offers `h2`. The client is `curl_cffi`, so the TLS handshake and
-the HTTP/2 settings are Chrome's and one connection is reused per host the way a
-browser does. `--impersonate none` switches to the stdlib client, which leaves
-Python's TLS fingerprint behind.
+ClientHello that offers `h2`. The default client is `curl_cffi`, and its profile
+carries the whole identity as one set: User-Agent, header order, client hints and
+handshake. The UA therefore says macOS, because that is the platform the profile
+imitates; overriding the UA alone would leave the client hints contradicting it.
+`--impersonate none` switches to the stdlib client, which sends a plain Windows
+Chrome string and leaves Python's TLS fingerprint behind.
+
+Only `chrome110` and `edge101` present a Windows identity, and both are dated. A
+current version matters more than the platform: an old User-Agent is the louder
+signal, because corporate fleets update themselves. Pick `chrome110` only when
+the target estate is Windows and the version gap is the lesser risk.
 
 | Flag | Effect |
 | --- | --- |

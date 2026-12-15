@@ -10,7 +10,12 @@ MARKERS = ("TO" "DO", "FIX" "ME", "X" "XX")
 PLACEHOLDERS = ("x" "xx", "your_key", "yourkey", "changeme", "example", "sample")
 LIBRARY_PARTS = ("node_modules", "polyfill", "cdn.jsdelivr", "webpack", "jquery", "bootstrap")
 NOISE_PARTS = ("schemas", "w3.org", "sitemaps.org", "purl.org")
-INTERNAL_SUFFIXES = (".local", ".corp", ".lan")
+# .internal was reserved by ICANN in 2024 for private use, so it leads the list.
+# .ad is left out on purpose: it is also the ccTLD of Andorra.
+INTERNAL_SUFFIXES = (
+    ".internal", ".local", ".corp", ".lan", ".home", ".intranet",
+    ".localdomain", ".test", ".example", ".invalid",
+)
 STAGING_PREFIXES = ("staging", "stg", "dev", "test", "uat", "preprod")
 MAX_VALUE = 200
 FILE_EXT = frozenset({
@@ -180,11 +185,17 @@ def internal_hostnames(text, siblings=()):
         host = match.group(1)
         if host in STOP or host in siblings:
             continue
+        # A bare word is a host only when it reads like one: a known service
+        # word, or a machine name carrying a digit or a dash. "running" is a
+        # status, not a server.
+        machine = (
+            any(word in host for word in HOST_WORDS)
+            or any(ch.isdigit() or ch == "-" for ch in host)
+        )
         if host not in BARE_NAMES:
             if (host + ".") in lowered:
                 continue
-            if (len(host) > 12 and not any(ch.isdigit() or ch == "-" for ch in host)
-                    and not any(word in host for word in HOST_WORDS)):
+            if not machine:
                 continue
         before = lowered[max(0, match.start() - 24):match.start()]
         if AFTER_SLASH_RE.search(before):

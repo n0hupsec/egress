@@ -143,10 +143,17 @@ dice, y ese es el resultado honesto: una página que responde no prueba un cruce
 ## Firma del cliente
 
 Cada petición se identifica como un navegador, no como la herramienta: un User-Agent de
-Chrome actual, sus cabeceras `Accept`, `Accept-Language` y `Sec-Fetch-*`, y un ClientHello
-que ofrece `h2`. El cliente es `curl_cffi`, así que el handshake TLS y los ajustes de HTTP/2
-son los de Chrome y se reutiliza una conexión por host como haría un navegador.
-`--impersonate none` cambia al cliente stdlib, que deja la huella TLS de Python.
+Chrome, sus cabeceras `Accept`, `Accept-Language` y `Sec-Fetch-*`, y un ClientHello que
+ofrece `h2`. El cliente por defecto es `curl_cffi`, y su perfil lleva la identidad completa
+como un conjunto: User-Agent, orden de cabeceras, client hints y handshake. Por eso el UA
+dice macOS, porque es la plataforma que imita el perfil; forzar solo el UA dejaría los
+client hints contradiciéndolo. `--impersonate none` cambia al cliente stdlib, que manda una
+cadena de Chrome en Windows y deja la huella TLS de Python.
+
+Solo `chrome110` y `edge101` presentan identidad Windows, y los dos están anticuados.
+Importa más una versión actual que la plataforma: un User-Agent viejo es la señal más
+ruidosa, porque las flotas corporativas se actualizan solas. Usa `chrome110` solo cuando
+el parque del cliente sea Windows y la diferencia de versión sea el riesgo menor.
 
 | Banderas | Efecto |
 | --- | --- |

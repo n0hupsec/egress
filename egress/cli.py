@@ -124,7 +124,7 @@ def _parser():
     )
     parser.add_argument(
         "--user-agent", default="",
-        help="User-Agent to send; the tool identifies itself by default",
+        help="User-Agent to send; the curl_cffi profile decides by default",
     )
     parser.add_argument("--referer", default="", help="Referer to send with each request")
     parser.add_argument(

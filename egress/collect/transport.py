@@ -12,6 +12,9 @@ from dataclasses import dataclass
 MAX_BODY = 2 * 1024 * 1024
 MAX_DECOMPRESSED = 2 * 1024 * 1024
 CHUNK = 64 * 1024
+# The stdlib client's identity. The default client is the curl_cffi profile,
+# which brings its own UA and client hints; this string never reaches the wire
+# unless --impersonate none is set.
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 _BIND_OPT = getattr(socket, "SO_BINDTODEVICE", None)
 _FAILURES = (urllib.error.URLError, http.client.HTTPException, OSError, ValueError)
@@ -193,6 +196,7 @@ def _decode(raw, encoding):
 
 
 def _headers(user_agent, referer, browser=False, language="", cookie=""):
+    """Headers for the stdlib client; the impersonated one lets its profile decide."""
     if browser:
         chromium = "Chrome/" in user_agent or "Edg/" in user_agent
         major = "131"
