@@ -84,7 +84,11 @@ def _client_label(client):
     policy = getattr(client, "tls_policy", "")
     if not name:
         return ""
-    return f"{name} | tls {policy}" if policy else str(name)
+    label = f"{name} | tls {policy}" if policy else str(name)
+    if getattr(client, "iface_ignored", False):
+        label += " | iface ignored"
+    note = getattr(client, "tls_note", "")
+    return f"{label} | {note}" if note else label
 
 
 def load_transport(name, iface=None, proxy="", user_agent="", referer="", impersonate="",
