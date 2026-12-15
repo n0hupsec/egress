@@ -89,7 +89,7 @@ def load_transport(name, iface=None, proxy="", user_agent="", referer="", impers
         if impersonate:
             from egress.collect.impersonate import ImpersonatedTransport
 
-            return ImpersonatedTransport(profile=impersonate)
+            return ImpersonatedTransport(profile=impersonate, user_agent=user_agent)
         return transport.HttpTransport(
             iface=iface, proxy=proxy, user_agent=user_agent, referer=referer
         )
