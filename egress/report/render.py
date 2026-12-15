@@ -18,6 +18,12 @@ CANDIDATES_CAP = 60
 ANSI_GREEN = "\x1b[32m"
 ANSI_RESET = "\x1b[0m"
 
+COMMAND_HELP = (
+    "commands: 'curl -s -o /dev/null -w %{http_code}' prints only the status code "
+    "(200 exists, 401 exists behind auth, 404 missing); 'curl -s' prints the body; "
+    "'curl -sI' prints the headers."
+)
+
 LEGEND = (
     "[+] means defended in MAIN: a direct observation, no high honeypot and either a",
     " preauth signal or an interest >= 70. It does not mean reachable; V1 is inference",
@@ -91,8 +97,78 @@ def _reasoning_lines(item, block, brief):
         block.append(f"    open: {question}")
 
 
+KIND_LABELS = {
+    "js_endpoint": "endpoint",
+    "api_base": "api base",
+    "admin_panel": "admin panel",
+    "injectable_param": "input",
+    "internal_hostname": "internal host",
+    "staging_hostname": "staging host",
+    "dns_record": "dns",
+    "rdns": "rdns",
+    "secret_candidate": "candidate secret",
+    "version_disclosure": "version",
+    "security_header_absent": "missing headers",
+    "proxy_header": "proxy header",
+    "https_redirect_absent": "no https",
+    "ssrf_param": "url parameter",
+    "static_asset": "asset",
+    "sourcemap": "source map",
+    "html_comment": "comment",
+    "disallowed_path": "robots",
+    "xss_indicated": "xss hint",
+    "cookie_flag_absent": "cookie flag",
+    "sri_absent": "no sri",
+    "mixed_content": "mixed content",
+    "default_page": "default page",
+    "verbose_error": "verbose error",
+    "auth_challenge": "auth",
+    "txt_token": "txt token",
+    "spf_include": "spf",
+    "redirect_target": "redirect",
+    "cors_origin": "cors",
+    "csp_host": "csp",
+    "cookie_domain": "cookie domain",
+    "preconnect": "preconnect",
+    "form_action": "form",
+    "known_cve": "cve",
+    "tls_banner": "tls",
+}
+
+def _summary_table(items, greens, label, why="", start=1):
+    """One aligned line per finding: kind, value, grade, interest, why, description."""
+    header = ["#", "kind", "value", "grade", "interest", "why", "description"]
+    rows = []
+    for offset, item in enumerate(items, start):
+        kind = str(item.get("kind", "-"))
+        rows.append([
+            str(offset),
+            kind,
+            str(item.get("value", "")).replace("|", "\\|")[:60],
+            str(item.get("veracity", "-")),
+            str(item.get("interest", "-")),
+            why,
+            KIND_LABELS.get(kind, kind.replace("_", " ")),
+        ])
+    if not rows:
+        return []
+    widths = [
+        max(len(header[index]), *(len(row[index]) for row in rows))
+        for index in range(len(header))
+    ]
+
+    def line(cells):
+        padded = [cell.ljust(widths[index]) for index, cell in enumerate(cells)]
+        return "| " + " | ".join(padded) + " |"
+
+    out = [line(header), "| " + " | ".join("-" * width for width in widths) + " |"]
+    out.extend(line(row) for row in rows)
+    out.append("")
+    return out
+
+
 def _md_block(item: dict, *, green: bool, color: bool, candidate: bool,
-              brief: bool = False) -> list:
+              brief: bool = False, number=None) -> list:
     """One self-contained md block for an item.
 
     Layout: a head line (id, veracity, interest) with the [+] marker when green;
@@ -104,7 +180,8 @@ def _md_block(item: dict, *, green: bool, color: bool, candidate: bool,
     the hypothesis line is omitted; the command and [+] stay.
     """
     item_id = item.get("id", "-")
-    label = f"{'[+] ' if green else ''}{item_id}"
+    prefix = f"[{number}] " if number is not None else ""
+    label = f"{prefix}{'[+] ' if green else ''}{item_id}"
     if green and color:
         label = f"{ANSI_GREEN}{label}{ANSI_RESET}"
     head = label
@@ -182,16 +259,28 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True,
     lines = []
     if header is not None:
         lines.extend(_header_lines(header))
+        lines.append(COMMAND_HELP)
+        lines.append("")
         lines.append(f"legend: {LEGEND}")
         lines.append("")
     lines.append("MAIN")
-    for i, g in zip(main_shown, green_flags):
-        lines.extend(_md_block(i, green=g, color=color, candidate=False, brief=brief))
+    lines.extend(_summary_table(main_shown, green_flags, "", "confirmed"))
+    for number, (i, g) in enumerate(zip(main_shown, green_flags), 1):
+        lines.extend(
+            _md_block(i, green=g, color=color, candidate=False, brief=brief, number=number)
+        )
     lines.append("")
     lines.append("CANDIDATES")
-    for c in cand_shown:
+    lines.extend(_summary_table(cand_shown, [False] * len(cand_shown), "", "never checked"))
+    base = len(main_shown)
+    for offset, c in enumerate(cand_shown, 1):
         # candidates never green (SPEC §24)
-        lines.extend(_md_block(c, green=False, color=color, candidate=True, brief=brief))
+        lines.extend(
+            _md_block(
+                c, green=False, color=color, candidate=True, brief=brief,
+                number=base + offset,
+            )
+        )
     if notice:
         lines.append("")
         lines.append(notice)

@@ -39,7 +39,10 @@ def test_command_has_no_ansi_even_when_green():
 # Fix 1: an item without command leaves no dangling blank line in its block
 def test_item_without_command_has_no_dangling_blank():
     lines = _lines([{"id": "m1", "hypothesis": "h"}])
-    assert lines == ["MAIN", "m1", "    h", "", "CANDIDATES"]
+    start = lines.index("MAIN")
+    end = next(i for i in range(start, len(lines)) if lines[i].startswith("[1] "))
+    body = [lines[start]] + lines[end:]
+    assert body == ["MAIN", "[1] m1", "    h", "", "CANDIDATES"]
     assert "$ " not in "\n".join(lines)
 
 
@@ -48,7 +51,9 @@ def test_green_by_position_without_ids_md():
     main = [{"has_direct_observation": True, "signal": "preauth"},
             {"has_direct_observation": True}]  # no signal, interest 0 -> not green
     lines = render(main, [], fmt="md").text.splitlines()
-    main_heads = [lines[1], lines[2]]
+    start = lines.index("MAIN")
+    heads = [l.split("m", 1)[1] if l.startswith("\x1b[") else l for l in lines[start:]]
+    main_heads = [l for l in heads if l.startswith("[") and l[1:2].isdigit()][:2]
     assert "[+]" in main_heads[0]
     assert "[+]" not in main_heads[1]
 
