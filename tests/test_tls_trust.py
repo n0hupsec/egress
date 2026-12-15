@@ -36,6 +36,23 @@ def _ca():
         .not_valid_before(_now() - ONE_DAY)
         .not_valid_after(_now() + ONE_DAY)
         .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .add_extension(
+            x509.KeyUsage(
+                digital_signature=False,
+                content_commitment=False,
+                key_encipherment=False,
+                data_encipherment=False,
+                key_agreement=False,
+                key_cert_sign=True,
+                crl_sign=True,
+                encipher_only=False,
+                decipher_only=False,
+            ),
+            critical=True,
+        )
+        .add_extension(
+            x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False
+        )
         .sign(key, hashes.SHA256())
     )
     return key, cert
@@ -61,9 +78,41 @@ def _leaf(ca_key, ca_cert):
             ),
             critical=False,
         )
+        .add_extension(
+            x509.KeyUsage(
+                digital_signature=True,
+                content_commitment=False,
+                key_encipherment=True,
+                data_encipherment=False,
+                key_agreement=False,
+                key_cert_sign=False,
+                crl_sign=False,
+                encipher_only=False,
+                decipher_only=False,
+            ),
+            critical=True,
+        )
+        .add_extension(
+            x509.ExtendedKeyUsage([x509.ExtendedKeyUsageOID.SERVER_AUTH]),
+            critical=False,
+        )
+        .add_extension(
+            x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),
+            critical=False,
+        )
+        .add_extension(
+            x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False
+        )
         .sign(ca_key, hashes.SHA256())
     )
     return key, cert
+
+
+class _Quiet(http.server.HTTPServer):
+    """A rejected handshake is the point of two tests here, so do not log it."""
+
+    def handle_error(self, request, client_address):
+        pass
 
 
 class _Page(http.server.BaseHTTPRequestHandler):
@@ -98,7 +147,7 @@ def tls_server(tmp_path_factory):
     ca_file.write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(str(cert_file), str(key_file))
-    server = http.server.HTTPServer(("127.0.0.1", 0), _Page)
+    server = _Quiet(("127.0.0.1", 0), _Page)
     server.socket = context.wrap_socket(server.socket, server_side=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield {"port": server.server_address[1], "ca": str(ca_file)}
