@@ -13,7 +13,7 @@ class _FakeResponse:
     status_code = 200
     headers = {"Content-Type": "text/html"}
 
-    def iter_content(self, size):
+    def iter_content(self, size=None):
         yield b"a" * 100
         yield b"b" * 100
 

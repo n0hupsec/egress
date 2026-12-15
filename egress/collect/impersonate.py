@@ -146,7 +146,7 @@ class ImpersonatedTransport:
                 **self._kwargs,
             )
             chunks, size, truncated = [], 0, False
-            for chunk in response.iter_content(CHUNK):
+            for chunk in response.iter_content():
                 if size + len(chunk) > MAX_BODY:
                     truncated = True
                     break

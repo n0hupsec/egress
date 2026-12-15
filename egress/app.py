@@ -51,6 +51,8 @@ _PATH_KINDS = frozenset({"disallowed_path", "api_base", "sourcemap", "html_comme
 _HOST_KINDS = frozenset({"dns_record", "rdns", "internal_hostname", "staging_hostname"})
 ROUTE_KINDS = frozenset({"js_endpoint", "static_asset", "api_base", "disallowed_path", "sourcemap", "html_comment", "xss_indicated", "admin_panel"})
 POSTURE_BUDGET = 2
+SCAN_WORKERS = 4
+SCAN_WINDOW = (0.02, 0.08)
 _DATA_DIRS = (
     Path(__file__).resolve().parent / "data",
     Path(__file__).resolve().parent.parent / "data",
@@ -691,8 +693,15 @@ def _scan_ports(machine, ip, degraded, honeypot):
     def probe(port):
         return port, probe_connect.status(ip, port, timeout)
 
-    with ThreadPoolExecutor(max_workers=20) as pool:
-        results = list(pool.map(probe, targets))
+    window = getattr(machine, "jitter", 0)
+    high = window[1] if isinstance(window, (tuple, list)) else window
+    gap = SCAN_WINDOW if high and float(high) > 0 else (0.0, 0.0)
+    with ThreadPoolExecutor(max_workers=SCAN_WORKERS) as pool:
+        futures = []
+        for port in targets:
+            pace.wait(gap)
+            futures.append(pool.submit(probe, port))
+        results = [future.result() for future in futures]
     opened = sorted(port for port, state in results if state == "open")
     filtered = [port for port, state in results if state == "filtered"]
     closed = [port for port, state in results if state == "closed"]
