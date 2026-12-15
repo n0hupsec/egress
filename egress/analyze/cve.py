@@ -4,7 +4,9 @@ import re
 from functools import lru_cache
 from importlib.resources import files
 
-DATA = files("egress") / "data" / "cves.json"
+# Anchored on a concrete subpackage: a namespace package would hand back a
+# MultiplexedPath, which joins directories but not files.
+DATA = files("egress.analyze").parent / "data" / "cves.json"
 BANNER_RE = re.compile(
     r"^[a-z0-9-]+:\s*(?P<product>[A-Za-z][A-Za-z0-9._-]*)/(?P<version>[0-9][0-9A-Za-z._-]*)"
 )
