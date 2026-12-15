@@ -41,6 +41,7 @@ from egress.model.observation import Observation
 from egress.model.veracity import compute_veracity
 from egress.plan.order import order_hypotheses
 from egress.plan.validate import ValidationError, validate_hypothesis
+from egress.collect.recon import PASSIVE_WINDOW
 from egress.report.header import build_header, iso_z
 from egress.report.partition import partition
 from egress.report.render import render
@@ -345,8 +346,17 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         b_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "B"]
         topology = classify_topology([], b_signals)
     else:
+        window = getattr(machine, "jitter", 0)
+        high = window[1] if isinstance(window, (tuple, list)) else window
+        pacing = None
+        if high and float(high) > 0:
+            pacing = lambda: pace.wait(PASSIVE_WINDOW)
         stages = pipeline.collect(
-            url, transport, sources_transport=sources_transport, executor=executor
+            url,
+            transport,
+            sources_transport=sources_transport,
+            executor=executor,
+            pace=pacing,
         )
         machine.requests_passive = int(getattr(stages.recon, "requests", 0) or 0)
         for page in getattr(stages.recon, "pages", ()):

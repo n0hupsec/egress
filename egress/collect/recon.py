@@ -9,6 +9,7 @@ from egress.collect import transport as transport_mod
 from egress.analyze.extract import RELATIVE_EXT, SRC_RE
 
 VISITOR_MAX = 4
+PASSIVE_WINDOW = (0.02, 0.15)
 STATIC_PATHS = (
     "/robots.txt",
     "/sitemap.xml",
@@ -117,8 +118,12 @@ def _declared(html, base_url, base_host, limit):
     return out
 
 
-def visitor(transport, base_url, max_pages=VISITOR_MAX):
-    """The target itself plus at most max_pages static assets (SPEC 7)."""
+def visitor(transport, base_url, max_pages=VISITOR_MAX, pace=None):
+    """The target itself plus at most max_pages static assets (SPEC 7).
+
+    `pace` runs between fetches and never before the first: a browser loads the
+    document and then asks for what it needs, it does not wait first.
+    """
     base_host = _host(base_url)
     result = ReconResult()
     root = _fetch(transport, base_url, base_host, result)
@@ -134,11 +139,15 @@ def visitor(transport, base_url, max_pages=VISITOR_MAX):
             break
         if path in seen:
             continue
+        if pace is not None:
+            pace()
         fetched += 1
         page = _fetch(transport, urljoin(base_url, path), base_host, result)
         if page is not None:
             _absorb(path, page, result)
             seen.add(path)
+    if pace is not None:
+        pace()
     baseline = _fetch(transport, urljoin(base_url, baseline_path()), base_host, result)
     if baseline is not None:
         result.pages[:] = [page for page in result.pages if page is not baseline]

@@ -368,7 +368,7 @@ def _dedupe(findings):
     return out
 
 
-def collect(url, transport, resolver=None, sources_transport=None, executor=None):
+def collect(url, transport, resolver=None, sources_transport=None, executor=None, pace=None):
     ip = resolve_host(url, resolver)
     findings = []
     if sources_transport is not None:
@@ -376,7 +376,7 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
         harvest = sources.run(sources_transport, domain, executor)
         for found in sources.internal(harvest, (domain,)):
             findings.append(Finding("internal_hostname", found, "sources"))
-    recon = visitor(transport, url)
+    recon = visitor(transport, url, pace=pace)
     text = "\n".join(page.body for page in recon.pages)
     headers = recon.pages[0].headers if recon.pages else {}
     findings.extend(analyze(text, source=url))
