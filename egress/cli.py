@@ -119,6 +119,10 @@ def _parser():
     )
     parser.add_argument("--referer", default="", help="Referer to send with each request")
     parser.add_argument(
+        "--jitter", type=float, default=0.0,
+        help="seconds of random pause before each directed request",
+    )
+    parser.add_argument(
         "--profile", choices=("cloud", "onprem_ngfw"), default="onprem_ngfw"
     )
     parser.add_argument("--transport", choices=("fake", "real"), default="real")
@@ -180,6 +184,7 @@ def main(argv=None):
         machine.internal = args.internal
         machine.scanports = args.scanports
         machine.scan_timeout = args.scan_timeout
+        machine.jitter = args.jitter
         machine.engagement_ref = args.ref
         transport = app.load_transport(args.transport, iface=machine.iface, proxy=args.proxy, user_agent=args.user_agent, referer=args.referer)
         result = app.run(

@@ -186,12 +186,18 @@ def _decode(raw, encoding):
     return raw[:MAX_DECOMPRESSED].decode("utf-8", "replace")
 
 
-def _headers(user_agent, referer):
+def _headers(user_agent, referer, browser=False):
     headers = {
         "User-Agent": user_agent,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Encoding": "gzip",
+        "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
         "Connection": "close",
     }
+    if browser:
+        headers["sec-ch-ua"] = '"Chromium";v="131", "Not_A Brand";v="24"'
+        headers["sec-ch-ua-mobile"] = "?0"
+        headers["sec-ch-ua-platform"] = '"Windows"'
     if referer:
         headers["Referer"] = referer
     return headers
@@ -207,6 +213,7 @@ class HttpTransport:
         self.proxy = proxy or ""
         self.user_agent = user_agent or USER_AGENT
         self.referer = referer or ""
+        self.browser = bool(user_agent)
         if opener is not None:
             self._opener = opener
             self._opener_static = opener
@@ -240,7 +247,7 @@ class HttpTransport:
 
     def __call__(self, url, follow=True):
         request = urllib.request.Request(
-            url, headers=_headers(self.user_agent, self.referer)
+            url, headers=_headers(self.user_agent, self.referer, self.browser)
         )
         deadline = self._clock() + self.timeout
         try:

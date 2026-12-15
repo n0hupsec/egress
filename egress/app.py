@@ -28,7 +28,7 @@ from egress import guards, pipeline
 from egress.analyze import posture
 from egress.plan import gambles, ports
 from egress.collect.probes import connect as probe_connect
-from egress.collect import reads as reads_mod, transport
+from egress.collect import pace, reads as reads_mod, transport
 from egress.infer import honeypot_signals, topology_signals
 from egress.plan.budget import Budget, load_profile
 from egress.plan.scope import covers
@@ -487,6 +487,7 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
         if not admitted:
             break
         try:
+            pace.wait(getattr(machine, "jitter", 0))
             response = transport(url)
             machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
             if not hasattr(machine, "hosts"):
@@ -565,6 +566,7 @@ def _posture(hypotheses, machine, budget, transport, observations, honeypot, deg
             admitted, _ = budget.admit(machine.clock(), role)
             if not admitted:
                 break
+            pace.wait(getattr(machine, "jitter", 0))
             response = _fetch(transport, url, follow=kind != "https_redirect_absent")
         except Exception as exc:  # noqa: BLE001 - a dead check is not a run failure
             degraded.append(f"{hypothesis['id']}: {type(exc).__name__}")
@@ -745,6 +747,7 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
             degraded.append("gambles: budget exhausted")
             break
         try:
+            pace.wait(getattr(machine, "jitter", 0))
             response = transport(urljoin(origin, action["path"]))
             machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
             machine.spent = getattr(machine, "spent", 0) + 1

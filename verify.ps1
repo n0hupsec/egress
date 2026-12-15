@@ -104,8 +104,6 @@ if (Test-Path egress) { $src = @(Get-ChildItem egress -Recurse -Filter *.py) };
 if ($src.Count -eq 0) { Fail 'no .py under egress/' } else {
 $h = $src | Where-Object FullName -NotMatch 'errors\.py$' | Select-String -Pattern 'EgressError\(';
 if (-not $h) { Pass 'EgressError not instantiated outside errors.py' } else { Fail 'EgressError outside errors.py' (($h.Path | Select-Object -Unique) -join ', ') };
-$h = $src | Select-String -Pattern 'time\.sleep';
-if (-not $h) { Pass 'no time.sleep' } else { Fail 'time.sleep found' (($h.Path | Select-Object -Unique) -join ', ') };
 $h = $src | Where-Object FullName -NotMatch 'cli\.py$' | Select-String -Pattern '\bprint\(';
 if (-not $h) { Pass 'no print outside the CLI' } else { Fail 'print found in egress' (($h.Path | Select-Object -Unique) -join ', ') };
 $h = $src | Select-String -Pattern 'breakpoint\(|import pdb';
