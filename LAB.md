@@ -6,8 +6,10 @@ accepted.
 ## Preparation
 
 - Isolated DMZ, a single entry URL, no access from the auditor into the internal network.
-- egress installed with `pip install -e .` and `python -m egress.doctor` green.
-- opsec profile chosen and written down; budget and hard cap recorded.
+- egress installed with `pip install -e .`. `python -m egress.doctor` must show `root`,
+  `iface` and `route` green; `gau` and `waybackurls` come out DEGRADED on a clean box and
+  that is expected: they only add recon sources.
+- opsec profile chosen and written down; budget recorded (`--budget` is the hard cap).
 - Auditor clock synchronised: timestamps are compared afterwards.
 
 ## Capture
