@@ -13,8 +13,12 @@ def test_console_script_is_declared():
     assert _project()["scripts"]["egress"] == "egress.cli:main"
 
 
-def test_no_runtime_dependencies():
-    assert _project()["dependencies"] == []
+def test_runtime_dependencies_are_declared():
+    names = sorted(
+        dep.split(">")[0].split("=")[0].strip().lower()
+        for dep in _project()["dependencies"]
+    )
+    assert names == ["cryptography", "curl_cffi"]
 
 
 def test_python_floor_is_311():

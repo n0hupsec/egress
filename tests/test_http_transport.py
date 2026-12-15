@@ -77,10 +77,10 @@ def test_body_is_capped():
 
 
 def test_real_name_resolves_to_the_http_transport():
-    assert isinstance(app.load_transport("real"), HttpTransport)
+    assert isinstance(app.load_transport("real", impersonate="none"), HttpTransport)
 
 def test_real_transport_binds_the_interface():
-    assert app.load_transport("real", iface="eth0").iface == "eth0"
+    assert app.load_transport("real", iface="eth0", impersonate="none").iface == "eth0"
 
 def test_machine_keeps_the_resolved_interface():
     machine = Machine(is_root=True, iface="eth0", has_route=True)
@@ -113,3 +113,12 @@ def test_follow_false_returns_the_30x_with_its_location():
 def test_the_static_opener_is_not_the_following_one():
     transport = HttpTransport()
     assert transport._opener_static is not transport._opener
+
+
+def test_real_name_defaults_to_impersonation():
+    import pytest
+
+    pytest.importorskip("curl_cffi")
+    from egress.collect.impersonate import ImpersonatedTransport
+
+    assert isinstance(app.load_transport("real"), ImpersonatedTransport)

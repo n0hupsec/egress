@@ -1,0 +1,104 @@
+"""Tests for the impersonated transport: overrides, cap and TLS probe."""
+import sys
+import types
+
+import pytest
+
+from egress.collect import impersonate
+from egress.collect.impersonate import ImpersonatedTransport, probe_tls
+
+
+class _FakeResponse:
+    url = "http://x.example/"
+    status_code = 200
+    headers = {"Content-Type": "text/html"}
+
+    def iter_content(self, size):
+        yield b"a" * 100
+        yield b"b" * 100
+
+
+class _FakeSession:
+    def __init__(self):
+        self.kwargs = None
+
+    def get(self, url, **kwargs):
+        self.kwargs = kwargs
+        return _FakeResponse()
+
+
+def _fake_curl_cffi(monkeypatch):
+    module = types.SimpleNamespace(requests=types.SimpleNamespace(Session=_FakeSession))
+    monkeypatch.setitem(sys.modules, "curl_cffi", module)
+
+
+def test_body_is_capped_at_max_body(monkeypatch):
+    _fake_curl_cffi(monkeypatch)
+    monkeypatch.setattr(impersonate, "MAX_BODY", 150)
+    transport = ImpersonatedTransport(profile="chrome")
+    response = transport("http://x.example/")
+    assert response.truncated is True
+    assert len(response.raw) == 100
+    assert response.tls == ()
+
+
+def test_headers_only_carry_the_overrides(monkeypatch):
+    _fake_curl_cffi(monkeypatch)
+    plain = ImpersonatedTransport(profile="chrome")
+    assert plain._headers() is None
+    asked = ImpersonatedTransport(profile="chrome", user_agent="UA", referer="R")
+    assert asked._headers() == {"User-Agent": "UA", "Referer": "R"}
+
+
+def test_tls_probe_is_cached_per_host(monkeypatch):
+    calls = []
+
+    def fake(url, timeout=10.0):
+        calls.append(url)
+        return ("a.example",)
+
+    monkeypatch.setattr(impersonate, "probe_tls", fake)
+    transport = object.__new__(ImpersonatedTransport)
+    transport.tls_probe = True
+    transport.timeout = 1.0
+    transport._sans = {}
+    assert transport._tls("https://a.example/one") == ("a.example",)
+    assert transport._tls("https://a.example/two") == ("a.example",)
+    assert calls == ["https://a.example/one"]
+
+
+def test_tls_probe_is_skipped_when_disabled(monkeypatch):
+    monkeypatch.setattr(impersonate, "probe_tls", lambda *a, **k: pytest.fail("probed"))
+    transport = object.__new__(ImpersonatedTransport)
+    transport.tls_probe = False
+    transport.timeout = 1.0
+    transport._sans = {}
+    assert transport._tls("https://a.example/") == ()
+
+
+def test_probe_tls_ignores_plain_http():
+    assert probe_tls("http://x.example/") == ()
+
+
+def test_sans_ignores_garbage():
+    assert impersonate._sans(b"not a certificate") == ()
+
+
+def test_proxy_and_interface_reach_the_client():
+    pytest.importorskip("curl_cffi")
+    transport = ImpersonatedTransport(
+        profile="chrome", proxy="http://127.0.0.1:3128", iface="192.0.2.10"
+    )
+    assert transport._kwargs["proxies"]["https"] == "http://127.0.0.1:3128"
+    assert transport._kwargs["interface"] == "192.0.2.10"
+
+
+def test_adapter_name_is_not_bound_on_windows(monkeypatch):
+    monkeypatch.setattr(impersonate.os, "name", "nt")
+    assert impersonate._interface("ethernet_0") == ""
+    assert impersonate._interface("192.0.2.10") == "192.0.2.10"
+
+
+def test_adapter_name_is_bound_elsewhere(monkeypatch):
+    monkeypatch.setattr(impersonate.os, "name", "posix")
+    assert impersonate._interface("eth0") == "eth0"

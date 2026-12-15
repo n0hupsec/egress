@@ -15,6 +15,7 @@ machine.clock(). Veracity is computed per hypothesis, interest from its explicit
 input dict, the honeypot exactly once over the target, and a "high" honeypot
 scales the probabilities and caps veracity at V2.
 """
+import sys
 import importlib
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
@@ -86,10 +87,25 @@ def load_transport(name, iface=None, proxy="", user_agent="", referer="", impers
     if name == "fake":
         return importlib.import_module("egress.fixtures.fake").FakeTransport()
     if name == "real":
-        if impersonate:
-            from egress.collect.impersonate import ImpersonatedTransport
+        if impersonate != "none":
+            try:
+                from egress.collect.impersonate import ImpersonatedTransport
 
-            return ImpersonatedTransport(profile=impersonate, user_agent=user_agent)
+                return ImpersonatedTransport(
+                    profile=impersonate or "chrome",
+                    user_agent=user_agent,
+                    referer=referer,
+                    proxy=proxy,
+                    iface=iface,
+                )
+            except transport.TransportError:
+                if impersonate:
+                    raise
+                sys.stderr.write(
+                    "warning: curl_cffi is not installed, so the client falls back "
+                    "to the stdlib and leaves a Python TLS fingerprint. "
+                    "Install it with: pip install curl_cffi\n"
+                )
         return transport.HttpTransport(
             iface=iface, proxy=proxy, user_agent=user_agent, referer=referer
         )

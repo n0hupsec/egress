@@ -11,7 +11,7 @@ from dataclasses import dataclass
 MAX_BODY = 2 * 1024 * 1024
 MAX_DECOMPRESSED = 2 * 1024 * 1024
 CHUNK = 64 * 1024
-USER_AGENT = "egress"
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 _BIND_OPT = getattr(socket, "SO_BINDTODEVICE", None)
 _FAILURES = (urllib.error.URLError, http.client.HTTPException, OSError, ValueError)
 
@@ -189,10 +189,11 @@ def _decode(raw, encoding):
 
 def _headers(user_agent, referer, browser=False, language="", cookie=""):
     if browser:
+        chromium = "Chrome/" in user_agent or "Edg/" in user_agent
+        major = "131"
+        if chromium:
+            major = user_agent.split("Chrome/")[-1].split(".")[0] or "131"
         headers = {
-            "sec-ch-ua": '"Chromium";v="131", "Not_A Brand";v="24"',
-            "sec-ch-ua-mobile": "?0",
-            "sec-ch-ua-platform": '"Windows"',
             "Upgrade-Insecure-Requests": "1",
             "User-Agent": user_agent,
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,"
@@ -205,6 +206,11 @@ def _headers(user_agent, referer, browser=False, language="", cookie=""):
             "Accept-Encoding": "gzip, deflate",
             "Accept-Language": language or "en-US,en;q=0.9",
         }
+        if chromium:
+            headers["sec-ch-ua"] = '"Chromium";v="%s", "Not_A Brand";v="24"' % major
+            headers["sec-ch-ua-mobile"] = "?0"
+            headers["sec-ch-ua-platform"] = '"Windows"'
+
     else:
         headers = {
             "User-Agent": user_agent,
@@ -229,7 +235,7 @@ class HttpTransport:
         self.proxy = proxy or ""
         self.user_agent = user_agent or USER_AGENT
         self.referer = referer or ""
-        self.browser = bool(user_agent)
+        self.browser = self.user_agent.startswith("Mozilla/")
         self.language = language or ""
         self._cookies = {}
         if opener is not None:

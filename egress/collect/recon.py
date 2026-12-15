@@ -19,7 +19,7 @@ STATIC_PATHS = (
 )
 def baseline_path():
     """A fresh path per run: a constant path is a signature."""
-    return "/.well-known/" + secrets.token_hex(8) + "-missing"
+    return "/.well-known/" + secrets.token_hex(8)
 
 VOLATILE_HEADERS = frozenset({
     "date", "set-cookie", "expires", "age", "x-cache", "cf-ray", "via",

@@ -71,8 +71,18 @@ herramienta.
 
 ## Instalación
 
-Python 3.11 o superior. Sin dependencias de terceros en el núcleo; el extra opcional
-`[ja3]` añade `curl_cffi` para la impersonación de navegador.
+Python 3.11 o superior, y un solo comando:
+
+    pipx install .
+
+`curl_cffi` y `cryptography` vienen con el paquete, así que el cliente de navegador, su
+handshake TLS y el lector de certificados están ahí en la primera ejecución. En un Python
+de sistema que rechaza `pip install` fuera de un entorno virtual, que es el caso de
+Debian y Kali, `pipx` es el camino corto; un `python -m venv` y `pip install .` dentro
+funcionan igual.
+
+Ejecutar desde el árbol sin instalar también funciona, pero el cliente cae al stdlib, que
+deja la huella TLS de Python, y lo avisa por stderr.
 
     git clone https://github.com/n0hupsec/egress
     cd egress
@@ -122,8 +132,9 @@ unos positivos a propósito, y no necesita laboratorio.
 py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
 ```
 
-El informe completo de una ejecución así, con su razonamiento y sus comandos, está en
-[`examples/report.md`](examples/report.md).
+El informe completo de una ejecución así está en
+[`examples/report.md`](examples/report.md). Abre con una tabla de una línea por hallazgo
+y después el razonamiento y el comando de cada fila.
 
 Una fila lleva `[+]` cuando está defendida: observación directa, sin honeypot alto y con
 señal de preauth o un interés de 70 o más. Cuando nada llega a ese listón, el informe lo
@@ -131,19 +142,24 @@ dice, y ese es el resultado honesto: una página que responde no prueba un cruce
 
 ## Firma del cliente
 
-Cada petición se identifica como `egress` por defecto. Cuatro mandos cambian lo que ve el
-objetivo, y ninguno cambia lo que afirma el informe.
+Cada petición se identifica como un navegador, no como la herramienta: un User-Agent de
+Chrome actual, sus cabeceras `Accept`, `Accept-Language` y `Sec-Fetch-*`, y un ClientHello
+que ofrece `h2`. El cliente es `curl_cffi`, así que el handshake TLS y los ajustes de HTTP/2
+son los de Chrome y se reutiliza una conexión por host como haría un navegador.
+`--impersonate none` cambia al cliente stdlib, que deja la huella TLS de Python.
 
 | Banderas | Efecto |
 | --- | --- |
-| `--user-agent TEXT` | el User-Agent enviado; además activa el juego de cabeceras de navegador |
+| `--user-agent TEXT` | el User-Agent enviado; un valor `Mozilla/` mantiene el juego de cabeceras de navegador, cualquier otro envía las planas de auditor |
 | `--referer URL` | un Referer en cada petición |
 | `--jitter S` | una pausa aleatoria de hasta S segundos antes de cada petición dirigida |
-| `--impersonate BROWSER` | perfil de curl_cffi: el handshake TLS y el HTTP/2 de ese navegador |
+| `--impersonate BROWSER` | el perfil de curl_cffi para el handshake y el HTTP/2; `none` fuerza el cliente stdlib |
 
-`EGRESS_USER_AGENT` fija el User-Agent sin repetir la bandera. La impersonación necesita el
-extra: `pip install egress[ja3]`. Sobre HTTP plano no hay handshake que imitar, así que solo
-aporta el orden de cabeceras; sobre HTTPS es lo que importa.
+`EGRESS_USER_AGENT` fija el User-Agent sin repetir la bandera. Los certificados se leen
+una vez por host con un handshake de forma de navegador (ALPN `h2`, orden de cifrados de
+Chrome), así que el informe conserva la evidencia de los SAN sin una conexión que parezca
+Python por petición. Sobre HTTP plano no hay handshake que imitar; solo cambian las
+cabeceras.
 
 ## Presupuesto
 

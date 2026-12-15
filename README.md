@@ -75,8 +75,18 @@ default because it is the loudest thing the tool can do.
 
 ## Install
 
-Python 3.11 or newer. No third-party packages in the core; the optional `[ja3]` extra
-adds `curl_cffi` for browser impersonation.
+Python 3.11 or newer, and one command:
+
+    pipx install .
+
+`curl_cffi` and `cryptography` come with the package, so the browser client, its TLS
+handshake and the certificate reader are there on the first run. On a system Python that
+refuses `pip install` outside a virtual environment, which is the case on Debian and
+Kali, `pipx` is the short path; a `python -m venv` plus `pip install .` inside it works
+the same.
+
+Running from the source tree without installing also works, but the client falls back
+to the stdlib, which leaves Python's TLS fingerprint behind, and says so on stderr.
 
     git clone https://github.com/n0hupsec/egress
     cd egress
@@ -127,8 +137,9 @@ few deliberate positives, and it needs no lab.
 py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
 ```
 
-The full report of a run like this, with its reasoning and its commands, is in
-[`examples/report.md`](examples/report.md).
+The full report of a run like this is in [`examples/report.md`](examples/report.md). It
+opens with a one-line-per-finding table, then the reasoning and the command behind each
+row.
 
 A row is marked `[+]` when it is defended: a direct observation, no high honeypot and
 either a preauth signal or an interest of at least 70. When nothing reaches that bar the
@@ -137,19 +148,25 @@ crossing.
 
 ## Client signature
 
-Every request identifies itself as `egress` by default. Four knobs change what the target
-sees, and none of them changes what the report claims.
+Every request identifies itself as a browser, not as the tool: a current Chrome
+User-Agent, its `Accept`, `Accept-Language` and `Sec-Fetch-*` headers, and a
+ClientHello that offers `h2`. The client is `curl_cffi`, so the TLS handshake and
+the HTTP/2 settings are Chrome's and one connection is reused per host the way a
+browser does. `--impersonate none` switches to the stdlib client, which leaves
+Python's TLS fingerprint behind.
 
 | Flag | Effect |
 | --- | --- |
-| `--user-agent TEXT` | the User-Agent sent; also switches on the browser header set |
+| `--user-agent TEXT` | the User-Agent sent; a `Mozilla/` value keeps the browser header set, anything else sends the plain auditor headers |
 | `--referer URL` | a Referer on every request |
 | `--jitter S` | a random pause of up to S seconds before each directed request |
-| `--impersonate BROWSER` | a curl_cffi profile: that browser's TLS handshake and HTTP/2 |
+| `--impersonate BROWSER` | the curl_cffi profile for the handshake and HTTP/2; `none` forces the stdlib client |
 
-`EGRESS_USER_AGENT` sets the User-Agent without repeating the flag. Impersonation needs
-the extra: `pip install egress[ja3]`. Over plain HTTP there is no handshake to imitate, so
-it only adds header order; over HTTPS it is what matters.
+`EGRESS_USER_AGENT` sets the User-Agent without repeating the flag. Certificates
+are read once per host with a browser-shaped handshake (ALPN `h2`, Chrome cipher
+order), so the report keeps the SAN evidence without a Python-looking connection
+per request. Over plain HTTP there is no handshake to imitate; only the headers
+differ.
 
 ## Budget
 
