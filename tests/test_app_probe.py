@@ -1,7 +1,6 @@
 """Ticket 15 - confirmed probing, budget consumption and evidence marking."""
 from types import SimpleNamespace
 
-import pytest
 
 from egress import app, pipeline
 from egress.collect.probes.connect import ProbeResult

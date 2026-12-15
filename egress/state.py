@@ -9,7 +9,6 @@ injectable so tests never sleep.
 """
 import copy
 import time
-import time
 
 from egress import guards
 

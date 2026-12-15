@@ -7,7 +7,6 @@ check, no colour off a TTY, no network beyond the DNS resolution itself.
 Exit: 0 everything present, 1 something degrading is missing, 2 something
 essential is missing.
 """
-import importlib.util
 import os
 import shutil
 import socket

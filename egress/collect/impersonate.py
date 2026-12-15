@@ -10,7 +10,7 @@ class ImpersonatedTransport:
     def __init__(self, profile="chrome", timeout=10.0, user_agent=""):
         try:
             from curl_cffi import requests
-        except ImportError as exc:  # noqa: F401 - the extra is optional
+        except ImportError:  # noqa: F401 - the extra is optional
             raise TransportError(f"impersonation needs the extra: {EXTRA}") from None
         self._requests = requests
         self.profile = profile

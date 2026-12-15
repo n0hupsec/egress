@@ -622,7 +622,6 @@ def _timing_note(machine, transport, url, degraded):
 
 def _scan_ports(machine, ip, degraded, honeypot):
     """The explicit surface sweep: own list, own budget, three states."""
-    profile = load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud"))
     role_ports = ports.load_roles(_data("ports_by_role.yaml")).get("dmz", ())
     if not role_ports:
         degraded.append("scanports: no dmz list")
@@ -687,7 +686,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
         hard_cap=POSTURE_BUDGET if posture_cap is None else min(POSTURE_BUDGET, posture_cap),
         honeypot=getattr(honeypot, "level", "unknown"),
     )
-    posture_hits = _posture(
+    _posture(
         hypotheses, machine, posture_budget, transport, observations, honeypot, degraded
     )
     machine.spent += posture_budget.used
@@ -698,7 +697,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
         hard_cap=_hard_cap(machine),
         honeypot=getattr(honeypot, "level", "unknown"),
     )
-    route_hits = _routes(
+    _routes(
         hypotheses, machine, route_budget, transport, observations, honeypot, degraded, recon
     )
     machine.spent += route_budget.used
@@ -713,7 +712,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     )
     machine.spent += budget.used
     machine.admitted = route_budget.used + budget.used + posture_budget.used
-    gamble_hits = _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon)
+    _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon)
     executed = [result for result in results if result.status != "skipped"]
     machine.packets = (getattr(machine, "requests_passive", 0) + getattr(machine, "requests_directed", 0) + len(executed))
     opened = {result.port for result in results if result.status == "open"}

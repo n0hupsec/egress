@@ -1,7 +1,6 @@
 """Ticket 11 - port lists per role, class order and open-port promotion."""
 import pathlib
 
-import pytest
 
 from egress.plan import ports
 

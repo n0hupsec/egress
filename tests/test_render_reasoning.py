@@ -1,5 +1,4 @@
 """Ticket 23 - reasoning is rendered, brief collapses it, json keeps it."""
-import pytest
 
 from egress import app, pipeline
 from egress.analyze import extract

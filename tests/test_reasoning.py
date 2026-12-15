@@ -1,7 +1,6 @@
 """Ticket 21 - reasoning is filled, bridged and validated."""
 from types import SimpleNamespace
 
-import pytest
 
 from egress import app, pipeline
 from egress.collect.transport import Response

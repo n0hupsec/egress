@@ -1,7 +1,6 @@
 """Batch framing, degradation and rDNS gating for the OBSERVE_HOST reads."""
 import pathlib
 
-import pytest
 
 from egress.collect.reads import batch, frame
 from egress.collect.reads.types import Neighbour, ResolvConf

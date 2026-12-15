@@ -8,7 +8,6 @@ caps the budget. Honeypot never suppresses a hypothesis.
 from dataclasses import dataclass
 from typing import Optional
 
-from egress.model.observation import Observation
 
 WEIGHTS = {"decisive": 3, "supporting": 1, "exact": 5}
 

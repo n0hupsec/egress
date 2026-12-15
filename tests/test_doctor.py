@@ -236,8 +236,6 @@ def test_only_loopback_is_missing(monkeypatch):
 
 
 def test_artifacts_dir_is_not_created(monkeypatch, tmp_path):
-    import os
-
     from egress import doctor
 
     target = tmp_path / "artifacts"
