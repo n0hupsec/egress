@@ -103,6 +103,25 @@ def _binary(name):
     return True, path + (f" ({version})" if version else "")
 
 
+def _module(name):
+    """A declared dependency: absent means a broken install, not an optional feature."""
+    try:
+        from importlib import util as importlib_util
+
+        found = importlib_util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        found = False
+    return found, (f"{name} importable" if found else f"{name} missing")
+
+
+def _check_curl_cffi(target=None):
+    return _module("curl_cffi")
+
+
+def _check_cryptography(target=None):
+    return _module("cryptography")
+
+
 def _check_gau(target=None):
     return _binary("gau")
 
@@ -158,6 +177,10 @@ def _checks(target=None):
         Check("gau", False, _check_gau, "recon_ext degraded to DNS and Wayback"),
         Check("waybackurls", False, _check_waybackurls,
               "recon_ext degraded to gau and DNS"),
+        Check("curl_cffi", True, _check_curl_cffi,
+              "without curl_cffi: no browser TLS or HTTP/2, the stdlib client leaves a Python fingerprint"),
+        Check("cryptography", True, _check_cryptography,
+              "without cryptography: the certificate SANs are never read"),
         Check("artifacts", True, _check_artifacts,
               "without artifacts: no HTML/JS cache, ANALYZE stays at zero"),
         Check("dns", True, _check_dns,

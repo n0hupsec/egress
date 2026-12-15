@@ -17,6 +17,8 @@ ROWS = {
     "_check_route": "without default route: no egress, RESOLVE stays passive",
     "_check_gau": "recon_ext degraded to DNS and Wayback",
     "_check_waybackurls": "recon_ext degraded to gau and DNS",
+    "_check_curl_cffi": "without curl_cffi: no browser TLS or HTTP/2, the stdlib client leaves a Python fingerprint",
+    "_check_cryptography": "without cryptography: the certificate SANs are never read",
     "_check_artifacts": "without artifacts: no HTML/JS cache, ANALYZE stays at zero",
     "_check_dns": "without target DNS: no RESOLVE, cache only",
 }
@@ -72,7 +74,7 @@ def test_essential_beats_degraded(all_ok, monkeypatch):
 def test_essential_and_degraded_flags():
     checks = doctor._checks(None)
     essential = {c.name for c in checks if c.essential}
-    assert essential == {"root", "iface", "route", "artifacts", "dns"}
+    assert essential == {"root", "iface", "route", "artifacts", "dns", "curl_cffi", "cryptography"}
 
 
 # --- acceptance 3/4: binaries degrade ---------------------------------------
