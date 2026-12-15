@@ -6,7 +6,7 @@ It reads what the edge exposes, turns that into falsifiable hypotheses about
 what is reachable behind it, and prints two ordered lists: what the evidence
 supports, and what is still a guess. It advises; it never exploits.
 
-Status: reference implementation, 805 tests, CI on Linux and Windows (target platform Linux, SPEC §2), 219
+Status: reference implementation, 895 tests, CI on Linux and Windows (target platform Linux, SPEC §2), 62
 invariant checks in `verify.ps1`.
 
 ## Where you run it
@@ -21,6 +21,7 @@ hypothesis. Root is enforced (`E_NOT_ROOT`), as is a default route
 (`E_NO_ROUTE`).
 
 It does not need a sensor, an agent, a cloud account or credentials.
+
 ## What it does not do
 
 - No exploitation and no authentication attempts.
@@ -44,7 +45,7 @@ missing, whether the shipped default page is still installed, whether an error
 dumps a stack trace, whether cookies carry `Secure` and `HttpOnly`, whether an
 external script has an integrity hash, whether an https page still pulls http
 resources, and what `WWW-Authenticate` asks for. A disclosed version is matched
-against `data/cves.json`, curated, dated and offline, so no lookup leaves the box.
+against `egress/data/cves.json`, curated, dated and offline, so no lookup leaves the box.
 
 Administration paths and injection candidates come from that same cached page: a
 curated list of panel routes (`/admin`, `/phpmyadmin`, `/manager`, `/console`) is
@@ -67,9 +68,15 @@ budget.
 touched, everything stays a candidate, and the header says `noise: quiet` so the
 report states which contract produced it. The default is `normal`.
 
+`--scanports` is the one flag that adds traffic on purpose: it sweeps the curated DMZ
+port list (176 entries, one comment per service) with its own budget, its own
+concurrency and a timeout that reports `filtered` rather than `closed`. It is off by
+default because it is the loudest thing the tool can do.
+
 ## Install
 
-Python 3.11 or newer. No third-party packages.
+Python 3.11 or newer. No third-party packages in the core; the optional `[ja3]` extra
+adds `curl_cffi` for browser impersonation.
 
     git clone https://github.com/n0hupsec/egress
     cd egress
@@ -169,7 +176,7 @@ The header publishes the footprint in graduated bands of every packet the target
 run leaves for a forensic analyst to reconstruct.
 
 The numbers are a starting point chosen for a quiet assessment, not a
-measurement. They live in `data/opsec.yaml` and are meant to be edited per
+measurement. They live in `egress/data/opsec.yaml` and are meant to be edited per
 engagement.
 
 ## Scope and the crossing proof
@@ -212,9 +219,9 @@ engagement.
     py -3 -m pytest -q      # Windows
     python3 -m pytest -q    # Linux
 
-805 tests, one skipped. `verify.ps1` runs 219 structural invariants including
-the frozen SPEC hash and the trace table. CI runs both operating systems on
-every pull request.
+895 tests, one skipped. `verify.ps1` runs 62 structural invariants, including the frozen
+SPEC hash. CI runs the full suite on Linux and Windows for Python 3.11, 3.12 and 3.13,
+on every push and every pull request.
 
 ## Known limits
 

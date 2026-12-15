@@ -7,7 +7,7 @@ borde del DMZ. Lee lo que el borde expone, lo convierte en hipótesis falsables
 sobre lo que hay detrás, y escribe dos listas ordenadas: lo que sostiene la
 evidencia y lo que sigue siendo una suposición. Aconseja; nunca explota.
 
-Estado: implementación de referencia, 805 tests, CI en Linux y Windows (plataforma objetivo Linux, SPEC §2), 219
+Estado: implementación de referencia, 895 tests, CI en Linux y Windows (plataforma objetivo Linux, SPEC §2), 62
 comprobaciones de invariantes en `verify.ps1`.
 
 ## Dónde se ejecuta
@@ -44,7 +44,7 @@ Sobre la misma página en caché también puntúa la postura: qué cabeceras de
 seguridad faltan, si sigue instalada la página por defecto, si un error vuelca una
 traza, si las cookies llevan Secure y HttpOnly, si un script externo tiene hash de
 integridad, si una página https sigue tirando de recursos http, y qué pide
-WWW-Authenticate. Una versión revelada se cruza con data/cves.json, curado, fechado
+WWW-Authenticate. Una versión revelada se cruza con `egress/data/cves.json`, curado, fechado
 y offline, así que ninguna consulta sale de la máquina.
 
 Las rutas de administración y los candidatos a inyección salen de esa misma página en caché: una lista curada de paneles (`/admin`, `/phpmyadmin`, `/manager`, `/console`) se publica como endpoint en el origen del objetivo, y cualquier formulario con un campo con nombre o cualquier URL literal con parámetros se lista como candidato a prueba manual. No se envía ningún payload.
@@ -62,9 +62,17 @@ la fase pasiva son un puñado de peticiones y la dirigida pasa por el presupuest
 `--noise quiet` se salta la fase dirigida entera. No se toca ni un puerto ni una
 ruta, todo se queda en candidata y la cabecera dice `noise: quiet` para que el
 informe declare con qué contrato se produjo. Por defecto, `normal`.
+
+`--scanports` es la única bandera que añade tráfico a propósito: recorre la lista
+curada de puertos de DMZ (176 entradas, un comentario por servicio) con su propio
+presupuesto, su propia concurrencia y un timeout que informa `filtered` y nunca
+`closed`. Está desactivada por defecto porque es lo más ruidoso que hace la
+herramienta.
+
 ## Instalación
 
-Python 3.11 o superior. Sin dependencias de terceros.
+Python 3.11 o superior. Sin dependencias de terceros en el núcleo; el extra opcional
+`[ja3]` añade `curl_cffi` para la impersonación de navegador.
 
     git clone https://github.com/n0hupsec/egress
     cd egress
@@ -162,7 +170,7 @@ La cabecera publica la huella en escalones de todos los paquetes que vio el obje
 ejecución para que un forense la reconstruya.
 
 Las cifras son un punto de partida elegido para una evaluación silenciosa, no
-una medición. Viven en `data/opsec.yaml` y están para editarlas por encargo.
+una medición. Viven en `egress/data/opsec.yaml` y están para editarlas por encargo.
 ## Alcance y prueba del cruce
 
 `--scope` declara lo que permite el encargo: una lista separada por comas de hosts, sufijos con punto y CIDR. Lo que queda fuera no se toca: rutas, postura y gambas se degradan como `out of scope` sin gastar un paquete, y un redirect que aterriza fuera se nombra. Sin `--scope`, todo está en alcance.
@@ -203,9 +211,9 @@ una medición. Viven en `data/opsec.yaml` y están para editarlas por encargo.
     py -3 -m pytest -q      # Windows
     python3 -m pytest -q    # Linux
 
-805 tests, uno saltado. `verify.ps1` ejecuta 219 invariantes estructurales,
-incluido el hash congelado de la SPEC y la tabla de trazas. La CI corre ambos
-sistemas en cada pull request.
+895 tests, uno saltado. `verify.ps1` ejecuta 62 invariantes estructurales, incluido el
+hash congelado de la SPEC. La CI corre la suite completa en Linux y Windows con Python
+3.11, 3.12 y 3.13, en cada push y en cada pull request.
 
 ## Límites conocidos
 
