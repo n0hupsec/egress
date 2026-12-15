@@ -18,15 +18,19 @@ CHROME_CIPHERS = (
 )
 
 
+try:  # a declared dependency; a broken install must not fake an empty result
+    from cryptography import x509 as _x509
+except ImportError:  # pragma: no cover - only on a broken install
+    _x509 = None
+
+
 def _sans(der):
     """DNS names in a DER certificate, or nothing when it cannot be read."""
-    try:
-        from cryptography import x509
-    except ImportError:
+    if _x509 is None:
         return ()
     try:
-        cert = x509.load_der_x509_certificate(der)
-        names = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName)
+        cert = _x509.load_der_x509_certificate(der)
+        names = cert.extensions.get_extension_for_class(_x509.SubjectAlternativeName)
         return tuple(v.lower() for v in names.value.get_values_for_type(x509.DNSName))
     except Exception:  # noqa: BLE001 - a broken certificate is not a crash
         return ()
@@ -92,6 +96,8 @@ class ImpersonatedTransport:
         self._sans = {}
         self._session = requests.Session()
         self.client = f"curl_cffi {profile}"
+        self.tls_note = "" if _x509 is not None else "sans unavailable: pip install cryptography"
+        self.probes = 0
         self.tls_policy = "insecure" if insecure else ("ca-bundle" if ca_bundle else "verified")
         self._kwargs = {}
         if insecure:
@@ -124,6 +130,7 @@ class ImpersonatedTransport:
             return ()
         if host not in self._sans:
             self._sans[host] = probe_tls(url, self.timeout)
+            self.probes += 1
         return self._sans[host]
 
     def __call__(self, url, follow=True):
@@ -133,6 +140,7 @@ class ImpersonatedTransport:
                 impersonate=self.profile,
                 timeout=self.timeout,
                 allow_redirects=follow,
+                max_redirects=10,
                 headers=self._headers(),
                 stream=True,
                 **self._kwargs,

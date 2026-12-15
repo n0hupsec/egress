@@ -754,7 +754,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     machine.admitted = route_budget.used + budget.used + posture_budget.used
     _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon)
     executed = [result for result in results if result.status != "skipped"]
-    machine.packets = (getattr(machine, "requests_passive", 0) + getattr(machine, "requests_directed", 0) + len(executed))
+    machine.packets = (getattr(machine, "requests_passive", 0) + getattr(machine, "requests_directed", 0) + len(executed) + getattr(transport, "probes", 0))
     opened = {result.port for result in results if result.status == "open"}
     if opened:
         machine.open_ports = tuple(sorted(set(machine.open_ports) | opened))

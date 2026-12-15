@@ -40,6 +40,7 @@ def test_body_is_capped_at_max_body(monkeypatch):
     assert response.truncated is True
     assert len(response.raw) == 100
     assert response.tls == ()
+    assert transport._session.kwargs["max_redirects"] == 10
 
 
 def test_headers_only_carry_the_overrides(monkeypatch):
@@ -62,9 +63,11 @@ def test_tls_probe_is_cached_per_host(monkeypatch):
     transport.tls_probe = True
     transport.timeout = 1.0
     transport._sans = {}
+    transport.probes = 0
     assert transport._tls("https://a.example/one") == ("a.example",)
     assert transport._tls("https://a.example/two") == ("a.example",)
     assert calls == ["https://a.example/one"]
+    assert transport.probes == 1
 
 
 def test_tls_probe_is_skipped_when_disabled(monkeypatch):
