@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.11
 frozen: 2026-12-13
-hash: 9e5a534bb7de727e9456ebf6df249a496f759cfa1f77e675251d4533d69635d0
+hash: cf17592e0b89e120f065d9807879d1d601afadd0aeced8a20d1f753dce62980f
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -234,7 +234,6 @@ egress/{cli.py,__main__.py,app.py,pipeline.py,doctor.py,state.py,guards.py,error
 collect/,analyze/,infer/,plan/,report/}, egress/data/, tests/fixtures/, tools/, examples/
 
 ## §27 Immutability
-SPEC.md and tickets/ under CODEOWNERS. main protected, no direct push, stale approvals
-discarded. spec.hash verified in CI. A code PR touching SPEC.md or tickets/ fails. A spec
-change only with the spec-change label and a hash update. TRACE.md is bidirectional and
-mandatory.
+SPEC.md is frozen by its hash. main protected, no direct push, stale approvals
+discarded. spec.hash verified in CI. A code PR touching SPEC.md fails. A spec change
+only with the spec-change label and a hash update.

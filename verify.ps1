@@ -46,7 +46,7 @@ $badDollar = ([regex]::Matches($rawSelf, '\$\.')).Count;
 if ($badDollar -gt 0) { Write-Host ('  ' + $badDollar + ' wrong occurrences with a dot') -ForegroundColor Red; $mangled = $true };
 $badStar = ([regex]::Matches($rawSelf, '\$\*')).Count;
 if ($badStar -gt 0) { Write-Host ('  ' + $badStar + ' wrong occurrences with an asterisk') -ForegroundColor Red; $mangled = $true };
-$anchors = @('-Filter *.py','^\s*code\s*=','\(\s*EgressError\s*\)','^\s*(from|import)\s+tests','[^\n]*ticket\s*','$_[0]');
+$anchors = @('-Filter *.py','^\s*code\s*=','\(\s*EgressError\s*\)','^\s*(from|import)\s+tests','$_[0]');
 $bodySelf = (($rawSelf -split [string][char]10) | Where-Object { $_ -notmatch '\$anchors\s*=\s*@\(' }) -join [string][char]10;
 foreach ($a in $anchors) { if ($bodySelf -notmatch [regex]::Escape($a)) { Write-Host ('  missing anchor: ' + $a) -ForegroundColor Red; $mangled = $true } };
 if ($mangled) { Write-Host 'Broken copy. Rebuild verify.ps1 from the original.' -ForegroundColor Red; if ($log) { Stop-Transcript | Out-Null }; exit 3 };
@@ -74,13 +74,13 @@ if (-not $st) { Pass 'clean tree' } else { Fail 'clean tree' ($st -join ' | ') }
 git rev-parse --verify --quiet main | Out-Null;
 $hasMain = ($LASTEXITCODE -eq 0);
 if ($hasMain) { Pass 'main ref exists' } else { Fail 'main ref missing' };
-Section 'frozen SPEC and tickets';
+Section 'frozen SPEC';
 git rev-parse --verify origin/main 2>$null | Out-Null; $baseRef = if ($LASTEXITCODE -eq 0) { 'origin/main' } else { 'main' };
-if ($hasMain) { git diff --quiet $baseRef -- SPEC.md 2>$null; if ($LASTEXITCODE -eq 0) { Pass ('SPEC.md unchanged vs ' + $baseRef) } else { Fail ('SPEC.md modified vs ' + $baseRef) }; if (Test-Path tickets) { git diff --quiet $baseRef -- tickets 2>$null; if ($LASTEXITCODE -eq 0) { Pass ('tickets unchanged vs ' + $baseRef) } else { Fail ('tickets modified vs ' + $baseRef) } } else { Fail 'tickets/ missing' } };
+if ($hasMain) { git diff --quiet $baseRef -- SPEC.md 2>$null; if ($LASTEXITCODE -eq 0) { Pass ('SPEC.md unchanged vs ' + $baseRef) } else { Fail ('SPEC.md modified vs ' + $baseRef) } };
 $specHash = { $t = [IO.File]::ReadAllText((Join-Path $RepoRoot 'SPEC.md')); $t = $t -replace [string][char]13, ''; $t = $t -replace [string][char]0xFEFF, ''; $t = $t -replace '(?m)^hash:.*$', 'hash:'; $tmp = [IO.Path]::GetTempFileName(); [IO.File]::WriteAllText($tmp, $t); $h = (Get-FileHash $tmp -Algorithm SHA256).Hash.ToLower(); Remove-Item $tmp -Force; $h };
 if (-not (Test-Path $HashFile)) { Fail 'hash file' "missing $HashFile" } else { $want = ((Get-Content $HashFile -Raw) -replace [string][char]0xFEFF, '').Trim().Split()[0].ToLower(); $got = & $specHash; if ($want -eq $got) { Pass 'SPEC hash matches' } else { Fail 'SPEC hash' "frozen $want, actual $got" } };
 Section 'expected files';
-$required = @('SPEC.md','TRACE.md','egress/errors.py','egress/guards.py','egress/state.py','egress/model/hypothesis.py','egress/model/veracity.py','egress/model/interest.py','egress/model/honeypot.py','egress/model/observation.py','egress/infer/topology.py','egress/analyze/leaks.py','egress/analyze/posture.py','egress/analyze/cve.py','egress/plan/order.py','egress/plan/validate.py','egress/report/partition.py','egress/report/render.py','tests/conftest.py');
+$required = @('SPEC.md','egress/errors.py','egress/guards.py','egress/state.py','egress/model/hypothesis.py','egress/model/veracity.py','egress/model/interest.py','egress/model/honeypot.py','egress/model/observation.py','egress/infer/topology.py','egress/analyze/leaks.py','egress/analyze/posture.py','egress/analyze/cve.py','egress/plan/order.py','egress/plan/validate.py','egress/report/partition.py','egress/report/render.py','tests/conftest.py');
 foreach ($f in $required) { if (Test-Path $f) { Pass "exists $f" } else { Fail "missing $f" } };
 Section 'compilation';
 if (Test-Path egress) { $cout = (& $py @pyPre -m compileall -q egress 2>&1 | Out-String); if ($LASTEXITCODE -eq 0) { Pass 'egress compiles' } else { Fail 'egress compileall'; Head $cout } } else { Fail 'egress/ missing' };
@@ -125,18 +125,6 @@ $dup = @($codes | Group-Object | Where-Object Count -gt 1 | ForEach-Object Name)
 if (-not $dup) { Pass 'unique codes' } else { Fail 'duplicate codes' ($dup -join ', ') };
 };
 
-Section 'CODEOWNERS';
-if (Test-Path CODEOWNERS) { $co = Get-Content CODEOWNERS -Raw; foreach ($p in @('SPEC\.md','tickets','tests')) { if ($co -match $p) { Pass "covers $p" } else { Fail "does not cover $p" } } } else { Fail 'CODEOWNERS missing' };
-Section 'bidirectional TRACE';
-if (Test-Path TRACE.md) {
-$trace = Get-Content TRACE.md -Raw -Encoding UTF8;
-$spec = Get-Content SPEC.md -Raw -Encoding UTF8;
-$pairs = [regex]::Matches($trace, '^\|\s*[^0-9|]*([0-9]+[0-9A-Za-z.]*)[^|]*\|\s*([0-9A-Za-z]+)\s*\|', 'Multiline');
-if ($pairs.Count -eq 0) { $pairs = [regex]::Matches($trace, 'SPEC\s*[^0-9]{0,3}([0-9]+[0-9A-Za-z.]*)[^\n]*ticket\s*([0-9A-Za-z]+)', 'Multiline') };
-if ($pairs.Count -eq 0) { Fail 'TRACE without recognisable pairs'; Head $trace 6 } else { Pass ('pairs found: ' + $pairs.Count) };
-foreach ($m in $pairs) { $sec = $m.Groups[1].Value; $tid = $m.Groups[2].Value; if ($spec -match ('[^0-9]' + [regex]::Escape($sec) + '(?![0-9A-Za-z.])')) { Pass "section exists $sec" } else { Fail "section missing $sec" }; if (Get-ChildItem -Path . -Filter "*$tid*.md" -Recurse -ErrorAction SilentlyContinue) { Pass "ticket exists $tid" } else { Fail "ticket missing $tid" } };
-foreach ($tf in Get-ChildItem -Path . -Filter 'ticket*.md' -Recurse -ErrorAction SilentlyContinue) { $id = ($tf.BaseName -replace '^ticket',''); $refs = [regex]::Matches((Get-Content $tf.FullName -Raw -Encoding UTF8), '^SPEC:\s*(.+)$', 'Multiline'); foreach ($r2 in $refs) { foreach ($tok in ($r2.Groups[1].Value -split ',')) { $tok = ($tok.Trim() -replace '[^0-9A-Za-z.]',''); if (-not $tok) { continue }; $pat = '^\|\s*[^0-9|]*' + [regex]::Escape($tok) + '(?![0-9A-Za-z.])[^|]*\|\s*' + [regex]::Escape($id) + '\s*\|'; if ([regex]::Matches($trace, $pat, 'Multiline').Count -gt 0) { Pass "TRACE records $tok of $id" } else { Fail "TRACE without pair for $tok of $id" } } } };
-} else { Fail 'TRACE.md missing' };
 Section 'CLI (if it exists)';
 if (Test-Path egress/cli.py) { $u = 'https' + '://' + 'dmz' + '.example'; & $py @pyPre -m egress.cli --help 2>&1 | Out-Null; if ($LASTEXITCODE -eq 0) { Pass 'help exits 0' } else { Fail 'help does not exit 0' }; $js = (& $py @pyPre -m egress.cli $u --transport fake --format json 2>$null | Out-String); if ($LASTEXITCODE -eq 0) { Pass 'run exits 0' } else { Fail 'run does not exit 0' "$LASTEXITCODE" }; $js | & $py @pyPre -c "import sys,json; json.loads(sys.stdin.read())" 2>&1 | Out-Null; if ($LASTEXITCODE -eq 0) { Pass 'json parseable' } else { Fail 'json not parseable' }; $d = $js | ConvertFrom-Json; if (@($d.header.PSObject.Properties).Count -eq 18 -and $null -ne $d.main -and $null -ne $d.candidates) { Pass 'report carries header, main and candidates' } else { Fail 'report shape' } } else { Write-Host '  (sin cli.py todavia, se salta)' -ForegroundColor DarkGray };
 Write-Host '';

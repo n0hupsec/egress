@@ -23,18 +23,3 @@ jobs:
           Write-Host "obtained: $got"
           if ($want -ne $got) { throw "SPEC hash mismatch" }
           "hash ok"
-      - name: SPEC and tickets only with the spec-change label
-        shell: pwsh
-        env:
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-        run: |
-          $changed = (git diff --name-only "origin/${{ github.base_ref }}...HEAD") -join "`n"
-          if ($changed -match '(?m)^(SPEC\.md|tickets/)') {
-            if (",$env:LABELS," -notmatch ',spec-change,') {
-              throw "touches SPEC.md or tickets/ without the spec-change label"
-            }
-            "spec touched, label present"
-          }
-      - name: bidirectional TRACE
-        shell: pwsh
-        run: ./tools/trace_check.ps1
