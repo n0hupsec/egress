@@ -46,7 +46,7 @@ PREFIX_RE = re.compile(
 )
 TOKEN_RE = re.compile(r"[A-Za-z0-9_\-]{18,}")
 HOST_RE = re.compile(
-    r"\b([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)\b"
+    r"\b([a-z0-9][a-z0-9-]{0,62}(?:\.[a-z0-9][a-z0-9-]{0,62})+)\b"
 )
 BARE_RE = re.compile(r"(?<![\w.])([a-z][a-z0-9-]{2,30})(?![\w.])")
 PATH_RE = re.compile(r"""(?<![\w/<])(/(?:[A-Za-z0-9._~%-]+/)*[A-Za-z0-9._~%-]+)""")
@@ -63,7 +63,7 @@ ADMIN_RE = re.compile(
     r"""(?i)(?:^|["'`\s(=,])(/(?:admin|administrator|manager|phpmyadmin|adminer|pma|console|wp-admin)"""
     r"""(?:/[A-Za-z0-9._~%-]+)*)"""
 )
-FORM_RE = re.compile(r"""(?is)<form\b[^>]*>(.*?)</form>""")
+FORM_OPEN_RE = re.compile(r"""(?is)<form\b[^>]*>""")
 ACTION_RE = re.compile(r"""(?is)<form\b[^>]*\baction\s*=\s*["']([^"']*)["']""")
 INPUT_RE = re.compile(
     r"""(?is)<(?:input|textarea|select)\b[^>]*\bname\s*=\s*["']([^"']+)["']"""
@@ -181,7 +181,7 @@ def internal_hostnames(text, siblings=()):
         if host in STOP or host in siblings:
             continue
         if host not in BARE_NAMES:
-            if re.search(rf"(?<![\w.]){re.escape(host)}\.", lowered):
+            if (host + ".") in lowered:
                 continue
             if (len(host) > 12 and not any(ch.isdigit() or ch == "-" for ch in host)
                     and not any(word in host for word in HOST_WORDS)):
@@ -243,8 +243,9 @@ def injectable_params(text, source=""):
     """An endpoint that takes input: a candidate for manual injection testing."""
     origin = _origin(source)
     out = []
-    for block in FORM_RE.finditer(text):
-        names = INPUT_RE.findall(block.group(1) or "")
+    for block in FORM_OPEN_RE.finditer(text):
+        window = text[block.end():block.end() + 4000]
+        names = INPUT_RE.findall(window)
         if not names:
             continue
         action = ACTION_RE.search(block.group(0))

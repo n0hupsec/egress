@@ -38,6 +38,12 @@ def _status(connect, host, port, timeout, proto="tcp"):
     return "open"
 
 
+def status(host, port, timeout, proto="tcp", connect=None):
+    """One probe, three states: open, closed or filtered. Never a guess."""
+    connector = connect or (_connect_udp if proto == "udp" else _connect)
+    return _status(connector, host, port, timeout, proto)
+
+
 def scan(entries, host, budget, clock=None, connect=None, timeout=2.0, confirm=False,
          role="unknown"):
     clock = clock or (lambda: 0)

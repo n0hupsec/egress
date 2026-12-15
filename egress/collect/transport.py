@@ -227,7 +227,7 @@ class HttpTransport:
 
     def __call__(self, url, follow=True):
         request = urllib.request.Request(
-            url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
+            url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip", "Connection": "close"}
         )
         deadline = self._clock() + self.timeout
         try:

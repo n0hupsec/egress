@@ -17,6 +17,7 @@ scales the probabilities and caps veracity at V2.
 """
 import importlib
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import secrets
 import time
 from dataclasses import replace
@@ -379,6 +380,8 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
     machine.enter_probe(actions)
     if machine.state == "PROBE" and noise != "quiet":
         _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations, degraded, recon)
+        if getattr(machine, "scanports", False):
+            _scan_ports(machine, ip, degraded, honeypot)
         ordered = order_hypotheses([h for h in hypotheses if h.get("veracity") != "V0"])
         guards.ensure_select_viable(ordered, machine.force, detail)
         machine.select(ordered)
@@ -607,6 +610,42 @@ def _timing_note(machine, transport, url, degraded):
         f"timing: {internal} answered in {times['internal'] * 1000:.0f} ms, "
         f"a dead address in {times['dead'] * 1000:.0f} ms"
     )
+
+
+def _scan_ports(machine, ip, degraded, honeypot):
+    """The explicit surface sweep: own list, own budget, three states."""
+    profile = load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud"))
+    role_ports = ports.load_roles(_data("ports_by_role.yaml")).get("dmz", ())
+    if not role_ports:
+        degraded.append("scanports: no dmz list")
+        return
+    entries = [
+        ports.PortEntry(port=port, cost=1, klass=ports.klass(port), proto=ports.proto(port))
+        for port in role_ports
+    ]
+    timeout = float(getattr(machine, "scan_timeout", 2.0))
+    targets = [port for port in role_ports if ports.proto(port) == "tcp"]
+    skipped = len(role_ports) - len(targets)
+
+    def probe(port):
+        return port, probe_connect.status(ip, port, timeout)
+
+    with ThreadPoolExecutor(max_workers=20) as pool:
+        results = list(pool.map(probe, targets))
+    opened = sorted(port for port, state in results if state == "open")
+    filtered = [port for port, state in results if state == "filtered"]
+    closed = [port for port, state in results if state == "closed"]
+    machine.packets = getattr(machine, "packets", 0) + len(results)
+    machine.spent = getattr(machine, "spent", 0) + len(results)
+    if opened:
+        machine.open_ports = tuple(
+            sorted(set(getattr(machine, "open_ports", ())) | set(opened))
+        )
+    detail = f"scanports: {len(entries)} scanned, {len(opened)} open"
+    if opened:
+        detail += " (" + ", ".join(str(port) for port in opened) + ")"
+    detail += f", {len(filtered)} filtered, {len(closed)} closed, {skipped} udp skipped"
+    degraded.append(detail)
 
 
 def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, observations=(), degraded=None, recon=None):

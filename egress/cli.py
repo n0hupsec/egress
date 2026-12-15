@@ -106,6 +106,14 @@ def _parser():
         "--internal", default="", help="ADDR[:PORT] to time from the target"
     )
     parser.add_argument(
+        "--scanports", action="store_true",
+        help="sweep the curated DMZ port list after the main phase",
+    )
+    parser.add_argument(
+        "--scan-timeout", type=float, default=2.0,
+        help="seconds per port before calling it filtered, never closed",
+    )
+    parser.add_argument(
         "--profile", choices=("cloud", "onprem_ngfw"), default="onprem_ngfw"
     )
     parser.add_argument("--transport", choices=("fake", "real"), default="real")
@@ -165,6 +173,8 @@ def main(argv=None):
             host, _, port = args.listen.partition(":")
             machine.listener = listener_mod.Listener(host, int(port or 0)).start()
         machine.internal = args.internal
+        machine.scanports = args.scanports
+        machine.scan_timeout = args.scan_timeout
         machine.engagement_ref = args.ref
         transport = app.load_transport(args.transport, iface=machine.iface, proxy=args.proxy)
         result = app.run(
