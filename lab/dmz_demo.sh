@@ -2,20 +2,42 @@
 # Minimal DMZ-to-internal lab. Root required. Run from the repo root.
 # The target is the address of the interface egress binds, never loopback:
 # a socket bound to eth1 cannot reach 127.0.0.1.
+#
+#   sudo bash lab/dmz_demo.sh           run the lab
+#   bash lab/dmz_demo.sh --dry-run      print the plan, start nothing
 set -euo pipefail
 
 DMZ_PORT=8080
 HOST=db01.corp.internal
 INTERNAL_PORTS="80 443 5432 3306 2222"
+DRY_RUN=0
+if [ "${1:-}" = "--dry-run" ]; then DRY_RUN=1; fi
 
 pids=()
-cleanup() { kill "${pids[@]}" 2>/dev/null || true; }
+cleanup() {
+  if [ ${#pids[@]} -gt 0 ]; then
+    kill "${pids[@]}" 2>/dev/null || true
+  fi
+}
 trap cleanup EXIT
 
-IFACE=$(python3 -c "from egress import guards; print(guards._real_iface())")
-IP=$(ip -4 -o addr show "$IFACE" | awk '{print $4}' | cut -d/ -f1 | head -1)
-[ -n "$IP" ] || { echo "no IPv4 on $IFACE" >&2; exit 1; }
+if [ "$DRY_RUN" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
+  echo "root required: the lab binds 80 and 443" >&2
+  exit 1
+fi
+
+IFACE=$(python3 -c "from egress import guards; print(guards._real_iface() or '')")
+[ -n "$IFACE" ] || { echo "no usable interface with a default route" >&2; exit 1; }
+IP=$(ip -4 -o addr show "$IFACE" 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
+[ -n "$IP" ] || { echo "no IPv4 address on $IFACE" >&2; exit 1; }
+
 echo "auditor iface $IFACE, dmz address $IP"
+echo "plan: serve lab/dmz on $IP:$DMZ_PORT, listen on $INTERNAL_PORTS, then run egress"
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  echo "dry run: nothing started"
+  exit 0
+fi
 
 grep -q " $HOST" /etc/hosts || echo "$IP $HOST" >>/etc/hosts
 
@@ -44,4 +66,5 @@ PY
 pids+=($!)
 
 sleep 1
-python3 -m egress "http://$IP:$DMZ_PORT/" --transport real --confirm --budget 6 --scanports --scan-timeout 1
+python3 -m egress "http://$IP:$DMZ_PORT/" --transport real --confirm --budget 6 \
+    --scanports --scan-timeout 1
