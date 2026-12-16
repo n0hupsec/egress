@@ -9,9 +9,16 @@ supports, and what is still a guess. It advises; it never exploits.
 Status: reference implementation, 939 tests, CI on Linux and Windows (target platform Linux, SPEC §2), 62
 invariant checks in `verify.ps1`.
 
+![nginx access log of the lab: one browser session and one egress run](docs/docker-log.png)
+
+The lab's own log: the same macOS Chrome User-Agent on the page load and on the two
+gambles at the bottom. Nothing in the first eleven lines separates the tool from a
+visitor; the last two are the only ones that stand out, and they exist only with
+`--confirm`.
+
 ## Where you run it
 
-On a jump box **inside the perimeter, one hop from the DMZ edge**, as root.
+On a jump box **inside the perimeter, one hop from the DMZ edge and outside the DMZ itself**, as root.
 
 That position is the whole point. The tool needs to see the edge from the
 inside and it needs local reads that require root: the ARP table, listening
