@@ -377,7 +377,9 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
     recon = visitor(transport, url, pace=pace)
     text = "\n".join(page.body for page in recon.pages)
     headers = recon.pages[0].headers if recon.pages else {}
-    findings.extend(analyze(text, source=url))
+    findings.extend(
+        analyze(text, source=url, pages=[(page.url, page.body) for page in recon.pages])
+    )
     for page in recon.pages:
         for kind, value in leaks(page):
             findings.append(Finding(kind, value, page.url))

@@ -186,3 +186,14 @@ def test_identical_home_and_baseline_raise_catch_all():
     signal = honeypot_signals.catch_all(list(result.pages) + list(result.not_found))
     assert signal is not None
     assert "catch-all" in signal.explanation
+
+def test_a_nested_sitemap_is_fetched():
+    fake = Fake({
+        BASE: _response(),
+        BASE + "/sitemap.xml": _response(
+            "<sitemapindex><sitemap><loc>/nested.xml</loc></sitemap></sitemapindex>"
+        ),
+        BASE + "/nested.xml": _response("<urlset><loc>/api/v1</loc></urlset>"),
+    })
+    result = recon.visitor(fake, BASE, max_pages=4)
+    assert any(page.url.endswith("/nested.xml") for page in result.pages)

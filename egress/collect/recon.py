@@ -27,6 +27,8 @@ VOLATILE_HEADERS = frozenset({
     "server-timing", "last-modified", "etag",
 })
 DISALLOW_RE = re.compile(r"(?im)^\s*Disallow:\s*(\S+)")
+SITEMAPINDEX_RE = re.compile(r"(?is)<sitemapindex\b")
+LOC_ONE_RE = re.compile(r"(?is)<loc>\s*([^<\s]+)")
 TITLE_RE = re.compile(r"(?is)<title>(.*?)</title>")
 NAME_HINTS = (
     ("jump", 25),
@@ -57,12 +59,21 @@ class ReconResult:
     pages: list = field(default_factory=list)
     out_of_scope: list = field(default_factory=list)
     failed: list = field(default_factory=list)
-    disallow: list = field(default_factory=list)
+    nested_sitemaps: list = field(default_factory=list)
     favicon_hash: str = ""
     not_found: list = field(default_factory=list)
     redirects: list = field(default_factory=list)
     cert_sans: tuple = ()
     requests: int = 0
+
+    @property
+    def disallow(self):
+        """Disallow routes across the fetched robots.txt (SPEC 7)."""
+        out = []
+        for page in self.pages:
+            if (urlsplit(page.url).path or "").endswith("/robots.txt"):
+                out.extend(DISALLOW_RE.findall(page.body))
+        return out
 
 
 def _host(url):
@@ -92,12 +103,16 @@ def _fetch(transport, url, base_host, result):
 def _absorb(requested, page, result):
     """Read the special statics; the final URL decides, not the requested one."""
     path = urlsplit(page.url).path or requested
-    if path.endswith("/robots.txt"):
-        result.disallow.extend(DISALLOW_RE.findall(page.body))
-    elif path.endswith("/favicon.ico") and page.status == 200:
+    if path.endswith("/favicon.ico") and page.status == 200:
         result.favicon_hash = hashlib.sha256(page.raw).hexdigest()[:16]
         for other in result.pages:
             other.favicon = result.favicon_hash
+    elif path.endswith("/sitemap.xml") and SITEMAPINDEX_RE.search(page.body):
+        match = LOC_ONE_RE.search(page.body)
+        if match is not None:
+            nested = urlsplit(urljoin(page.url, match.group(1))).path
+            if nested and nested not in result.nested_sitemaps:
+                result.nested_sitemaps.append(nested)
 
 
 def _declared(html, base_url, base_host, limit):
@@ -134,7 +149,8 @@ def visitor(transport, base_url, max_pages=VISITOR_MAX, pace=None):
         seen.add(urlsplit(root.url).path)
         queued = _declared(root.body, root.url, base_host, max_pages)
     fetched = 0
-    for path in queued + list(STATIC_PATHS):
+    paths = queued + list(STATIC_PATHS)
+    for index, path in enumerate(paths):
         if fetched >= max_pages:
             break
         if path in seen:
@@ -146,6 +162,9 @@ def visitor(transport, base_url, max_pages=VISITOR_MAX, pace=None):
         if page is not None:
             _absorb(path, page, result)
             seen.add(path)
+            for nested in result.nested_sitemaps:
+                if nested not in seen and nested not in paths:
+                    paths.insert(index + 1, nested)
     if pace is not None:
         pace()
     baseline = _fetch(transport, urljoin(base_url, baseline_path()), base_host, result)

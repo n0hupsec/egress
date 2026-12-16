@@ -325,13 +325,13 @@ def test_a_relative_sitemap_loc_becomes_an_endpoint():
 
 
 def test_a_sitemap_page_is_not_an_endpoint():
-    found = extract.analyze("<loc>/about.html</loc>", source="https://a.example/")
+    found = extract.analyze("<urlset><loc>/about.html</loc></urlset>", source="https://a.example/")
     assert "/about.html" not in [f.value for f in found if f.kind == "js_endpoint"]
 
 
 def test_a_cross_host_sitemap_loc_survives_without_api():
     found = extract.analyze(
-        "<loc>https://docs.example/manual</loc>", source="https://a.example/"
+        "<urlset><loc>https://docs.example/manual</loc></urlset>", source="https://a.example/"
     )
     assert "https://docs.example/manual" in [f.value for f in found if f.kind == "js_endpoint"]
 
@@ -351,3 +351,27 @@ def test_a_security_txt_policy_is_an_endpoint():
     values = [f.value for f in found if f.kind == "js_endpoint"]
     assert "https://a.example/security" in values
     assert not [value for value in values if value.startswith("mailto:")]
+
+def test_a_sitemap_over_the_cap_is_truncated():
+    body = "<urlset>" + "".join(f"<loc>/api/v1/x{i}</loc>" for i in range(250)) + "</urlset>"
+    assert len(extract.sitemap_locs(body, "https://a.example/")) == extract.SITEMAP_MAX
+
+
+def test_a_body_without_the_sitemap_shape_is_ignored():
+    assert extract.sitemap_locs("<loc>/api/v1</loc>", "https://a.example/") == []
+
+
+def test_a_page_that_only_mentions_policy_is_not_a_security_txt():
+    page = ("https://a.example/doc", "See Policy: https://a.example/p\n")
+    found = extract.analyze(
+        "See Policy: https://a.example/p\n", source="https://a.example/", pages=[page]
+    )
+    assert "https://a.example/p" not in [f.value for f in found if f.kind == "js_endpoint"]
+
+
+def test_the_security_txt_page_is_read_through_its_path():
+    page = ("https://a.example/security.txt", "Policy: https://a.example/p\n")
+    found = extract.analyze(
+        "Policy: https://a.example/p\n", source="https://a.example/", pages=[page]
+    )
+    assert "https://a.example/p" in [f.value for f in found if f.kind == "js_endpoint"]

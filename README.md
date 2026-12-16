@@ -37,10 +37,9 @@ forms that post elsewhere. Certificates give up their SANs, redirects give up
 where the edge hands over, and the markup gives up its comments, sourcemaps and
 API bases.
 
-The statics a crawler would ask for are fetched too, and none of them is a probe:
-`robots.txt`, `sitemap.xml`, `security.txt` and `humans.txt`. Their `Disallow` routes,
-their `loc` entries and the URL fields of `security.txt` are read as what the site
-declares about itself, so a sitemap entry pointing at another host is not thrown away.
+The statics a crawler would ask for are fetched too, and none is a probe: `robots.txt`,
+`sitemap.xml`, `security.txt` and `humans.txt`. Their `Disallow` routes, their `loc`
+entries and the security.txt URLs are read as what the site declares about itself.
 
 On the same cached page it also grades posture: which security headers are
 missing, whether the shipped default page is still installed, whether an error

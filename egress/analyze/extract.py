@@ -84,6 +84,9 @@ API_RE = re.compile(
 SOURCEMAP_RE = re.compile(r"sourceMappingURL=([^\s*\"']+)")
 DISALLOW_RE = re.compile(r"(?im)^\s*Disallow:\s*(\S+)")
 LOC_RE = re.compile(r"(?is)<loc>\s*([^<\s]+)\s*</loc>")
+SITEMAP_HEAD_RE = re.compile(r"(?is)<(?:urlset|sitemapindex)\b")
+SECURITY_HEAD_RE = re.compile(r"(?im)^\s*(?:contact|canonical|policy|expires|encryption)\s*:")
+SITEMAP_MAX = 200
 SECURITY_FIELD_RE = re.compile(
     r"(?im)^\s*(canonical|policy|encryption|acknowledgments|hiring)\s*:\s*(\S+)"
 )
@@ -345,6 +348,12 @@ def js_endpoints(text, source=""):
             if own and host not in (own, "localhost", "127.0.0.1"):
                 if not re.search(r"/(?:api|rest|graphql|v\d+)(?:/|$)", url):
                     continue
+            # Same host and shaped like a page: the site's own page, not an endpoint.
+            # Without a source there is no own host, so a bare list keeps every URL.
+            if own and host == own:
+                path = urlsplit(url).path or "/"
+                if _page_path(path.lower()) and not _route(path.lower()):
+                    continue
             if not url:
                 continue
             low = url.lower()
@@ -420,6 +429,8 @@ def sitemap_locs(text, source=""):
 
     A same-host entry still has to earn its row: a page is not an endpoint.
     """
+    if not SITEMAP_HEAD_RE.search(text[:400]):
+        return []
     own = urlsplit(source).hostname or ""
     origin = _origin(source)
     out = []
@@ -428,25 +439,28 @@ def sitemap_locs(text, source=""):
         low = value.lower()
         if any(part in low for part in NOISE_PARTS):
             continue
+        cross = False
         if "://" in value:
             host = urlsplit(value).hostname or ""
             if not host:
                 continue
-            if host != own:
-                out.append(value)
-                continue
+            cross = host != own
             path = urlsplit(value).path or "/"
         else:
             path = value if value.startswith("/") else "/" + value
             value = origin + path if origin else path
-        if _page_path(path.lower()) and not _route(path.lower()):
+        if not cross and _page_path(path.lower()) and not _route(path.lower()):
             continue
         out.append(value)
+        if len(out) >= SITEMAP_MAX:
+            break
     return out
 
 
 def security_fields(text):
     """The RFC 9116 fields that point somewhere, minus the PGP noise."""
+    if not SECURITY_HEAD_RE.search(text[:600]):
+        return []
     out = []
     for match in SECURITY_FIELD_RE.finditer(text):
         value = match.group(2).rstrip(".")
@@ -486,7 +500,19 @@ def _group_assets(values):
     return [(members[0], len(members)) for members in groups.values()]
 
 
-def analyze(text, source="", siblings=()):
+def _declared_endpoints(pages, source):
+    """Sitemap and security.txt bodies only, each one from its own page."""
+    out = []
+    for page_url, body in pages:
+        low = (urlsplit(page_url).path or "").lower()
+        if low.endswith(".xml"):
+            out += sitemap_locs(body, source)
+        elif low.endswith("/security.txt"):
+            out += security_fields(body)
+    return out
+
+
+def analyze(text, source="", siblings=(), pages=()):
     findings = []
     for kind, value in internal_hostnames(text, siblings):
         findings.append(Finding(kind, value, source))
@@ -494,8 +520,11 @@ def analyze(text, source="", siblings=()):
     findings += _wrap("admin_panel", admin_panels(text, source), source)
     findings += _wrap("injectable_param", injectable_params(text, source), source)
     endpoints = js_endpoints(text, source)
-    endpoints += sitemap_locs(text, source)
-    endpoints += security_fields(text)
+    if pages:
+        endpoints += _declared_endpoints(pages, source)
+    else:
+        endpoints += sitemap_locs(text, source)
+        endpoints += security_fields(text)
     endpoints = list(dict.fromkeys(endpoints))
     assets = [value for value in endpoints if _asset(value)]
     findings += [
