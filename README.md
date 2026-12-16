@@ -8,13 +8,6 @@ supports, and what is still a guess. It advises; it never exploits.
 
 Status: reference implementation. CI runs on Linux and Windows; the target platform is Linux (SPEC §2).
 
-![nginx access log of the lab: one browser session and one egress run](docs/docker-log.png)
-
-The lab's own log: the same macOS Chrome User-Agent on the page load and on the two
-gambles at the bottom. Nothing in the first eleven lines separates the tool from a
-visitor; the last two are the only ones that stand out, and they exist only with
-`--confirm`.
-
 ## Where you run it
 
 From anywhere that resolves the target: normally the internet, one URL, no credentials.
@@ -77,9 +70,12 @@ port list (176 entries, one comment per service) with its own budget, its own
 concurrency and a timeout that reports `filtered` rather than `closed`. It is off by
 default because it is the loudest thing the tool can do.
 
-![Rastro del lanzamiento en el receptor](docs/egress-noise.png)
+![nginx access log of the lab: one browser session and one egress run](docs/docker-log.png)
 
-*Lo que deja el lanzamiento en el receptor, con el barrido de puertos apagado.*
+*The lab's own log: the same macOS Chrome User-Agent on the page load and on the two
+gambles at the bottom. Nothing in the first eleven lines separates the tool from a
+visitor; the last two are the only ones that stand out, and they exist only with
+`--confirm`.*
 
 ## Install
 
@@ -154,7 +150,7 @@ either a preauth signal or an interest of at least 70. When nothing reaches that
 report says so, and that is the honest result: a page that answers does not prove a
 crossing.
 
-![Salida de egress contra el host de laboratorio](docs/egress-report.png)
+![Salida de egress contra el host de laboratorio](docs/egress-result.png)
 
 *Lanzamiento real contra el host de laboratorio.*
 

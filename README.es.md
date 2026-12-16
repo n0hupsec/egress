@@ -64,9 +64,9 @@ presupuesto, su propia concurrencia y un timeout que informa `filtered` y nunca
 `closed`. Está desactivada por defecto porque es lo más ruidoso que hace la
 herramienta.
 
-![Rastro del lanzamiento en el receptor](docs/egress-noise.png)
+![registro de accesos de nginx del laboratorio: una sesión de navegador y un lanzamiento de egress](docs/docker-log.png)
 
-*Lo que deja el lanzamiento en el receptor, con el barrido de puertos apagado.*
+*El registro del propio laboratorio: el mismo User-Agent de Chrome en macOS en la carga de la página y en las dos apuestas de abajo. Nada en las primeras once líneas separa la herramienta de un visitante; las dos últimas son las únicas que destacan, y solo existen con `--confirm`.*
 
 ## Instalación
 
@@ -139,7 +139,7 @@ Una fila lleva `[+]` cuando está defendida: observación directa, sin honeypot 
 señal de preauth o un interés de 70 o más. Cuando nada llega a ese listón, el informe lo
 dice, y ese es el resultado honesto: una página que responde no prueba un cruce.
 
-![Salida de egress contra el host de laboratorio](docs/egress-report.png)
+![Salida de egress contra el host de laboratorio](docs/egress-result.png)
 
 *Lanzamiento real contra el host de laboratorio.*
 
