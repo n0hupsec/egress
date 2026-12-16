@@ -350,7 +350,7 @@ def raw_hypotheses(findings, ip, platform=None):
                 platform=platform,
             ),
             "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
-            **_interest_inputs(finding.kind, finding.value, finding.count),
+            **_interest_inputs(finding.kind, finding.value, finding.count, finding.declared),
         })
     return raws
 
@@ -432,13 +432,24 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
     return Stages(
         ip, recon, tuple(findings), resolution, b_signals, tuple(notes)
     )
-def _interest_inputs(kind, value, occurrences=1):
-    """SPEC §19 inputs derived from the finding itself."""
+DECLARED_BASE_FACTOR = 0.6
+
+
+def _interest_inputs(kind, value, occurrences=1, declared=""):
+    """SPEC §19 inputs derived from the finding itself.
+
+    A row the site merely declares in a static weighs less than a route its own
+    code calls: a sitemap goes stale and a Policy is a document. The api hint
+    still applies, so a declared api is not buried by the discount.
+    """
     low = value.lower()
     hints = [hint for hint in NAME_HINTS if hint in low]
     path = urlsplit(value).path if "://" in value else value
+    base = BASE_BY_KIND.get(kind, 10)
+    if declared:
+        base = max(8, int(base * DECLARED_BASE_FACTOR))
     return {
-        "base": BASE_BY_KIND.get(kind, 10),
+        "base": base,
         "path_depth": path.count("/"),
         "role": "vpn" if hints and any(h in PIVOT_HINTS for h in hints) else "web",
         "name_hints": len(hints),

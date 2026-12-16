@@ -10,6 +10,7 @@ assumptions of each item, never the command, never [+].
 """
 from dataclasses import dataclass
 from typing import Optional
+from urllib.parse import urlsplit
 
 from egress.report.header import FIELDS
 
@@ -137,11 +138,20 @@ KIND_LABELS = {
 }
 
 def _described(item, kind):
-    """The row label: the static that declared it, or the plain kind."""
+    """The row label: the static that declared it, or the plain kind.
+
+    A declaration that points at another host names it, because there the row
+    is not about this target at all.
+    """
     declared = str(item.get("declared") or "")
-    if declared:
-        return "declared in " + declared.rsplit("/", 1)[-1]
-    return KIND_LABELS.get(kind, kind.replace("_", " "))
+    if not declared:
+        return KIND_LABELS.get(kind, kind.replace("_", " "))
+    name = declared.rsplit("/", 1)[-1]
+    other = urlsplit(declared).hostname
+    own = urlsplit(str(item.get("url") or "")).hostname
+    if other and other != own:
+        return f"declared in {name} ({other})"
+    return "declared in " + name
 
 
 def _summary_table(items, greens, label, why="", start=1):

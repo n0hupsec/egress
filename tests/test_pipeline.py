@@ -167,3 +167,15 @@ def test_the_hypothesis_carries_the_declaring_static():
         raw, obs, "203.0.113.9", 0, "2026-01-01T00:00:00Z", SimpleNamespace(level="low")
     )
     assert built["declared"] == "https://a.example/security.txt"
+
+def test_a_declared_row_weighs_less_than_a_called_route():
+    from egress import pipeline
+    from egress.analyze import Finding
+
+    called = pipeline.raw_hypotheses([Finding("js_endpoint", "/api/v1/users")], "203.0.113.9")[0]
+    static = "https://a.example/sitemap.xml"
+    declared = pipeline.raw_hypotheses(
+        [Finding("js_endpoint", "/api/v1/users", static, 1, static)], "203.0.113.9"
+    )[0]
+    assert called["base"] == 20
+    assert declared["base"] == 12

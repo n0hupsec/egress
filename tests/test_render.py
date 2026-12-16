@@ -235,3 +235,17 @@ def test_json_carries_the_declaring_static():
             "declared": "https://a.example/sitemap.xml"}
     r = render([item], [], fmt="json")
     assert r.data["main"][0]["declared"] == "https://a.example/sitemap.xml"
+
+def test_a_cross_host_declaration_names_its_host():
+    item = {"id": "m1", "kind": "js_endpoint", "value": "https://docs.example/manual",
+            "declared": "https://a.example/sitemap.xml", "url": "https://docs.example/manual"}
+    r = render([item], [], fmt="md")
+    assert "declared in sitemap.xml (a.example)" in r.text
+
+
+def test_a_same_host_declaration_does_not_repeat_the_host():
+    item = {"id": "m1", "kind": "js_endpoint", "value": "https://a.example/security",
+            "declared": "https://a.example/security.txt", "url": "https://a.example/security"}
+    r = render([item], [], fmt="md")
+    assert "declared in security.txt" in r.text
+    assert "(a.example)" not in r.text
