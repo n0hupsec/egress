@@ -39,6 +39,11 @@ También se descargan los estáticos que pediría un rastreador, y ninguno es un
 `robots.txt`, `sitemap.xml`, `security.txt` y `humans.txt`. Sus rutas `Disallow`, sus
 entradas `loc` y las URL de security.txt se leen como lo que el sitio declara de sí.
 
+Un `sitemapindex` se sigue un nivel, y el sitemap hijo ocupa una de las cuatro plazas de
+estático, así que el techo pasivo no se mueve. Pasadas 200 entradas `loc` en un sitemap la
+lista se corta y el informe lo dice. Una ruta declarada se etiqueta con el estático que la
+declaró y ordena por debajo de una ruta que la página llama de verdad.
+
 Sobre la misma página en caché también puntúa la postura: qué cabeceras de
 seguridad faltan, si sigue instalada la página por defecto, si un error vuelca una
 traza, si las cookies llevan Secure y HttpOnly, si un script externo tiene hash de
@@ -70,7 +75,7 @@ herramienta.
 
 ![registro de accesos de nginx del laboratorio: una sesión de navegador y un lanzamiento de egress](docs/docker-log.png)
 
-*El registro del propio laboratorio: el mismo User-Agent de Chrome en macOS en la carga de la página y en las dos apuestas de abajo. Nada en las primeras once líneas separa la herramienta de un visitante; las dos últimas son las únicas que destacan, y solo existen con `--confirm`.*
+*El registro del propio laboratorio: el mismo User-Agent de Chrome en macOS en la carga de la página y en las dos apuestas que pilló la foto. Nada en las primeras once líneas separa la herramienta de un visitante; las apuestas son las únicas líneas que destacan, y solo existen con `--confirm`. El juego actual tiene cinco; la foto es anterior a dos de ellas.*
 
 ## Instalación
 
@@ -245,3 +250,6 @@ una medición. Viven en `egress/data/opsec.yaml` y están para editarlas por enc
   validado contra un NGFW real.
 - El laboratorio prueba el camino de decisión de punta a punta en una máquina;
   no prueba el comportamiento a través de un cortafuegos real.
+- El handshake es de Chrome solo mientras el cliente sea `curl_cffi`. En el respaldo stdlib
+  (`--impersonate none`, o ejecutar desde el árbol sin instalar) la huella JA3 es de Python,
+  diga lo que diga el User-Agent.

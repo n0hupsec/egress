@@ -41,6 +41,11 @@ The statics a crawler would ask for are fetched too, and none is a probe: `robot
 `sitemap.xml`, `security.txt` and `humans.txt`. Their `Disallow` routes, their `loc`
 entries and the security.txt URLs are read as what the site declares about itself.
 
+A `sitemapindex` is followed one level, and the child sitemap takes one of the four static
+slots, so the passive ceiling does not move. Past 200 `loc` entries in one sitemap the
+list is cut and the report says so. A declared route is labelled with the static that
+declared it and ranks below a route the page actually calls.
+
 On the same cached page it also grades posture: which security headers are
 missing, whether the shipped default page is still installed, whether an error
 dumps a stack trace, whether cookies carry `Secure` and `HttpOnly`, whether an
@@ -77,9 +82,9 @@ default because it is the loudest thing the tool can do.
 ![nginx access log of the lab: one browser session and one egress run](docs/docker-log.png)
 
 *The lab's own log: the same macOS Chrome User-Agent on the page load and on the two
-gambles at the bottom. Nothing in the first eleven lines separates the tool from a
-visitor; the last two are the only ones that stand out, and they exist only with
-`--confirm`.*
+gambles the picture caught. Nothing in the first eleven lines separates the tool from a
+visitor; the gambles are the only lines that stand out, and they exist only with
+`--confirm`. The current set has five; the picture predates two of them.*
 
 ## Install
 
@@ -259,3 +264,6 @@ engagement.
   validated against a live NGFW.
 - The lab proves the decision path end to end on one machine; it does not
   prove behaviour across a real firewall.
+- The handshake is Chrome's only while `curl_cffi` is the client. On the stdlib fallback
+  (`--impersonate none`, or running from the tree without installing) a JA3 fingerprint is
+  Python's, whatever the User-Agent says.
