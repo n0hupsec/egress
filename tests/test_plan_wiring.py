@@ -92,7 +92,7 @@ def test_packets_count_probes_not_observations(monkeypatch):
         [_action(80), _action(443)], machine, "10.0.0.1", [_hyp("h1")], HONEY,
         "https://dmz.example/", lambda url: Response(url, 404, {}, ""), [_obs("h1")],
     )
-    assert machine.packets == 2
+    assert machine.port_packets == 2
 
 
 def test_open_port_regrades_the_hypothesis(monkeypatch):

@@ -272,7 +272,7 @@ def test_header_is_present_in_markdown():
 def test_header_is_present_in_json():
     header = _json([URL, "--format", "json"])["header"]
     for name in (
-        "target", "ip", "forensic", "topology", "branches", "timestamp", "warnings"
+        "target", "ip", "forensic", "exposure", "timestamp", "warnings"
     ):
         assert name in header
     assert header["target"] == URL
@@ -311,14 +311,6 @@ def test_timestamp_is_not_the_frozen_constant(monkeypatch):
     assert stamps[0] == "2023-11-14T22:13:20Z"
     assert stamps[1] == "2023-11-14T22:14:02Z"
     assert all(ISO_Z.match(s) for s in stamps)
-
-
-def test_unknown_topology_emits_both_branches(monkeypatch):
-    stub = SimpleNamespace(klass="unknown", branches=("A", "B"))
-    monkeypatch.setattr(app, "classify_topology", lambda a, b: stub)
-    header = _json([URL, "--format", "json"])["header"]
-    assert header["topology"] == "unknown"
-    assert header["branches"] == ["A", "B"]
 
 
 def test_high_honeypot_scales_p_and_caps_veracity_at_v2(monkeypatch):
@@ -420,16 +412,6 @@ def test_a_panic_lands_in_the_timeline_and_closes(monkeypatch):
     assert created and created[0].panicked is True
     assert created[0].closed is True
     assert created[0].timeline[-1][0] == "PANIC"
-
-
-def test_the_flag_default_does_not_cap_confirm():
-    # 10 is the flag default, not a user ceiling; with --confirm the profile decides
-    # (6 for an unknown role, 30 otherwise), so the total must leave 10 behind.
-    assert _json([URL, "--confirm", "--format", "json"])["header"]["budget_total"] != 10
-
-
-def test_an_explicit_budget_still_caps_confirm():
-    assert _json([URL, "--confirm", "--budget", "4", "--format", "json"])["header"]["budget_total"] == 4
 
 
 def test_a_panic_says_what_already_left(monkeypatch):

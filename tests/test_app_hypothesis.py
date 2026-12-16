@@ -45,7 +45,7 @@ def test_duplicate_ids_are_made_unique_and_a_confirmation_reorders(monkeypatch):
         {"id": "same", "role": "web", "p": {}},
         {"id": "same", "role": "db", "p": {}},
     ]
-    stages = SimpleNamespace(ip="10.0.0.1", topology=_Topology(), findings=(), recon=SimpleNamespace(pages=()))
+    stages = SimpleNamespace(ip="10.0.0.1", resolution=SimpleNamespace(verdict="unknown"), findings=(), recon=SimpleNamespace(pages=()))
     monkeypatch.setattr(app.pipeline, "collect", lambda *a, **k: stages)
     monkeypatch.setattr(app.pipeline, "raw_hypotheses", lambda findings, ip: raws)
     monkeypatch.setattr(

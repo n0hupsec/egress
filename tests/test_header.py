@@ -1,4 +1,4 @@
-# tests/test_header.py
+"""Header: the sixteen fields, the warnings and the forensic band."""
 import re
 
 import pytest
@@ -9,21 +9,36 @@ STAMP = 1_700_000_000.0
 ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 SHORT_MAIN = "main list thin, review candidates"
 LOW_CONFIDENCE = "low-confidence run"
+EXPECTED_FIELDS = (
+    "target",
+    "ip",
+    "profile",
+    "noise",
+    "client",
+    "packets",
+    "forensic",
+    "requests_passive",
+    "requests_directed",
+    "hosts_contacted",
+    "footprint",
+    "exposure",
+    "honeypot",
+    "timestamp",
+    "engagement",
+    "warnings",
+)
 
 
 class Machine:
-    def __init__(self, packets=10, budget=100):
+    def __init__(self, packets=10, budget=100, directed=0, ports=0):
         self.profile = "closed"
         self.packets = packets
         self.budget = budget
+        self.requests_directed = directed
+        self.port_packets = ports
 
     def clock(self):
         return STAMP
-
-
-class Topology:
-    klass = "sweep"
-    branches = ("10.0.0.0/25", "10.0.0.128/25", "10.0.1.0/24")
 
 
 class Honeypot:
@@ -49,7 +64,7 @@ def header(**over):
         machine=Machine(),
         target="https://example.org/",
         ip="10.0.0.1",
-        topology=Topology(),
+        exposure="edge",
         honeypot=Honeypot(),
         engagement="e-1",
         main=["a.example", "b.example", "c.example"],
@@ -74,30 +89,37 @@ def test_profile_comes_from_machine():
     assert header()["profile"] == "closed"
 
 
-def test_budget_used_is_the_zero_placeholder():
-    assert header(machine=Machine(budget=90))["budget_used"] == 0
-
-
-def test_budget_total_comes_from_machine_budget():
-    assert header(machine=Machine(budget=90))["budget_total"] == 90.0
-
-
 def test_packets_come_from_machine():
     assert header(machine=Machine(packets=77))["packets"] == 77
 
 
-def test_forensic_is_derived_from_packets_and_budget():
-    assert header(machine=Machine(packets=99, budget=100))["forensic"] == "<100%"
+def test_forensic_counts_only_the_directed_phase():
+    assert header(machine=Machine(packets=99, directed=0))["forensic"] == "none"
+    assert header(machine=Machine(packets=99, directed=99, budget=100))["forensic"] == "<100%"
 
 
-def test_topology_emits_klass():
-    assert header()["topology"] == "sweep"
-    assert header(topology="sweep")["topology"] == "sweep"
+def test_forensic_adds_the_port_sweep():
+    machine = Machine(directed=4, budget=100)
+    without = header(machine=machine)["forensic"]
+    machine.port_packets = 36
+    with_ports = header(machine=machine)["forensic"]
+    assert without == "<5%"
+    assert with_ports == "<50%"
 
 
-def test_branches_is_a_list():
-    assert header()["branches"] == list(Topology.branches)
-    assert header(topology="sweep")["branches"] == []
+def test_exposure_comes_from_the_verdict():
+    assert header()["exposure"] == "edge"
+    assert header(exposure="origin")["exposure"] == "origin"
+
+
+def test_exposure_reads_a_result_object():
+    from types import SimpleNamespace
+
+    assert header(exposure=SimpleNamespace(verdict="origin"))["exposure"] == "origin"
+
+
+def test_exposure_falls_back_to_unknown():
+    assert header(exposure=None)["exposure"] == "unknown"
 
 
 def test_honeypot_emits_level():
@@ -118,8 +140,14 @@ def test_warnings_is_a_list_and_empty_by_default():
     assert header()["warnings"] == []
 
 
-def test_the_nineteen_fields_are_exactly_these_in_order():
-    assert len(FIELDS) == 19
+def test_the_sixteen_fields_are_exactly_these_in_order():
+    assert FIELDS == EXPECTED_FIELDS
+
+
+def test_the_budget_is_not_published():
+    # The reader cannot act on a ceiling they never declared; only the band remains.
+    assert "budget_total" not in header()
+    assert "budget_used" not in header()
 
 
 # --- warnings ---------------------------------------------------------------
@@ -140,13 +168,11 @@ def test_short_main_is_silent_without_candidates():
 
 
 def test_low_confidence_warns_with_main_three_and_total_eleven():
-    # 3 / 11 = 0.2727 < 0.3, and len(main) == 3 so the thin warning stays off.
     h = header(main=["a", "b", "c"], candidates=[cand() for _ in range(8)])
     assert len(h["warnings"]) == 1 and h["warnings"][0].startswith(LOW_CONFIDENCE)
 
 
 def test_no_warnings_with_main_three_and_total_ten():
-    # 3 / 10 == 0.3, not < 0.3, and len(main) == 3.
     h = header(main=["a", "b", "c"], candidates=[cand() for _ in range(7)])
     assert h["warnings"] == []
 
@@ -184,8 +210,6 @@ def test_the_forensic_bands_are_graduated(packets, budget, band):
 
 
 def test_forensic_is_a_share_of_the_budget():
-    from egress.report.header import forensic
-
     assert forensic(1, 30) == "<5%"
     assert forensic(2, 30) == "<10%"
     assert forensic(3, 30) == "<25%"
@@ -194,8 +218,6 @@ def test_forensic_is_a_share_of_the_budget():
 
 
 def test_forensic_never_exceeds_one_hundred_percent():
-    from egress.report.header import forensic
-
     assert forensic(40, 30) == "100%"
 
 
@@ -203,7 +225,7 @@ def test_low_confidence_warning_carries_the_numbers_and_the_cause():
     main = [cand()]
     candidates = [cand(main=False) for _ in range(5)]
     data = build_header(
-        Machine(packets=0), "t", "10.0.0.1", Topology(), Honeypot(), None,
+        Machine(packets=0), "t", "10.0.0.1", "edge", Honeypot(), None,
         main=main, candidates=candidates,
     )
     warning = data["warnings"][1]
@@ -217,7 +239,7 @@ def test_low_confidence_warning_names_missing_direct_observation():
     main = [cand(heuristic_only=True)]
     candidates = [cand(main=False) for _ in range(5)]
     data = build_header(
-        Machine(packets=4), "t", "10.0.0.1", Topology(), Honeypot(), None,
+        Machine(packets=4), "t", "10.0.0.1", "edge", Honeypot(), None,
         main=main, candidates=candidates,
     )
     assert "no direct observation" in data["warnings"][1]
@@ -225,19 +247,29 @@ def test_low_confidence_warning_names_missing_direct_observation():
 
 def test_the_footprint_counts_requests_and_hosts():
     from types import SimpleNamespace
+
     machine = SimpleNamespace(
         clock=lambda: 0.0, profile="onprem_ngfw", requests_passive=4,
         requests_directed=3, hosts={"a.example", "b.example"},
     )
-    header = build_header(machine, "https://dmz.example", "203.0.113.9", "B", "low", None, main=[], candidates=[])
-    assert header["requests_passive"] == 4
-    assert header["requests_directed"] == 3
-    assert header["hosts_contacted"] == 2
-    assert header["footprint"] == "4 passive, 3 directed, 2 hosts"
+    data = build_header(
+        machine, "https://dmz.example", "203.0.113.9", "edge", "low", None,
+        main=[], candidates=[],
+    )
+    assert data["requests_passive"] == 4
+    assert data["requests_directed"] == 3
+    assert data["hosts_contacted"] == 2
+    assert data["footprint"] == "4 passive, 3 directed, 2 hosts"
 
 
 def test_one_host_is_singular():
     from types import SimpleNamespace
-    machine = SimpleNamespace(clock=lambda: 0.0, requests_passive=1, requests_directed=0, hosts={"a.example"})
-    header = build_header(machine, "https://dmz.example", "203.0.113.9", "B", "low", None, main=[], candidates=[])
-    assert header["footprint"] == "1 passive, 0 directed, 1 host"
+
+    machine = SimpleNamespace(
+        clock=lambda: 0.0, requests_passive=1, requests_directed=0, hosts={"a.example"}
+    )
+    data = build_header(
+        machine, "https://dmz.example", "203.0.113.9", "edge", "low", None,
+        main=[], candidates=[],
+    )
+    assert data["footprint"] == "1 passive, 0 directed, 1 host"

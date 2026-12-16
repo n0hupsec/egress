@@ -42,7 +42,7 @@ jobs:
         run: |
           $out = python -m egress.doctor | Out-String
           $out
-          if ($out -notmatch 'root:') { throw 'doctor did not report the root check' }
+          if ($out -notmatch 'curl_cffi:') { throw 'doctor did not report the curl_cffi check' }
           if ($out -notmatch 'artifacts:') { throw 'doctor did not report the artifacts check' }
           if ($out -notmatch 'checks,') { throw 'doctor did not print the summary' }
           exit 0

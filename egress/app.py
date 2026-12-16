@@ -33,7 +33,6 @@ from egress.collect import pace, transport
 from egress.infer import honeypot_signals
 from egress.plan.budget import Budget, load_profile
 from egress.plan.scope import covers
-from egress.infer.topology import classify_topology
 from egress.model.honeypot import compute_honeypot
 from egress.model.hypothesis import Hypothesis
 from egress.model.interest import compute_interest
@@ -350,7 +349,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
         raws = list(transport.analyze(url, ip))
         machine._go("CLASSIFY")
         b_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "B"]
-        topology = classify_topology([], b_signals)
+        exposure = "unknown"
     else:
         window = getattr(machine, "jitter", 0)
         high = window[1] if isinstance(window, (tuple, list)) else window
@@ -373,7 +372,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
         ip = stages.ip
         machine._go("RESOLVE")
         machine._go("CLASSIFY")
-        topology = stages.topology
+        exposure = str(getattr(stages.resolution, "verdict", "unknown"))
         raws = pipeline.raw_hypotheses(stages.findings, ip)
         extra.extend(honeypot_signals.derive(stages.recon, profile=getattr(machine, "profile", "onprem_ngfw")))
 
@@ -442,11 +441,18 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
 
     parts = partition(ordered)
 
+    machine.packets = (
+        int(getattr(machine, "requests_passive", 0) or 0)
+        + int(getattr(machine, "requests_directed", 0) or 0)
+        + int(getattr(machine, "port_packets", 0) or 0)
+        + int(getattr(transport, "probes", 0) or 0)
+    )
+
     header = build_header(
         machine,
         url,
         ip,
-        topology,
+        exposure,
         honeypot,
         engagement,
         main=parts.main,
@@ -698,7 +704,7 @@ def _scan_ports(machine, ip, degraded, honeypot):
     opened = sorted(port for port, state in results if state == "open")
     filtered = [port for port, state in results if state == "filtered"]
     closed = [port for port, state in results if state == "closed"]
-    machine.packets = getattr(machine, "packets", 0) + len(results)
+    machine.port_packets = getattr(machine, "port_packets", 0) + len(results)
     machine.spent = getattr(machine, "spent", 0) + len(results)
     if getattr(machine, "admitted", None) is not None:
         machine.admitted = int(machine.admitted) + len(results)
@@ -772,7 +778,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     machine.admitted = route_budget.used + budget.used + posture_budget.used
     _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon)
     executed = [result for result in results if result.status != "skipped"]
-    machine.packets = (getattr(machine, "requests_passive", 0) + getattr(machine, "requests_directed", 0) + len(executed) + getattr(transport, "probes", 0))
+    machine.port_packets = len(executed)
     opened = {result.port for result in results if result.status == "open"}
     if opened:
         machine.open_ports = tuple(sorted(set(machine.open_ports) | opened))

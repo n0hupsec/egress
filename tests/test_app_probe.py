@@ -124,5 +124,5 @@ def test_every_admitted_packet_is_counted(monkeypatch):
     machine = _machine(budget=5)
     actions = [_action(port, ["h1"]) for port in (80, 443, 8080, 8443, 8000)]
     app._probe(actions, machine, "ip", [_hypothesis("h1")], _HP)
-    assert machine.packets == machine.spent
+    assert machine.port_packets == machine.spent
     assert machine.spent == 3  # burst of three at one instant

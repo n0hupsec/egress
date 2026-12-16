@@ -12,16 +12,13 @@ FIELDS = (
     "profile",
     "noise",
     "client",
-    "budget_used",
-    "budget_total",
     "packets",
     "forensic",
     "requests_passive",
     "requests_directed",
     "hosts_contacted",
     "footprint",
-    "topology",
-    "branches",
+    "exposure",
     "honeypot",
     "timestamp",
     "engagement",
@@ -51,7 +48,7 @@ FORENSIC_BANDS = (
 
 
 def forensic(packets: int, budget_total: float) -> str:
-    """How loud the run was: packets the target saw, in graduated bands."""
+    """How loud the directed phase was: its packets against the ceiling."""
     packets = int(packets or 0)
     budget_total = float(budget_total or 0)
     if packets <= 0:
@@ -64,10 +61,6 @@ def forensic(packets: int, budget_total: float) -> str:
             return label
     return "100%"
 
-
-
-def _branches(topology) -> list:
-    return list(getattr(topology, "branches", ()) or ())
 
 
 def _why(machine, main):
@@ -107,7 +100,7 @@ def _warnings(main: list, candidates: list, machine=None) -> list:
     return warnings
 
 
-def build_header(machine, target, ip, topology, honeypot, engagement, *,
+def build_header(machine, target, ip, exposure, honeypot, engagement, *,
                  main, candidates, degraded=(), client="") -> dict:
     """The §24 header. main and candidates are the real lists, not labels."""
     main = list(main)
@@ -116,10 +109,10 @@ def build_header(machine, target, ip, topology, honeypot, engagement, *,
     if budget_total.is_integer():
         budget_total = int(budget_total)
     packets = int(getattr(machine, "packets", 0) or 0)
-    spent = int(getattr(machine, "spent", 0) or 0)
-    admitted = getattr(machine, "admitted", None)
+    directed = int(getattr(machine, "requests_directed", 0) or 0) + int(
+        getattr(machine, "port_packets", 0) or 0
+    )
     passive = int(getattr(machine, "requests_passive", 0) or 0)
-    directed = int(getattr(machine, "requests_directed", 0) or 0)
     hosts = len(getattr(machine, "hosts", ()) or ())
     plural = "" if hosts == 1 else "s"
     return {
@@ -128,16 +121,13 @@ def build_header(machine, target, ip, topology, honeypot, engagement, *,
         "profile": str(getattr(machine, "profile", "")),
         "noise": str(getattr(machine, "noise", "normal")),
         "client": str(client or ""),
-        "budget_used": spent if admitted is None else int(admitted),
-        "budget_total": budget_total,
         "packets": packets,
-        "forensic": forensic(packets, budget_total),
+        "forensic": forensic(directed, budget_total),
         "requests_passive": passive,
         "requests_directed": directed,
         "hosts_contacted": hosts,
         "footprint": f"{passive} passive, {directed} directed, {hosts} host{plural}",
-        "topology": getattr(topology, "klass", topology),
-        "branches": _branches(topology),
+        "exposure": str(getattr(exposure, "verdict", exposure) or "unknown"),
         "honeypot": getattr(honeypot, "level", honeypot),
         "timestamp": iso_z(machine.clock()),
         "engagement": engagement,

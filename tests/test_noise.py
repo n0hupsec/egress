@@ -22,8 +22,10 @@ def test_quiet_sends_no_packet_and_says_so(monkeypatch):
     machine = _machine()
     result = app.run("https://dmz.example/", machine=machine, transport=transport,
                      fmt="json", color=False, noise="quiet")
-    assert machine.packets == 0
+    assert machine.requests_directed == 0
+    assert machine.packets >= 1  # the passive phase does send packets
     assert result.data["header"]["noise"] == "quiet"
+    assert result.data["header"]["forensic"] == "none"
 
 
 def test_normal_is_the_default(monkeypatch):

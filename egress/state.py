@@ -39,6 +39,7 @@ class Machine:
         self.all_ports = all_ports
         self.open_ports = ()
         self.packets = 0
+        self.port_packets = 0
         self.requests_passive = 0
         self.requests_directed = 0
         self.hosts = set()

@@ -12,7 +12,6 @@ from urllib.parse import urlsplit
 from egress.collect import sources
 from egress.collect.recon import visitor
 from egress.infer.resolve import resolve
-from egress.infer.topology import classify_topology
 
 KIND_MAP = {
     "internal_hostname": ("A", "internal hostname reachable from the DMZ"),
@@ -102,7 +101,6 @@ class Stages:
     recon: object
     findings: tuple
     resolution: object
-    topology: object
     b_signals: tuple = ()
 
 
@@ -422,7 +420,7 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
         if KIND_MAP.get(finding.kind, ("B",))[0] == "B"
     )
     return Stages(
-        ip, recon, tuple(findings), resolution, classify_topology([], b_signals), b_signals
+        ip, recon, tuple(findings), resolution, b_signals
     )
 def _interest_inputs(kind, value, occurrences=1):
     """SPEC §19 inputs derived from the finding itself."""
