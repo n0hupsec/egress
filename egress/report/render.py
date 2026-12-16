@@ -136,6 +136,14 @@ KIND_LABELS = {
     "tls_banner": "tls",
 }
 
+def _described(item, kind):
+    """The row label: the static that declared it, or the plain kind."""
+    declared = str(item.get("declared") or "")
+    if declared:
+        return "declared in " + declared.rsplit("/", 1)[-1]
+    return KIND_LABELS.get(kind, kind.replace("_", " "))
+
+
 def _summary_table(items, greens, label, why="", start=1):
     """One aligned line per finding: kind, value, grade, interest, why, description."""
     header = ["#", "kind", "value", "grade", "interest", "why", "description"]
@@ -149,7 +157,7 @@ def _summary_table(items, greens, label, why="", start=1):
             str(item.get("veracity", "-")),
             str(item.get("interest", "-")),
             why,
-            KIND_LABELS.get(kind, kind.replace("_", " ")),
+            _described(item, kind),
         ])
     if not rows:
         return []
@@ -200,6 +208,8 @@ def _md_block(item: dict, *, green: bool, color: bool, candidate: bool,
         block.append(f"    why_unverified: {item.get('why_unverified') or '-'}")
     if item.get("hypothesis") and not brief:
         block.append(f"    {item['hypothesis']}")
+    if item.get("declared"):
+        block.append(f"    declared: {item['declared']}")
     _reasoning_lines(item, block, brief)
     if item.get("command"):
         # last in the item: a real md code block — a blank line, then the command

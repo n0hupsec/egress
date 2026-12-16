@@ -213,3 +213,25 @@ def test_medium_honeypot_can_still_be_green():
 
 def test_no_observation_never_green_even_with_preauth_and_100():
     assert _green_eligible({"has_direct_observation": False, "signal": "preauth", "interest": 100}) is False
+
+def test_a_declared_row_says_which_static_declared_it():
+    item = {"id": "m1", "kind": "js_endpoint", "value": "https://a.example/security",
+            "declared": "https://a.example/security.txt", "interest": 5,
+            "command": "curl -s https://a.example/security"}
+    r = render([item], [], fmt="md")
+    assert "declared in security.txt" in r.text
+    assert "declared: https://a.example/security.txt" in r.text
+
+
+def test_a_route_without_a_static_still_reads_endpoint():
+    r = render([{"id": "m1", "kind": "js_endpoint", "value": "/api/v1/users"}], [], fmt="md")
+    assert "declared" not in r.text
+    row = next(ln for ln in r.text.splitlines() if "/api/v1/users" in ln)
+    assert row.split("|")[-2].strip() == "endpoint"
+
+
+def test_json_carries_the_declaring_static():
+    item = {"id": "m1", "kind": "js_endpoint", "value": "x",
+            "declared": "https://a.example/sitemap.xml"}
+    r = render([item], [], fmt="json")
+    assert r.data["main"][0]["declared"] == "https://a.example/sitemap.xml"

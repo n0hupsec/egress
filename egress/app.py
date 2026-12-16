@@ -342,6 +342,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot, target=""):
         "alternatives_unresolved": int(raw.get("alternatives_unresolved", 0) or 0),
         "signal": raw.get("signal"),
         "kind": observation.kind,
+        "declared": str(raw.get("declared") or ""),
         "url": str(raw.get("url") or ""),
         "value": str(raw.get("value") or ""),
     }
@@ -382,6 +383,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
             executor=executor,
             pace=pacing,
         )
+        degraded.extend(getattr(stages, "degraded", ()))
         machine.requests_passive = int(getattr(stages.recon, "requests", 0) or 0)
         for page in getattr(stages.recon, "pages", ()):
             _note_host(machine, page.url)

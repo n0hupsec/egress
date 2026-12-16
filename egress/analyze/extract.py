@@ -110,6 +110,7 @@ class Finding:
     value: str
     source: str = ""
     count: int = 1
+    declared: str = ""
 
 
 def entropy(value):
@@ -424,7 +425,7 @@ def disallowed_paths(text):
     return [match.group(1) for match in DISALLOW_RE.finditer(text)]
 
 
-def sitemap_locs(text, source=""):
+def sitemap_locs(text, source="", notes=None):
     """<loc> entries: the site declares them, so a cross-host one survives.
 
     A same-host entry still has to earn its row: a page is not an endpoint.
@@ -434,8 +435,14 @@ def sitemap_locs(text, source=""):
     own = urlsplit(source).hostname or ""
     origin = _origin(source)
     out = []
-    for match in LOC_RE.finditer(text):
-        value = match.group(1).rstrip(".")
+    matches = LOC_RE.findall(text)
+    if notes is not None and len(matches) > SITEMAP_MAX:
+        notes.append(
+            f"sitemap {urlsplit(source).path or '/'}: {len(matches)} loc entries, "
+            f"first {SITEMAP_MAX} read"
+        )
+    for value in matches[:SITEMAP_MAX]:
+        value = value.rstrip(".")
         low = value.lower()
         if any(part in low for part in NOISE_PARTS):
             continue
@@ -452,8 +459,6 @@ def sitemap_locs(text, source=""):
         if not cross and _page_path(path.lower()) and not _route(path.lower()):
             continue
         out.append(value)
-        if len(out) >= SITEMAP_MAX:
-            break
     return out
 
 
@@ -500,19 +505,19 @@ def _group_assets(values):
     return [(members[0], len(members)) for members in groups.values()]
 
 
-def _declared_endpoints(pages, source):
+def _declared_endpoints(pages, source, notes=None):
     """Sitemap and security.txt bodies only, each one from its own page."""
     out = []
     for page_url, body in pages:
         low = (urlsplit(page_url).path or "").lower()
         if low.endswith(".xml"):
-            out += sitemap_locs(body, source)
+            out += [(value, page_url) for value in sitemap_locs(body, source, notes)]
         elif low.endswith("/security.txt"):
-            out += security_fields(body)
+            out += [(value, page_url) for value in security_fields(body)]
     return out
 
 
-def analyze(text, source="", siblings=(), pages=()):
+def analyze(text, source="", siblings=(), pages=(), notes=None):
     findings = []
     for kind, value in internal_hostnames(text, siblings):
         findings.append(Finding(kind, value, source))
@@ -520,19 +525,27 @@ def analyze(text, source="", siblings=(), pages=()):
     findings += _wrap("admin_panel", admin_panels(text, source), source)
     findings += _wrap("injectable_param", injectable_params(text, source), source)
     endpoints = js_endpoints(text, source)
+    declared = _declared_endpoints(pages, source, notes) if pages else []
     if pages:
-        endpoints += _declared_endpoints(pages, source)
+        endpoints += [value for value, _ in declared]
     else:
-        endpoints += sitemap_locs(text, source)
+        endpoints += sitemap_locs(text, source, notes)
         endpoints += security_fields(text)
     endpoints = list(dict.fromkeys(endpoints))
+    declared_from = {value: static for value, static in declared}
     assets = [value for value in endpoints if _asset(value)]
     findings += [
         Finding("static_asset", value[:MAX_VALUE], source, count)
         for value, count in _group_assets(assets)
     ]
     findings += [
-        Finding("js_endpoint", value[:MAX_VALUE], source, text.count(value))
+        Finding(
+            "js_endpoint",
+            value[:MAX_VALUE],
+            declared_from.get(value, source),
+            text.count(value) or 1,
+            declared_from.get(value, ""),
+        )
         for value in endpoints
         if not _asset(value)
     ]

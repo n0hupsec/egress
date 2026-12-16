@@ -132,3 +132,38 @@ def test_the_candidate_carries_its_value():
     from egress.analyze.extract import Finding
     raws = pipeline.raw_hypotheses([Finding("js_endpoint", "/api/x", "u")], "10.0.0.1")
     assert raws[0]["value"] == "/api/x"
+
+def test_a_declared_finding_keeps_its_static_into_the_row():
+    from egress import pipeline
+    from egress.analyze import Finding
+
+    finding = Finding(
+        "js_endpoint", "https://a.example/security", "https://a.example/security.txt",
+        1, "https://a.example/security.txt",
+    )
+    raw = pipeline.raw_hypotheses([finding], "203.0.113.9")[0]
+    assert raw["declared"] == "https://a.example/security.txt"
+    assert raw["source"] == "https://a.example/security.txt"
+
+
+def test_the_hypothesis_carries_the_declaring_static():
+    from types import SimpleNamespace
+
+    from egress import pipeline
+    from egress.analyze import Finding
+    from egress.app import _hypothesis
+    from egress.model.observation import Observation
+
+    finding = Finding(
+        "js_endpoint", "https://a.example/security", "https://a.example/security.txt",
+        1, "https://a.example/security.txt",
+    )
+    raw = pipeline.raw_hypotheses([finding], "203.0.113.9")[0]
+    obs = Observation(
+        id="obs-1", kind="js_endpoint", weight="supporting", ruled_out=False,
+        executed=False, source=raw["source"], source_strength="weak", basis="inference",
+    )
+    built = _hypothesis(
+        raw, obs, "203.0.113.9", 0, "2026-01-01T00:00:00Z", SimpleNamespace(level="low")
+    )
+    assert built["declared"] == "https://a.example/security.txt"

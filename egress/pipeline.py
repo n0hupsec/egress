@@ -102,6 +102,7 @@ class Stages:
     findings: tuple
     resolution: object
     b_signals: tuple = ()
+    degraded: tuple = ()
 
 
 def signals(recon, ip):
@@ -334,6 +335,7 @@ def raw_hypotheses(findings, ip, platform=None):
             "has_direct_observation": False,
             "heuristic_only": True,
             "source": finding.source or "analyze",
+            "declared": getattr(finding, "declared", "") or "",
             "hypothesis": f"{text}: {finding.value}",
             "label": finding.kind,
             "observation": f"{finding.kind} = {finding.value}",
@@ -377,8 +379,14 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
     recon = visitor(transport, url, pace=pace)
     text = "\n".join(page.body for page in recon.pages)
     headers = recon.pages[0].headers if recon.pages else {}
+    notes = []
     findings.extend(
-        analyze(text, source=url, pages=[(page.url, page.body) for page in recon.pages])
+        analyze(
+            text,
+            source=url,
+            pages=[(page.url, page.body) for page in recon.pages],
+            notes=notes,
+        )
     )
     for page in recon.pages:
         for kind, value in leaks(page):
@@ -422,7 +430,7 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
         if KIND_MAP.get(finding.kind, ("B",))[0] == "B"
     )
     return Stages(
-        ip, recon, tuple(findings), resolution, b_signals
+        ip, recon, tuple(findings), resolution, b_signals, tuple(notes)
     )
 def _interest_inputs(kind, value, occurrences=1):
     """SPEC §19 inputs derived from the finding itself."""

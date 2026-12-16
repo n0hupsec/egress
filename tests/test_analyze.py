@@ -375,3 +375,26 @@ def test_the_security_txt_page_is_read_through_its_path():
         "Policy: https://a.example/p\n", source="https://a.example/", pages=[page]
     )
     assert "https://a.example/p" in [f.value for f in found if f.kind == "js_endpoint"]
+
+def test_an_over_cap_sitemap_names_what_it_dropped():
+    body = "<urlset>" + "".join(f"<loc>/api/v1/x{i}</loc>" for i in range(250)) + "</urlset>"
+    notes = []
+    extract.sitemap_locs(body, "https://a.example/", notes)
+    assert notes and "250" in notes[0] and "200" in notes[0]
+
+
+def test_analyze_passes_the_note_of_a_truncated_sitemap():
+    body = "<urlset>" + "".join(f"<loc>/api/v1/x{i}</loc>" for i in range(250)) + "</urlset>"
+    notes = []
+    page = ("https://a.example/sitemap.xml", body)
+    extract.analyze(body, "https://a.example/", pages=[page], notes=notes)
+    assert notes
+
+
+def test_a_declared_row_carries_the_static_that_declared_it():
+    body = "Contact: mailto:s@a.example\nPolicy: https://a.example/security\n"
+    page = ("https://a.example/security.txt", body)
+    found = extract.analyze(body, "https://a.example/", pages=[page])
+    row = next(f for f in found if f.kind == "js_endpoint")
+    assert row.source == "https://a.example/security.txt"
+    assert row.declared == "https://a.example/security.txt"
