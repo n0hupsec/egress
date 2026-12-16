@@ -707,6 +707,8 @@ def _scan_ports(machine, ip, degraded, honeypot):
     closed = [port for port, state in results if state == "closed"]
     machine.packets = getattr(machine, "packets", 0) + len(results)
     machine.spent = getattr(machine, "spent", 0) + len(results)
+    if getattr(machine, "admitted", None) is not None:
+        machine.admitted = int(machine.admitted) + len(results)
     if opened:
         machine.open_ports = tuple(
             sorted(set(getattr(machine, "open_ports", ())) | set(opened))

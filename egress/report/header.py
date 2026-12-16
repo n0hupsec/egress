@@ -1,7 +1,7 @@
 """Report header (SPEC §24 fields, §3 confidence warnings).
 
 build_header returns a plain dict with the fields of 24 plus the client
-signature, in a fixed order. The two 3 warnings are computed from the real MAIN and CANDIDATES lists.
+signature, in a fixed order. The two §3 warnings are computed from the real MAIN and CANDIDATES lists.
 The forensic estimate is a packet band against the budget, never a duration.
 """
 from datetime import datetime, timezone

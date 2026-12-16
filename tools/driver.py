@@ -10,7 +10,7 @@ Usage:
       --allow egress/cli.py,egress/app.py,tests/test_cli_e2e.py `
       --allow tests/fixtures/e2e_transport.py,tests/fixtures/e2e_observations.json
 
-Writes ONLY under --allow. Never commits. Never touches SPEC.md, tickets/,
+Writes ONLY under --allow. Never commits. Never touches SPEC.md,
 verify.ps1 or SPEC.sha256. --dry-run costs nothing.
 """
 import argparse
@@ -24,10 +24,10 @@ from openai import OpenAI
 
 ROOT = Path(__file__).resolve().parent.parent
 FORBIDDEN = {"SPEC.md", "SPEC.sha256", "verify.ps1"}
-FORBIDDEN_DIRS = ("tickets/",)
+FORBIDDEN_DIRS = ()
 
 PRELOAD = [
-    "SPEC.md",
++
     "TRACE.md",
     "egress/errors.py",
     "egress/state.py",

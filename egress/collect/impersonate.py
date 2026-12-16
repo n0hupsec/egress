@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 from egress.collect.transport import MAX_BODY, Headers, Response, TransportError
 
-EXTRA = "pip install egress[ja3]"
+EXTRA = "pip install curl_cffi"
 CHUNK = 64 * 1024
 CHROME_CIPHERS = (
     "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:"
@@ -31,7 +31,7 @@ def _sans(der):
     try:
         cert = _x509.load_der_x509_certificate(der)
         names = cert.extensions.get_extension_for_class(_x509.SubjectAlternativeName)
-        return tuple(v.lower() for v in names.value.get_values_for_type(x509.DNSName))
+        return tuple(v.lower() for v in names.value.get_values_for_type(_x509.DNSName))
     except Exception:  # noqa: BLE001 - a broken certificate is not a crash
         return ()
 
@@ -85,7 +85,7 @@ class ImpersonatedTransport:
         try:
             from curl_cffi import requests
         except ImportError:  # noqa: F401 - the extra is optional
-            raise TransportError(f"impersonation needs the extra: {EXTRA}") from None
+            raise TransportError(f"impersonation needs curl_cffi: {EXTRA}") from None
         self._requests = requests
         self.profile = profile
         self.user_agent = user_agent or ""

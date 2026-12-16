@@ -1,8 +1,9 @@
 """Doctor: runtime prerequisites and degradation matrix (SPEC §5, §25; ticket 07c).
 
-Checks root, usable interface, default route, gau, waybackurls, the
-artifact directory permissions and DNS resolution of the target. One line per
-check, no colour off a TTY, no network beyond the DNS resolution itself.
+Checks root, usable interface, default route, gau, waybackurls, curl_cffi,
+cryptography, the artifact directory permissions and DNS resolution of the
+target. One line per check, no colour off a TTY, no network beyond the DNS
+resolution itself.
 
 Exit: 0 everything present, 1 something degrading is missing, 2 something
 essential is missing.

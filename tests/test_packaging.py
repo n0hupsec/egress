@@ -56,7 +56,7 @@ def test_the_engine_resolves_its_data_inside_the_package():
     from importlib.resources import files
 
     for name in ("opsec.yaml", "ports_by_role.yaml", "cves.json"):
-        assert (files("egress") / "data" / name).is_file()
+        assert (files("egress.analyze").parent / "data" / name).is_file()
 
 def test_the_fake_transport_ships_inside_the_package():
     from importlib.resources import files

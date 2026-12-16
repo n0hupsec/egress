@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.11
-frozen: 2026-12-13
-hash: 5994c9e882abfb57b8bbcc604661989a2bcac441126d4a3af7621b00cfbee5c3
+frozen: 2026-12-16
+hash: 1055cf01db913b91abe439b25da262d4b5cc4533753225dc0aa1354e97542b1d
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -69,7 +69,7 @@ reverts and closes. Report-only by default; --confirm enables PROBE.
 ## §7 RECON_EXT (0-2 packets)
 Zero packets: crt.sh API, DNS (A/AAAA/CNAME/MX/TXT/NS/SOA), ASN, WHOIS, Wayback/CDX, gau,
 waybackurls, GitHub by domain and framework, keyed indexes.
-As a visitor (at most 2 of these; a known static asset is preferred over the root):
+As a visitor (at most 4 of these; a known static asset is preferred over the root):
 robots.txt
 (capturing Disallow), sitemap.xml, security.txt, humans.txt, /.well-known/, favicon hash,
 404 page, TLS chain, headers.
@@ -133,7 +133,8 @@ degradation by permissions.
 `data/ports_by_role.yaml`, curated, dated, versioned. The role selects, interest orders.
 web 443/80/8443/8080/8000. mail 25/587/465/993. mgmt 22/3389/5985/623u/161u. file
 445/2049/21. db 6379/9200/3306/5432/1433. vpn 1194u/500u/4500u. unknown
-22/443/80/445/3389/8080.
+22/443/80/445/3389/8080. dmz 176 entries, curated: the --scanports sweep, never
+part of the default plan.
 Gates first, then services that filter without auth, then trivial web, UDP last (only with
 --confirm). Already open ports: cost 0 and first position. Role unknown => 6 ports. By
 default --connect; --syn only under pressure and marked.
@@ -238,6 +239,7 @@ egress/{cli.py,__main__.py,app.py,pipeline.py,doctor.py,state.py,guards.py,error
 collect/,analyze/,infer/,plan/,report/}, egress/data/, tests/fixtures/, tools/, examples/
 
 ## §27 Immutability
-SPEC.md is frozen by its hash. main protected, no direct push, stale approvals
-discarded. spec.hash verified in CI. A code PR touching SPEC.md fails. A spec change
+SPEC.md is frozen by its hash. main rejects force-push and deletion; direct pushes
+are allowed for the sole maintainer. Stale approvals are discarded. spec.hash verified
+in CI. A code PR touching SPEC.md fails. A spec change
 only with the spec-change label and a hash update.

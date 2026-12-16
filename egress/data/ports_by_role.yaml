@@ -1,5 +1,5 @@
 # Ports by role. Curated, dated and versioned.
-version: 2026-12-11
+version: 2026-12-16
 roles:
   web: [443, 80, 8443, 8080, 8000]
   mail: [25, 587, 465, 993]
