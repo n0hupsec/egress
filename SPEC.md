@@ -1,7 +1,7 @@
 # egress — SPEC
-version: 3.12
+version: 3.13
 frozen: 2026-12-16
-hash: d23b7c3093458596ddaf20c7ca2d137c091d3ee060804b8fd01f97bfdbcc916c
+hash: 09f6adbd730e701e8860b00a51b2a15e72f4eb825d9c8bce80edd1903a81dc60
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -80,9 +80,9 @@ intelligence, not targets; they are promoted only with --target. Dedupe by appli
 fingerprint (favicon + title + header signature), one per cluster, noting size.
 
 ## §8 ANALYZE (offline, zero packets)
-Only over cached HTML/JS: internal and staging hostnames, API bases, endpoint routes,
+Only over cached HTML/JS, robots.txt, sitemap.xml and security.txt: internal and staging hostnames, API bases, endpoint routes,
 sourceMappingURL and source maps, HTML comments and pending markers with routes, candidate
-secrets, TXT verification tokens, SPF includes, Disallow routes.
+secrets, TXT verification tokens, SPF includes, Disallow routes, sitemap loc entries and the RFC 9116 URL fields (Canonical, Policy, Encryption, Acknowledgments, Hiring).
 Kinds: js_endpoint, api_base, html_comment, sourcemap, secret_candidate, txt_token,
 spf_include, disallowed_path, admin_panel, injectable_param, and the passive leaks csp_host, cors_origin, cookie_domain,
 proxy_header, preconnect, form_action, redirect_target, security_header_absent, and the

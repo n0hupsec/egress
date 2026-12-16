@@ -316,3 +316,38 @@ def test_a_url_with_a_query_is_an_injection_candidate():
 
 def test_a_form_without_inputs_is_not_a_candidate():
     assert extract.injectable_params('<form action="/x"></form>', "http://a.example/p") == []
+
+def test_a_relative_sitemap_loc_becomes_an_endpoint():
+    found = extract.analyze(
+        "<urlset><url><loc>/api/v2/users</loc></url></urlset>", source="https://a.example/"
+    )
+    assert "https://a.example/api/v2/users" in [f.value for f in found if f.kind == "js_endpoint"]
+
+
+def test_a_sitemap_page_is_not_an_endpoint():
+    found = extract.analyze("<loc>/about.html</loc>", source="https://a.example/")
+    assert "/about.html" not in [f.value for f in found if f.kind == "js_endpoint"]
+
+
+def test_a_cross_host_sitemap_loc_survives_without_api():
+    found = extract.analyze(
+        "<loc>https://docs.example/manual</loc>", source="https://a.example/"
+    )
+    assert "https://docs.example/manual" in [f.value for f in found if f.kind == "js_endpoint"]
+
+
+def test_the_sitemap_namespace_is_not_an_endpoint():
+    found = extract.analyze(
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>', source="https://a.example/"
+    )
+    assert not [f for f in found if "sitemaps.org" in f.value]
+
+
+def test_a_security_txt_policy_is_an_endpoint():
+    found = extract.analyze(
+        "Policy: https://a.example/security\nContact: mailto:s@a.example\n",
+        source="https://a.example/",
+    )
+    values = [f.value for f in found if f.kind == "js_endpoint"]
+    assert "https://a.example/security" in values
+    assert not [value for value in values if value.startswith("mailto:")]

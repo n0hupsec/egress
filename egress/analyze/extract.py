@@ -83,6 +83,10 @@ API_RE = re.compile(
 )
 SOURCEMAP_RE = re.compile(r"sourceMappingURL=([^\s*\"']+)")
 DISALLOW_RE = re.compile(r"(?im)^\s*Disallow:\s*(\S+)")
+LOC_RE = re.compile(r"(?is)<loc>\s*([^<\s]+)\s*</loc>")
+SECURITY_FIELD_RE = re.compile(
+    r"(?im)^\s*(canonical|policy|encryption|acknowledgments|hiring)\s*:\s*(\S+)"
+)
 SPF_RE = re.compile(r"(?i)include:([a-z0-9._-]+)")
 TXT_TOKEN_RE = re.compile(
     r"(?i)(?:google-site-verification|\bms=|verification|site-verification)"
@@ -411,6 +415,50 @@ def disallowed_paths(text):
     return [match.group(1) for match in DISALLOW_RE.finditer(text)]
 
 
+def sitemap_locs(text, source=""):
+    """<loc> entries: the site declares them, so a cross-host one survives.
+
+    A same-host entry still has to earn its row: a page is not an endpoint.
+    """
+    own = urlsplit(source).hostname or ""
+    origin = _origin(source)
+    out = []
+    for match in LOC_RE.finditer(text):
+        value = match.group(1).rstrip(".")
+        low = value.lower()
+        if any(part in low for part in NOISE_PARTS):
+            continue
+        if "://" in value:
+            host = urlsplit(value).hostname or ""
+            if not host:
+                continue
+            if host != own:
+                out.append(value)
+                continue
+            path = urlsplit(value).path or "/"
+        else:
+            path = value if value.startswith("/") else "/" + value
+            value = origin + path if origin else path
+        if _page_path(path.lower()) and not _route(path.lower()):
+            continue
+        out.append(value)
+    return out
+
+
+def security_fields(text):
+    """The RFC 9116 fields that point somewhere, minus the PGP noise."""
+    out = []
+    for match in SECURITY_FIELD_RE.finditer(text):
+        value = match.group(2).rstrip(".")
+        low = value.lower()
+        if not low.startswith(("http://", "https://")):
+            continue
+        if any(part in low for part in NOISE_PARTS):
+            continue
+        out.append(value)
+    return out
+
+
 def _dedupe_key(finding):
     """The path of an absolute URL, so /x and https://host/x are one row."""
     if finding.kind in ("js_endpoint", "api_base") and "://" in finding.value:
@@ -446,6 +494,9 @@ def analyze(text, source="", siblings=()):
     findings += _wrap("admin_panel", admin_panels(text, source), source)
     findings += _wrap("injectable_param", injectable_params(text, source), source)
     endpoints = js_endpoints(text, source)
+    endpoints += sitemap_locs(text, source)
+    endpoints += security_fields(text)
+    endpoints = list(dict.fromkeys(endpoints))
     assets = [value for value in endpoints if _asset(value)]
     findings += [
         Finding("static_asset", value[:MAX_VALUE], source, count)
