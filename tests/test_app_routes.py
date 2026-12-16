@@ -112,7 +112,7 @@ def test_a_refuted_route_never_reaches_the_partition(monkeypatch):
         return real(items)
 
     monkeypatch.setattr(app, "partition", spy)
-    machine = Machine(confirm=True, budget=10, is_root=True, iface="eth0", has_route=True)
+    machine = Machine(confirm=True, budget=10, iface="eth0")
     app.run("https://dmz.example/", machine=machine, transport=transport, fmt="json",
             color=False)
     assert captured["items"]

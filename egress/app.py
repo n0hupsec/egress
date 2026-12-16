@@ -29,8 +29,8 @@ from egress import guards, pipeline
 from egress.analyze import posture
 from egress.plan import gambles, ports
 from egress.collect.probes import connect as probe_connect
-from egress.collect import pace, reads as reads_mod, transport
-from egress.infer import honeypot_signals, topology_signals
+from egress.collect import pace, transport
+from egress.infer import honeypot_signals
 from egress.plan.budget import Budget, load_profile
 from egress.plan.scope import covers
 from egress.infer.topology import classify_topology
@@ -333,7 +333,7 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot, target=""):
     return hypothesis
 
 
-def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, reads=None, rdns_resolver=None,
+def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
         sources_transport=None, executor=None, noise="normal"):
     """Walk the state machine and return the RenderResult."""
     stamp = iso_z(machine.clock())
@@ -377,13 +377,6 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None, re
         raws = pipeline.raw_hypotheses(stages.findings, ip)
         extra.extend(honeypot_signals.derive(stages.recon, profile=getattr(machine, "profile", "onprem_ngfw")))
 
-    machine.observe_host()
-    if reads is not None:
-        observed, batch = _observe(reads, machine, rdns_resolver, extra)
-        raws.extend(observed)
-        a_signals = topology_signals.a_signals(batch)
-        if a_signals:
-            topology = classify_topology(a_signals, b_signals)
     machine._go("ANALYZE")
 
     observations = [_observation(raw, i, stamp) for i, raw in enumerate(raws)]
@@ -884,47 +877,6 @@ def _regrade(hypothesis, observation, honeypot, refuted=False):
         hypothesis.setdefault("why_unverified", "the check refuted it")
         hypothesis.setdefault("promote_if", "a later run answers 200 from the lab")
 
-def _observe(reads, machine, resolver=None, extra=None):
-    """Run the batch; return the rdns hypotheses and the batch itself."""
-    batch = reads_mod.run(reads, privileged=bool(getattr(machine, "is_root", True)))
-    neighbours = batch.value("neigh") or ()
-    resolv = batch.value("resolv")
-    listening = {
-        entry.local_port
-        for entry in (batch.value("sockets") or ())
-        if entry.state == "0A"
-    }
-    machine.open_ports = tuple(
-        sorted(set(getattr(machine, "open_ports", ())) | listening)
-    )
-    raws = []
-    resolved = reads_mod.resolve_neighbours(neighbours, resolv, resolver=resolver)
-    if extra is not None:
-        signal = honeypot_signals.missing_ptr(resolved)
-        if signal is not None:
-            extra.append(signal)
-    for neighbour in resolved:
-        if not neighbour.name:
-            continue
-        raws.append({
-            "id": f"h-rdns-{neighbour.ip}",
-            "class": "A",
-            "target": neighbour.ip,
-            "kind": "rdns",
-            "weight": "supporting",
-            "ruled_out": False,
-            "executed": False,
-            "source_strength": "weak",
-            "basis": "inference",
-            "has_direct_observation": False,
-            "heuristic_only": True,
-            "source": "rdns",
-            "hypothesis": f"internal neighbour with a name: {neighbour.name}",
-            "observation": f"neighbour {neighbour.ip} -> {neighbour.name}",
-            "command": pipeline.commands.for_kind("internal_hostname", value=neighbour.name),
-            "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
-        })
-    return raws, batch
 def _reasoning(raw, observation, stamp):
     """SPEC §17: facts observed, inference with its bridge, and the questions."""
     inference = list(raw.get("inference") or [])[:2]

@@ -8,8 +8,7 @@ from egress.state import Machine
 
 def _machine():
     machine = Machine(
-        confirm=True, budget=10, is_root=True, iface="eth0", has_route=True
-    )
+        confirm=True, budget=10, iface="eth0")
     machine.profile = "onprem_ngfw"
     return machine
 

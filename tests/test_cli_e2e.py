@@ -130,42 +130,6 @@ def test_help_exits_zero_without_report():
 
 
 # --- acceptance 8/9: exact EgressError exit codes, one-line stderr -----------
-def test_exit_3_not_root(monkeypatch):
-    monkeypatch.setattr(cli, "_root_flag", lambda: None)
-    monkeypatch.setattr(guards, "_real_root", lambda: False)
-    code, out, err = _run_cli([URL])
-    assert code == 3
-    assert out == ""
-    _one_line_error(err, "E_NOT_ROOT")
-
-
-def test_platform_without_euid_skips_root_guard(monkeypatch):
-    # Windows has no euid, so root cannot be decided there and is not enforced.
-    monkeypatch.delattr(os, "geteuid", raising=False)
-    monkeypatch.setattr(guards, "_real_root", lambda: False)
-    assert cli._root_flag() is True
-    code, out, err = _run_cli([URL])
-    assert code == 0
-    assert err == ""
-    assert "MAIN" in out
-
-
-def test_exit_4_no_route(monkeypatch):
-    monkeypatch.setattr(guards, "_real_default_route", lambda: False)
-    code, out, err = _run_cli([URL])
-    assert code == 4
-    assert out == ""
-    _one_line_error(err, "E_NO_ROUTE")
-
-
-def test_exit_4_no_route_json_has_empty_stdout(monkeypatch):
-    monkeypatch.setattr(guards, "_real_iface", lambda: None)
-    code, out, err = _run_cli([URL, "--format", "json"])
-    assert code == 4
-    assert out == ""
-    _one_line_error(err, "E_NO_ROUTE")
-
-
 def test_exit_5_select_empty(monkeypatch):
     class EmptyTransport:
         def resolve(self, url):
@@ -175,7 +139,6 @@ def test_exit_5_select_empty(monkeypatch):
             return []
 
     monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="", ca_bundle="", insecure=False: EmptyTransport())
-    monkeypatch.setattr(cli, "_reads_runner", lambda: (lambda script: ""))
     code, out, err = _run_cli([URL])
     assert code == 5
     assert out == ""
@@ -216,14 +179,6 @@ def test_exit_7_partition(monkeypatch):
     _one_line_error(err, "E_PARTITION")
 
 
-def test_exit_8_observe_window(monkeypatch):
-    monkeypatch.setattr(Machine, "observe_host", lambda self: None)
-    code, out, err = _run_cli([URL])
-    assert code == 8
-    assert out == ""
-    _one_line_error(err, "E_OBSERVE_WINDOW")
-
-
 def test_unclassified_error_is_exit_1_without_traceback(monkeypatch):
     class BoomTransport:
         def resolve(self, url):
@@ -259,7 +214,7 @@ def test_run_walks_full_state_path_with_confirm(monkeypatch):
     assert machine.closed is True
     states = [state for state, _ in machine.timeline]
     assert states == [
-        "RECON_EXT", "RESOLVE", "CLASSIFY", "OBSERVE_HOST", "ANALYZE",
+        "RECON_EXT", "RESOLVE", "CLASSIFY", "ANALYZE",
         "PLAN", "PROBE", "SELECT", "REPORT", "EXIT",
     ]
 
@@ -384,7 +339,7 @@ def test_high_honeypot_scales_p_and_caps_veracity_at_v2(monkeypatch):
 
 
 # --- wiring: the collaborators app.run needs are actually passed -----------
-def test_main_wires_reads_engagement_and_sources(monkeypatch):
+def test_main_wires_engagement_and_sources(monkeypatch):
     seen = {}
 
     class Result:
@@ -401,7 +356,6 @@ def test_main_wires_reads_engagement_and_sources(monkeypatch):
     code = cli.main([URL, "--ref", "ENG-1", "--transport", "fake"])
     assert code == 0
     assert seen["engagement"] == "ENG-1"
-    assert callable(seen["reads"])
     assert seen["sources_transport"] is not None
     assert callable(seen["executor"])
 
@@ -448,18 +402,6 @@ def test_a_failure_after_start_panics_and_keeps_exit_1(monkeypatch):
     assert "E_PANIC" in err
 
 
-def test_a_failure_before_start_keeps_its_own_code(monkeypatch):
-    from egress.errors import E_NOT_ROOT
-
-    def boom(*a, **k):
-        raise E_NOT_ROOT("no root")
-
-    monkeypatch.setattr("egress.state.guards.ensure_runtime", boom)
-    code, out, err = _run_cli([URL])
-    assert code == 3
-    assert "E_PANIC" not in err
-
-
 def test_a_panic_lands_in_the_timeline_and_closes(monkeypatch):
     created = []
     real = cli.Machine
@@ -478,20 +420,6 @@ def test_a_panic_lands_in_the_timeline_and_closes(monkeypatch):
     assert created and created[0].panicked is True
     assert created[0].closed is True
     assert created[0].timeline[-1][0] == "PANIC"
-
-
-def test_topology_a_needs_a_real_signal_not_a_class_a_row(monkeypatch):
-    monkeypatch.setattr("egress.infer.topology_signals.a_signals", lambda batch: [])
-    data = _json([URL, "--format", "json"])
-    assert data["header"]["topology"] != "A"
-    assert "A" not in data["header"]["branches"]
-
-
-def test_topology_a_appears_with_a_real_signal(monkeypatch):
-    monkeypatch.setattr("egress.infer.topology_signals.a_signals", lambda batch: ["rfc1918"])
-    data = _json([URL, "--format", "json"])
-    assert data["header"]["topology"] == "A"
-    assert data["header"]["branches"] == ["A"]
 
 
 def test_the_flag_default_does_not_cap_confirm():
@@ -541,6 +469,5 @@ def test_jitter_accepts_a_window(monkeypatch):
             return []
 
     monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="", ca_bundle="", insecure=False: EmptyTransport())
-    monkeypatch.setattr(cli, "_reads_runner", lambda: (lambda script: ""))
     code, out, err = _run_cli([URL, "--jitter", "0-3"])
     assert code == 5

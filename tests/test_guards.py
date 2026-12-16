@@ -6,96 +6,17 @@ Runtime resolvers are stubbed healthy by conftest; reality tests override them.
 import pytest
 
 from egress import guards
-from egress.errors import (
-    E_NO_REPORT,
-    E_NO_ROUTE,
-    E_NOT_ROOT,
-    E_OBSERVE_WINDOW,
-    E_SELECT_EMPTY,
-)
+from egress.errors import E_NO_REPORT, E_SELECT_EMPTY
 from egress.state import STATES, Machine
 
 
 # --- Fix 3 [06]: INIT runtime guard (SPEC §5) ---------------------------------
-def test_runtime_guard_requires_root():
-    with pytest.raises(E_NOT_ROOT):
-        guards.ensure_runtime(is_root=False, iface="eth0", has_route=True)
-    with pytest.raises(E_NOT_ROOT):
-        Machine(is_root=False)
-
-
-def test_runtime_guard_requires_route_and_iface():
-    with pytest.raises(E_NO_ROUTE):
-        guards.ensure_runtime(is_root=True, iface="eth0", has_route=False)
-    with pytest.raises(E_NO_ROUTE):
-        guards.ensure_runtime(is_root=True, iface="", has_route=True)
-    with pytest.raises(E_NO_ROUTE):
-        Machine(has_route=False)
-
-
-def test_runtime_guard_happy_path():
-    guards.ensure_runtime(is_root=True, iface="eth0", has_route=True)
-    m = Machine(is_root=True, iface="eth0", has_route=True)
-    assert m.state == "INIT"
-
-
 # reality resolution (resolvers overridden per test, over the conftest stub)
-def test_runtime_resolves_root_from_os(monkeypatch):
-    monkeypatch.setattr(guards, "_real_root", lambda: False)
-    with pytest.raises(E_NOT_ROOT):
-        guards.ensure_runtime()  # is_root None -> resolved False
-
-
-def test_runtime_resolves_iface(monkeypatch):
-    monkeypatch.setattr(guards, "_real_iface", lambda: None)
-    with pytest.raises(E_NO_ROUTE):
-        guards.ensure_runtime(is_root=True, has_route=True)  # iface None -> None
-
-
-def test_runtime_resolves_route(monkeypatch):
-    monkeypatch.setattr(guards, "_real_default_route", lambda: False)
-    with pytest.raises(E_NO_ROUTE):
-        guards.ensure_runtime(is_root=True, iface="eth0")  # has_route None -> False
-
-
-def test_runtime_reality_happy_path():
-    guards.ensure_runtime()  # conftest stub: root/eth0/route all healthy
-    assert Machine().state == "INIT"
-
-
 # loopback-only host => E_NO_ROUTE, and the message names the iface
-def test_loopback_only_is_rejected(monkeypatch):
-    monkeypatch.setattr(guards, "_real_iface", lambda: None)  # only "lo" -> None
-    with pytest.raises(E_NO_ROUTE) as exc:
-        guards.ensure_runtime(is_root=True, has_route=True)
-    assert "iface" in str(exc.value)
-
-
-def test_no_route_message_names_iface_or_route():
-    with pytest.raises(E_NO_ROUTE) as exc:
-        guards.ensure_runtime(is_root=True, iface="eth0", has_route=False)
-    assert "iface" in str(exc.value) or "route" in str(exc.value)
-
-
 # _iface_from_parsed unit: a loopback-only resolution yields None
-def test_iface_from_parsed_skips_lo():
-    assert guards._iface_from_parsed("eth0", ["lo", "eth0"]) == "eth0"
-    assert guards._iface_from_parsed("lo", ["lo"]) is None
-    assert guards._iface_from_parsed(None, ["lo", "eth1"]) == "eth1"
-    assert guards._iface_from_parsed(None, ["lo"]) is None
-    assert guards._iface_from_parsed(None, []) is None
-
-
 # --- SPEC §6 state guards -----------------------------------------------------
-def test_probe_before_observe_window_raises():
-    m = Machine(confirm=True)
-    with pytest.raises(E_OBSERVE_WINDOW):
-        m.enter_probe()
-
-
-def test_probe_after_observe_window_ok():
+def test_probe_opens_without_a_local_read():
     m = Machine(confirm=True, budget=10)
-    m.observe_host()
     res = m.enter_probe()
     assert res["state"] == "PROBE"
     assert res["probed"] is True
@@ -132,7 +53,6 @@ def test_exit_with_report_ok():
 
 def test_budget_zero_jumps_to_select_not_abort():
     m = Machine(confirm=True, budget=0)
-    m.observe_host()
     res = m.enter_probe([{"id": "p1", "affects": ["H-1"]}])
     assert res["state"] == "SELECT"
     assert res["probed"] is False
@@ -152,7 +72,6 @@ def test_action_without_affects_is_not_scheduled():
 
 def test_machine_does_not_schedule_affectless_probe():
     m = Machine(confirm=True, budget=10)
-    m.observe_host()
     res = m.enter_probe([{"id": "p1", "affects": ["H-1"]}, {"id": "p2"}])
     assert [a["id"] for a in res["scheduled"]] == ["p1"]
 
@@ -160,12 +79,11 @@ def test_machine_does_not_schedule_affectless_probe():
 def test_clock_is_injectable():
     ticks = iter([10.0, 11.0, 12.0, 13.0])
     m = Machine(confirm=True, budget=10, clock=lambda: next(ticks))
-    m.observe_host()
     m.enter_probe()
     m.set_report({"x": 1})
     m.exit()
     stamps = [t for _, t in m.timeline]
-    assert stamps == [10.0, 11.0, 12.0]
+    assert stamps == [10.0, 11.0]
 
 
 def test_no_sleep_in_state_or_guards_source():
@@ -181,12 +99,12 @@ def test_no_sleep_in_state_or_guards_source():
 # A new mutable attribute outside this set trips the guardian test and must be named.
 EXPECTED_MACHINE_ATTRS = {
     "clock", "confirm", "force", "budget", "spent", "admitted", "syn", "all_ports", "open_ports", "packets", "state", "report", "iface",
-    "_snapshot", "closed", "observe_window", "panicked", "timeline", "requests_passive",
+    "_snapshot", "closed", "panicked", "timeline", "requests_passive",
     "requests_directed", "hosts",
 }
 # Operational keys compared against the snapshot after panic (panicked/closed are
 # intentionally True; timeline is append-only).
-_SNAPSHOT_COMPARE = {"confirm", "force", "budget", "state", "report", "observe_window"}
+_SNAPSHOT_COMPARE = {"confirm", "force", "budget", "state", "report"}
 
 
 def test_machine_attribute_set_is_known():
@@ -202,7 +120,6 @@ def test_panic_from_every_state_matches_snapshot(state):
     m = Machine(confirm=True, force=True, budget=7)
     snap = {k: m._snapshot[k] for k in _SNAPSHOT_COMPARE}
     m.state = state
-    m.observe_window = True
     m.set_report({"x": 1})
     m.confirm = False
     m.force = False
@@ -227,7 +144,6 @@ def test_panic_is_idempotent():
 
 def test_panic_timeline_is_append_only():
     m = Machine()
-    m.observe_host()
     before = list(m.timeline)
     m.panic()
     assert m.timeline[: len(before)] == before  # nothing removed/rewritten

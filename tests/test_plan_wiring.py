@@ -12,8 +12,7 @@ HONEY = SimpleNamespace(level="low")
 
 def _machine(**overrides):
     machine = Machine(
-        confirm=True, budget=10, is_root=True, iface="eth0", has_route=True
-    )
+        confirm=True, budget=10, iface="eth0")
     machine.profile = "onprem_ngfw"
     for key, value in overrides.items():
         setattr(machine, key, value)
@@ -119,24 +118,6 @@ def test_affects_follows_the_port_role():
 
 def test_affects_without_a_match_is_empty():
     assert app._affects({"port": 5432}, [{"id": "a", "role": "web"}], ["a"]) == []
-
-
-def test_observe_records_listening_ports(monkeypatch):
-    from egress.collect.reads.types import ReadBatch, ReadEntry, Socket
-
-    socks = (
-        Socket("tcp", "0.0.0.0", 22, "0.0.0.0", 0, "0A"),
-        Socket("tcp", "0.0.0.0", 9999, "0.0.0.0", 0, "01"),
-    )
-    batch = ReadBatch((
-        ReadEntry("id", True, False, "", None),
-        ReadEntry("sockets", True, False, "", socks),
-    ))
-    monkeypatch.setattr(app.reads_mod, "run", lambda *a, **k: batch)
-    machine = _machine()
-    machine.is_root = True
-    app._observe(object(), machine)
-    assert machine.open_ports == (22,)
 
 
 def test_a_port_still_moves_a_host_row():

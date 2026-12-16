@@ -6,13 +6,6 @@ import pytest
 from egress.analyze import extract
 from egress import pipeline
 from egress.app import _observation
-from egress.collect.reads.parsers import (
-    parse_mounts,
-    parse_neigh,
-    parse_resolv,
-    parse_routes,
-    parse_sockets,
-)
 from egress.collect.recon import visitor
 from egress.collect.transport import Response
 from egress.model.veracity import compute_veracity
@@ -56,36 +49,6 @@ def test_absolute_value_is_not_rewritten():
     finding = extract.Finding("api_base", "https://api.dmz.example/v1", "https://dmz.example/")
     command = raw_hypotheses([finding], "10.0.0.1", platform="posix")[0]["command"]
     assert "https://api.dmz.example/v1" in command
-
-# --- X3-X6: parsers ---------------------------------------------------------
-def test_routes_without_header_keep_the_first_route():
-    text = (
-        "eth0\t00000000\t0100A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
-        "eth1\t0000A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n"
-    )
-    routes = parse_routes(text)
-    assert len(routes) == 2
-    assert routes[0].iface == "eth0"
-    assert routes[1].mask == "255.255.255.0"
-
-
-def test_out_of_range_octets_are_rejected():
-    with pytest.raises(ValueError):
-        parse_neigh("999.300.1.1 0x1 0x2 aa:bb:cc:dd:ee:ff * eth0\n")
-
-
-def test_uppercase_zero_mac_is_skipped():
-    text = (
-        "10.0.0.1 0x1 0x2 AA:BB:CC:DD:EE:FF * eth0\n"
-        "10.0.0.2 0x1 0x2 00:00:00:00:00:00 * eth0\n"
-    )
-    assert [neighbour.ip for neighbour in parse_neigh(text)] == ["10.0.0.1"]
-
-
-def test_bind_style_port_is_stripped():
-    conf = parse_resolv("nameserver 10.0.0.1#53\nsearch corp.local\n")
-    assert conf.nameservers == ("10.0.0.1",)
-
 
 # --- X7-X10: extraction -----------------------------------------------------
 def test_long_values_are_capped():
@@ -190,29 +153,6 @@ def test_same_finding_on_two_pages_is_one_row():
     first = extract.Finding("disallowed_path", "/admin", "https://a/")
     second = extract.Finding("disallowed_path", "/admin", "https://b/")
     assert pipeline._dedupe([first, second]) == [first]
-
-def test_ipv6_socket_address_is_compressed():
-    text = (
-        "##tcp6\n"
-        " 0: 00000000000000000000000001000000:0050 "
-        "00000000000000000000000000000000:0000 0A\n"
-    )
-    assert parse_sockets(text)[0].local == "::1"
-
-
-def test_odd_address_length_raises():
-    with pytest.raises(ValueError):
-        parse_routes("eth0 dead 00000000 0003 0 0 0 00000000 0 0 0\n")
-
-
-def test_domain_directive_is_a_search_list():
-    conf = parse_resolv("domain corp.example\nnameserver 10.0.0.1\n")
-    assert "corp.example" in conf.search
-
-
-def test_mount_escapes_are_decoded():
-    mounts = parse_mounts("/dev/sda1 /mnt/my\\040disk ext4 rw 0 0\n")
-    assert mounts[0].path == "/mnt/my disk"
 
 def test_absolute_and_relative_same_path_are_one_row():
     text = '<a href="/admin">x</a><loc>https://dmz.example/admin</loc>'

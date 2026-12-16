@@ -12,9 +12,6 @@ import egress.doctor as doctor
 TARGET = "https://dmz.example"
 
 ROWS = {
-    "_check_root": "without root: no full OBSERVE_HOST, no SO_BINDTODEVICE and no UDP",
-    "_check_iface": "without iface: no CLASSIFY by second interface and no forced route",
-    "_check_route": "without default route: no egress, RESOLVE stays passive",
     "_check_gau": "recon_ext degraded to DNS and Wayback",
     "_check_waybackurls": "recon_ext degraded to gau and DNS",
     "_check_curl_cffi": "without curl_cffi: no browser TLS or HTTP/2, the stdlib client leaves a Python fingerprint",
@@ -56,16 +53,8 @@ def test_one_line_per_check(all_ok):
 
 
 # --- acceptance 2: no root is essential --------------------------------------
-def test_missing_root_exits_2_and_marks_the_line(all_ok, monkeypatch):
-    monkeypatch.setattr(doctor, "_check_root", lambda target=None: (False, "euid 1000"))
-    code, out = _run()
-    assert code == doctor.EXIT_MISSING
-    assert "MISSING root:" in out
-    assert "! root:" in out
-
-
 def test_essential_beats_degraded(all_ok, monkeypatch):
-    monkeypatch.setattr(doctor, "_check_root", lambda target=None: (False, "x"))
+    monkeypatch.setattr(doctor, "_check_artifacts", lambda target=None: (False, "x"))
     monkeypatch.setattr(doctor, "_check_gau", lambda target=None: (False, "x"))
     code, _ = _run()
     assert code == doctor.EXIT_MISSING
@@ -74,7 +63,7 @@ def test_essential_beats_degraded(all_ok, monkeypatch):
 def test_essential_and_degraded_flags():
     checks = doctor._checks(None)
     essential = {c.name for c in checks if c.essential}
-    assert essential == {"root", "iface", "route", "artifacts", "dns", "curl_cffi", "cryptography"}
+    assert essential == {"artifacts", "dns", "curl_cffi", "cryptography"}
 
 
 # --- acceptance 3/4: binaries degrade ---------------------------------------
@@ -123,40 +112,6 @@ def test_binary_missing(monkeypatch):
     monkeypatch.setattr(doctor.shutil, "which", lambda n, path=None: None)
     ok, detail = doctor._check_gau()
     assert not ok and "PATH" in detail
-
-
-def test_iface_present(monkeypatch):
-    monkeypatch.setattr(doctor.socket, "if_nameindex", lambda: [(1, "eth0")])
-    ok, detail = doctor._check_iface()
-    assert ok and "eth0" in detail
-
-
-def test_iface_missing(monkeypatch):
-    monkeypatch.setattr(doctor.socket, "if_nameindex", lambda: [])
-    ok, _ = doctor._check_iface()
-    assert not ok
-
-
-def test_route_present(monkeypatch, tmp_path):
-    path = tmp_path / "route"
-    path.write_text("Iface\tDest\tGw\neth0\t00000000\t0102A8C0\n", encoding="ascii")
-    monkeypatch.setattr(doctor, "_ROUTE_PATH", str(path))
-    ok, detail = doctor._check_route()
-    assert ok and "eth0" in detail
-
-
-def test_route_missing(monkeypatch, tmp_path):
-    path = tmp_path / "route"
-    path.write_text("Iface\tDest\tGw\neth0\t0001A8C0\t00000000\n", encoding="ascii")
-    monkeypatch.setattr(doctor, "_ROUTE_PATH", str(path))
-    ok, detail = doctor._check_route()
-    assert not ok and "no default route" in detail
-
-
-def test_root_without_euid(monkeypatch):
-    monkeypatch.delattr(doctor.os, "geteuid", raising=False)
-    ok, detail = doctor._check_root()
-    assert ok and "not enforced" in detail
 
 
 def test_artifacts_ok(monkeypatch, tmp_path):
@@ -211,32 +166,6 @@ def test_dns_failure(monkeypatch):
 def test_dns_skipped_without_target():
     ok, detail = doctor._check_dns(None)
     assert ok and "skipped" in detail
-def test_iface_names_the_usable_interface(monkeypatch):
-    import socket
-
-    from egress import doctor, guards
-
-    monkeypatch.setattr(
-        socket, "if_nameindex", lambda: [(index, f"eth{index}") for index in range(8)]
-    )
-    monkeypatch.setattr(guards, "_real_iface", lambda: "eth0")
-    ok, detail = doctor._check_iface()
-    assert ok
-    assert detail.startswith("eth0")
-
-
-def test_only_loopback_is_missing(monkeypatch):
-    import socket
-
-    from egress import doctor, guards
-
-    monkeypatch.setattr(socket, "if_nameindex", lambda: [(1, "lo")])
-    monkeypatch.setattr(guards, "_real_iface", lambda: None)
-    ok, detail = doctor._check_iface()
-    assert ok is False
-    assert "loopback" in detail
-
-
 def test_artifacts_dir_is_not_created(monkeypatch, tmp_path):
     from egress import doctor
 

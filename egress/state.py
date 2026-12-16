@@ -1,7 +1,7 @@
 """State machine (SPEC §6).
 
-INIT -> RECON_EXT -> RESOLVE -> CLASSIFY -> OBSERVE_HOST -> ANALYZE -> PLAN ->
-PROBE -> SELECT -> REPORT -> EXIT
+INIT -> RECON_EXT -> RESOLVE -> CLASSIFY -> ANALYZE -> PLAN -> PROBE -> SELECT ->
+REPORT -> EXIT
 
 Report-only by default; --confirm enables PROBE. Budget 0 at PROBE jumps to SELECT
 (it does not abort). panic() from any state reverts and closes. The clock is
@@ -19,16 +19,16 @@ _SURVIVES_PANIC = frozenset({
 })
 
 STATES = [
-    "INIT", "RECON_EXT", "RESOLVE", "CLASSIFY", "OBSERVE_HOST", "ANALYZE",
+    "INIT", "RECON_EXT", "RESOLVE", "CLASSIFY", "ANALYZE",
     "PLAN", "PROBE", "SELECT", "REPORT", "EXIT",
 ]
 
 
 class Machine:
     def __init__(self, *, confirm=False, force=False, budget=10, clock=None,
-                 is_root=None, iface=None, has_route=None, syn=False, all_ports=False):
-        # None resolves from reality (SPEC §5); tests stub the resolvers.
-        self.iface = guards.ensure_runtime(is_root, iface, has_route)  # E_NOT_ROOT / E_NO_ROUTE
+                 iface="", syn=False, all_ports=False):
+        # No local read: the auditor runs from outside and never touches this host.
+        self.iface = iface or ""
         self.clock = clock if clock is not None else time.time
         self.confirm = confirm
         self.force = force
@@ -44,7 +44,6 @@ class Machine:
         self.hosts = set()
         self.state = "INIT"
         self.report = None
-        self.observe_window = False
         self.closed = False
         self.panicked = False
         self.timeline = []
@@ -58,12 +57,7 @@ class Machine:
         self.state = state
         self.timeline.append((state, self.clock()))
 
-    def observe_host(self) -> None:
-        self._go("OBSERVE_HOST")
-        self.observe_window = True  # opens the guard for PROBE
-
     def enter_probe(self, actions=()):  # noqa: B008 - default empty is fine
-        guards.ensure_observe_window(self.observe_window)  # E_OBSERVE_WINDOW
         scheduled = guards.schedule_probes(list(actions))  # affects rule (SPEC §4)
         if not self.confirm or self.budget <= 0:
             # report-only, or no budget: jump to SELECT, never abort

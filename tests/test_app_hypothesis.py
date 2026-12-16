@@ -56,8 +56,7 @@ def test_duplicate_ids_are_made_unique_and_a_confirmation_reorders(monkeypatch):
         lambda entries, *a, **k: ([SimpleNamespace(port=entries[0].port, status="open")], None),
     )
     machine = Machine(
-        confirm=True, budget=30, is_root=True, iface="eth0", has_route=True
-    )
+        confirm=True, budget=30, iface="eth0")
     result = app.run(
         "https://dmz.example/", machine=machine, transport=_stub, fmt="json", color=False
     )

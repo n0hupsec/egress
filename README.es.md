@@ -7,18 +7,14 @@ borde del DMZ. Lee lo que el borde expone, lo convierte en hipótesis falsables
 sobre lo que hay detrás, y escribe dos listas ordenadas: lo que sostiene la
 evidencia y lo que sigue siendo una suposición. Aconseja; nunca explota.
 
-Estado: implementación de referencia, 895 tests, CI en Linux y Windows (plataforma objetivo Linux, SPEC §2), 62
-comprobaciones de invariantes en `verify.ps1`.
+Estado: implementación de referencia. CI en Linux y Windows; la plataforma objetivo es Linux (SPEC §2).
 
 ## Dónde se ejecuta
 
-En un jump box **dentro del perímetro, a un salto del borde del DMZ**, como root.
+Desde cualquier sitio que resuelva el objetivo: normalmente internet, una URL, sin credenciales.
 
-Esa posición es el producto. La herramienta necesita ver el borde desde dentro y
-necesita lecturas locales que exigen root: la tabla ARP, los sockets a la
-escucha y la tabla de rutas. Desde internet se obtiene la misma página pero se
-pierde el contexto de vecino y de ruta que convierte un hallazgo en hipótesis.
-Se exige root (`E_NOT_ROOT`), igual que una ruta por defecto (`E_NO_ROUTE`).
+Esa posición es el producto. La herramienta solo ve el borde, así que toda hipótesis sale de lo que el borde publica. No exige root y no hace ninguna lectura local, de modo que la red del propio auditor nunca puede confundirse con la del objetivo.
+
 
 No necesita sensor, ni agente, ni cuenta en la nube, ni credenciales.
 
@@ -26,7 +22,7 @@ No necesita sensor, ni agente, ni cuenta en la nube, ni credenciales.
 
 - No explota y no intenta autenticarse.
 - No explota el XSS; la comprobación estática se queda en «indicado».
-- No captura tráfico; cada lectura es una petición que hizo o un fichero local.
+- No captura tráfico ni lee el host; cada lectura es una petición que hizo.
 - No afirma alcanzabilidad que no haya observado. Todo lo no probado va a
   CANDIDATAS con su motivo.
 
@@ -212,12 +208,12 @@ una medición. Viven en `egress/data/opsec.yaml` y están para editarlas por enc
 | 0 | Informe emitido |
 | 1 | Fallo no clasificado |
 | 2 | Error de uso |
-| 3 | Sin root |
-| 4 | Sin ruta por defecto utilizable |
+| 3 | Retirado: root no es necesario |
+| 4 | Retirado: no se necesita ruta local |
 | 5 | Nada viable en SELECT y sin `--force` |
 | 6 | EXIT sin informe |
 | 7 | Fallo de partición |
-| 8 | PROBE antes de la ventana de observación |
+| 8 | Retirado: no hay ventana de observación |
 
 ## Arquitectura
 
@@ -231,15 +227,6 @@ una medición. Viven en `egress/data/opsec.yaml` y están para editarlas por enc
 | `plan/` | Puertos, apuestas, orden, presupuesto, validación |
 | `report/` | Partición, cabecera, render |
 | `app.py`, `pipeline.py`, `state.py` | Orquestación, etapas, máquina de estados |
-
-## Tests
-
-    py -3 -m pytest -q      # Windows
-    python3 -m pytest -q    # Linux
-
-895 tests, uno saltado. `verify.ps1` ejecuta 62 invariantes estructurales, incluido el
-hash congelado de la SPEC. La CI corre la suite completa en Linux y Windows con Python
-3.11, 3.12 y 3.13, en cada push y en cada pull request.
 
 ## Límites conocidos
 

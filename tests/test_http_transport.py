@@ -83,7 +83,7 @@ def test_real_transport_binds_the_interface():
     assert app.load_transport("real", iface="eth0", impersonate="none").iface == "eth0"
 
 def test_machine_keeps_the_resolved_interface():
-    machine = Machine(is_root=True, iface="eth0", has_route=True)
+    machine = Machine(iface="eth0")
     assert machine.iface == "eth0"
 
 

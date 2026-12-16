@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.11
 frozen: 2026-12-16
-hash: a67a3bc3c9dd2eb1606b9bb692c65984b0830043eedbb84466ad6c0e0eeb895d
+hash: bc8a5f015c9802ab9a1385b84051b6e55976889612ab49a521f755b65d3cc442
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -30,41 +30,40 @@ range sweeps. No full nuclei. No brute force.
   discover.
 
 ## §5 Runtime
-Root on the auditor machine (E_NOT_ROOT at INIT). Target: the host resolved from the URL.
-SO_BINDTODEVICE with interface and route verification (E_NO_ROUTE). Artefacts in a 0750
-directory.
+No root and no local route are required, and no stage reads the auditor host.
+Target: the host resolved from the URL. Artefacts in a 0750 directory.
 
-The auditor runs on a jump box inside the perimeter, one hop from the DMZ edge, not on the
-internet. That position is the product: it needs to see the edge from the inside and it
-needs local reads that require root (ARP table, listening sockets, routing table). From
-outside you get the same page and lose the neighbour and route context that turns a
-finding into a hypothesis. No sensor, no agent, no credentials.
+The auditor runs from outside the DMZ, normally from the internet, on any host that
+resolves the target: one URL and nothing else. That position is the product: the edge is
+the only thing it sees, so every hypothesis comes from what the edge itself publishes.
+Nothing about the auditor's own network can become evidence. No sensor, no agent, no
+credentials.
 
 ## §5.x Exit code mapping
 | class                | exit | meaning                                      |
 | (none)               | 0    | success; only if a report was emitted, or with --help |
 | E_GENERIC / no row   | 1    | unclassified error                           |
 | (usage)              | 2    | usage: argparse, URL scheme, --format        |
-| E_NOT_ROOT           | 3    | INIT without root                            |
-| E_NO_ROUTE           | 4    | INIT without a usable iface or default route |
+| E_NOT_ROOT           | 3    | retired: root is never required              |
+| E_NO_ROUTE           | 4    | retired: no local route is ever needed       |
 | E_SELECT_EMPTY       | 5    | SELECT without viable items and without --force |
 | E_NO_REPORT          | 6    | EXIT without a report                        |
 | E_PARTITION          | 7    | invalid partition                            |
-| E_OBSERVE_WINDOW     | 8    | broken invariant: PROBE before OBSERVE_HOST  |
+| E_OBSERVE_WINDOW     | 8    | retired: there is no observe window          |
 | (reserved)           | 9-63 | future                                       |
 | (reserved)           | 64+  | local extension by the auditor               |
 Rules: codes are stable, never renumbered or reused; 0 requires a report except with
 --help; 2 belongs to argparse and is not intercepted, so a script can tell usage from
 environment; the report goes to stdout and only the report, the error to stderr in one
-line, without tracebacks; adding a subclass forces adding its row; E_OBSERVE_WINDOW goes
-to 8 because it is a wiring fault.
+line, without tracebacks; adding a subclass forces adding its row; the retired codes 3, 4 and 8
+are neither reused nor renumbered.
 
 ## §6 State machine
-INIT -> RECON_EXT -> RESOLVE -> CLASSIFY -> OBSERVE_HOST -> ANALYZE -> PLAN -> PROBE ->
-SELECT -> REPORT -> EXIT
-Guards: PROBE before the guard => E_OBSERVE_WINDOW. SELECT with zero viable items and no
---force => E_SELECT_EMPTY. EXIT without a report => E_NO_REPORT. panic() from any state
-reverts and closes. Report-only by default; --confirm enables PROBE.
+INIT -> RECON_EXT -> RESOLVE -> CLASSIFY -> ANALYZE -> PLAN -> PROBE -> SELECT ->
+REPORT -> EXIT
+Guards: SELECT with zero viable items and no --force => E_SELECT_EMPTY. EXIT without a
+report => E_NO_REPORT. panic() from any state reverts and closes. Report-only by
+default; --confirm enables PROBE. No stage reads the auditor host.
 
 ## §7 RECON_EXT (0-2 packets)
 Zero packets: crt.sh API, DNS (A/AAAA/CNAME/MX/TXT/NS/SOA), ASN, WHOIS, Wayback/CDX, gau,
@@ -119,15 +118,15 @@ with evidence per signal. Edge only => it is declared and the search for the ori
 becomes its own set of hypotheses.
 
 ## §11 CLASSIFY
-A requires >=1 decisive signal (RFC1918 route beyond the local subnet, or a second
-interface with a private address). B requires >=4 B signals and zero A signals. The rest:
-unknown, which emits both deliverables in separate branches, never mixed. Re-evaluation
-at the end of OBSERVE_HOST; a contradiction drops to unknown.
+A requires >=1 decisive signal from what the target itself published: an RFC1918 literal
+or a private-suffix name in a response, or a certificate SAN on the address. B requires >=4 B signals and zero A signals. The rest: unknown, which emits both
+deliverables in separate branches, never mixed. An internet run has no local route to
+offer, so unknown is its normal verdict and not a failure. Re-evaluation at the end of
+OBSERVE_HOST; a contradiction drops to unknown.
 
-## §12 OBSERVE_HOST
-One batched invocation, delimiters + base64. Routes, interfaces, neigh, sockets,
-resolv.conf, search domains, mounts, rDNS of internal neighbours. Initial `id`;
-degradation by permissions.
+## §12 OBSERVE_HOST (retired)
+Retired. The auditor never reads its own host, so there is no batch, no neighbour and
+no A signal derived from it. The number is kept so the sections after it do not move.
 
 ## §13 Port list by role
 `data/ports_by_role.yaml`, curated, dated, versioned. The role selects, interest orders.
@@ -230,7 +229,7 @@ The command goes in a four-space code block, preceded by a blank line and with a
 prefix; the consumer strips it when copying.
 ## §25 Non-functional
 Unit tests over captured fixtures, without network. Opt-in integration. THIRD-PARTY.md with
-binaries and licences. doctor verifies binaries, interface and degradation matrix. httpx
+binaries and licences. doctor verifies binaries, declared dependencies and the degradation matrix. httpx
 is named in the design and unused in v1. GPL-3.0-or-later. No unjustified Python
 dependencies.
 

@@ -17,14 +17,12 @@ visitor; the last two are the only ones that stand out, and they exist only with
 
 ## Where you run it
 
-On a jump box **inside the perimeter, one hop from the DMZ edge and outside the DMZ itself**, as root.
+From anywhere that resolves the target: normally the internet, one URL, no credentials.
 
-That position is the whole point. The tool needs to see the edge from the
-inside and it needs local reads that require root: the ARP table, listening
-sockets and the routing table. From the public internet you get the same page
-but you lose the neighbour and route context that turns a finding into a
-hypothesis. Root is enforced (`E_NOT_ROOT`), as is a default route
-(`E_NO_ROUTE`).
+That position is the point. The tool only ever sees the edge, so every hypothesis
+comes from what the edge itself publishes. No root is required and no local read
+happens, which also means your own network can never be mistaken for the
+target.
 
 It does not need a sensor, an agent, a cloud account or credentials.
 
@@ -32,7 +30,7 @@ It does not need a sensor, an agent, a cloud account or credentials.
 
 - No exploitation and no authentication attempts.
 - No exploitation of XSS; the static check stops at "indicated".
-- No packet capture; every reading is a request it made or a local file.
+- No packet capture and no local read; every reading is a request it made.
 - No claim of reachability it did not observe. Everything unproven goes to
   CANDIDATES with the reason.
 
@@ -227,12 +225,12 @@ engagement.
 | 0 | Report produced |
 | 1 | Unclassified failure |
 | 2 | Usage error |
-| 3 | Not root |
-| 4 | No usable default route |
+| 3 | Retired: root is never required |
+| 4 | Retired: no local route is needed |
 | 5 | Nothing viable at SELECT and no `--force` |
 | 6 | EXIT reached without a report |
 | 7 | Partition failure |
-| 8 | PROBE before the observe window |
+| 8 | Retired: there is no observe window |
 
 ## Architecture
 

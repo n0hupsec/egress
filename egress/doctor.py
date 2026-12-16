@@ -1,9 +1,9 @@
 """Doctor: runtime prerequisites and degradation matrix (SPEC §5, §25; ticket 07c).
 
-Checks root, usable interface, default route, gau, waybackurls, curl_cffi,
-cryptography, the artifact directory permissions and DNS resolution of the
-target. One line per check, no colour off a TTY, no network beyond the DNS
-resolution itself.
+Checks gau, waybackurls, curl_cffi, cryptography, the artifact directory
+permissions and DNS resolution of the target. One line per check, no colour
+off a TTY, no network beyond the DNS resolution itself. Nothing here inspects
+the auditor host: the tool never reads it.
 
 Exit: 0 everything present, 1 something degrading is missing, 2 something
 essential is missing.
@@ -27,7 +27,6 @@ RESET = "\x1b[0m"
 
 ARTIFACTS_ENV = "EGRESS_ARTIFACTS"
 ARTIFACTS_DEFAULT = "artifacts"
-_ROUTE_PATH = "/proc/net/route"
 
 
 class Check(NamedTuple):
@@ -35,45 +34,6 @@ class Check(NamedTuple):
     essential: bool
     run: object
     loss: str
-
-
-def _check_root(target=None):
-    if not hasattr(os, "geteuid"):
-        return True, "no euid on this platform, root not enforced"
-    euid = os.geteuid()
-    if euid == 0:
-        return True, f"euid {euid}"
-    return False, f"euid {euid}, run as root"
-
-
-def _check_iface(target=None):
-    try:
-        names = [name for _, name in socket.if_nameindex()]
-    except OSError as exc:
-        return False, f"cannot list interfaces: {exc}"
-    if not names:
-        return False, "no interface"
-    from egress import guards
-
-    usable = guards._real_iface()
-    if not usable:
-        return False, f"only loopback among {len(names)} interfaces"
-    return True, f"{usable} of {len(names)} interfaces"
-
-
-def _check_route(target=None):
-    if not os.path.exists(_ROUTE_PATH):
-        return True, f"no {_ROUTE_PATH}, route not checked"
-    try:
-        with open(_ROUTE_PATH, encoding="ascii") as handle:
-            rows = handle.read().splitlines()[1:]
-    except OSError as exc:
-        return False, f"cannot read {_ROUTE_PATH}: {exc}"
-    for row in rows:
-        cols = row.split()
-        if len(cols) > 1 and cols[1] == "00000000":
-            return True, f"default via {cols[0]}"
-    return False, "no default route"
 
 
 def _version(name):
@@ -169,12 +129,6 @@ def _check_dns(target=None):
 def _checks(target=None):
     """Built per call so tests can patch the individual checks."""
     return [
-        Check("root", True, _check_root,
-              "without root: no full OBSERVE_HOST, no SO_BINDTODEVICE and no UDP"),
-        Check("iface", True, _check_iface,
-              "without iface: no CLASSIFY by second interface and no forced route"),
-        Check("route", True, _check_route,
-              "without default route: no egress, RESOLVE stays passive"),
         Check("gau", False, _check_gau, "recon_ext degraded to DNS and Wayback"),
         Check("waybackurls", False, _check_waybackurls,
               "recon_ext degraded to gau and DNS"),

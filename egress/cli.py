@@ -6,7 +6,6 @@ stable §5.x exit code. argparse owns usage errors (exit 2) and --help (exit 0).
 """
 import argparse
 import json
-import os
 import subprocess
 import sys
 
@@ -40,11 +39,6 @@ def _shell(argv):
     return done.stdout or ""
 
 
-def _reads_runner():
-    """The OBSERVE_HOST batch goes through sh (SPEC 12)."""
-    return lambda script: _shell(["sh", "-c", script])
-
-
 def _tool_runner():
     """gau and waybackurls are invoked by CLI, never bundled (SPEC 25)."""
     return lambda name, domain: _shell([name, domain])
@@ -64,15 +58,6 @@ def _budget(value):
     if number < 0:
         raise argparse.ArgumentTypeError("budget must be zero or more")
     return number
-
-
-def _root_flag():
-    """is_root argument for Machine (SPEC ?5).
-
-    Root is a POSIX notion: without os.geteuid (Windows) the INIT guard cannot
-    decide, so it is skipped there. Elsewhere None keeps reality in charge.
-    """
-    return None if hasattr(os, "geteuid") else True
 
 
 def _jitter(text):
@@ -194,7 +179,6 @@ def main(argv=None):
             confirm=args.confirm,
             force=args.force,
             budget=10 if args.budget is None else args.budget,
-            is_root=_root_flag(),
             syn=args.syn,
             all_ports=args.all,
         )
@@ -232,7 +216,6 @@ def main(argv=None):
             color=args.color,
             brief=args.brief,
             engagement=args.ref,
-            reads=_reads_runner(),
             sources_transport=transport if args.sources else None,
             executor=_tool_runner() if args.sources else None,
             noise=args.noise,
