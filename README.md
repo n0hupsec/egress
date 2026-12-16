@@ -169,32 +169,33 @@ Every request identifies itself as a browser, not as the tool: a Chrome
 User-Agent, its `Accept`, `Accept-Language` and `Sec-Fetch-*` headers, and a
 ClientHello that offers `h2`. The default client is `curl_cffi`, and its profile
 carries the whole identity as one set: User-Agent, header order, client hints and
-handshake. The default profile is `chrome110`, which is Windows: in a DMZ the
-platform that stands out is the one that is not there, and an office fleet is
-Windows.
+handshake. The default is the newest Chrome profile the installed `curl_cffi`
+carries, which is Windows: in a DMZ the platform that stands out is the one that is
+not there, and an office fleet is Windows.
 
-The string and the client hints are rebuilt on top of that handshake instead of
-trusting the ones the profile carries: Windows Chrome 159, the current stable, with
-the `Sec-CH-UA` brand list Chromium derives from that major. `Sec-CH-UA-Platform`
-says `"Windows"` and the mobile hint says `?0`, so nothing contradicts the string.
-`Accept-Language` is `en-US,en;q=0.9`. The handshake is still `chrome110`'s and the
-header names the profile, so the gap is on the record: a version behind the string
-is ordinary in a managed estate, a string that disagrees with its own hints is not.
-`--user-agent` replaces the string and the hints follow it; `--impersonate chrome`
-takes the newest profile, which imitates macOS, when the platform matters less than
-the build. `--impersonate none` switches to the stdlib client, which sends the same
-string and leaves Python's TLS fingerprint behind.
+The string and the client hints are derived from that profile rather than copied
+out of it: its major, its Windows build, the `Sec-CH-UA` brand list Chromium
+computes for that major, and the nine hints a Windows Chrome sends, in its order.
+`Sec-CH-UA-Platform` says `"Windows"`, the arch is `x86`, the bitness `64` and the
+platform version is a Windows 11 one, so nothing contradicts the string.
+`Accept-Language` is `en-US,en;q=0.9`. Chrome's TLS and HTTP/2 handshake has been
+identical since 152, so the profile only has to be a Chrome one and the version
+travels where it is read: a server can tell 152 from 159 by the strings alone, not
+by the handshake. When `--user-agent` moves the string away from the profile, the
+header says so. `--impersonate` takes any profile the build ships; `none` switches
+to the stdlib client and leaves Python's TLS fingerprint behind.
 
-The fake brand is computed from the major, not typed, so bumping the version keeps
-the string and the hints in step. When the installed `curl_cffi` no longer ships
-`chrome110`, the transport falls back to `chrome` and the header records it.
+The fake brand and its order are computed from the major, not typed, so a version
+bump cannot leave behind a brand list no real Chrome sends. When the installed
+`curl_cffi` ships no Chrome profile at all, the transport falls back to `chrome`
+and the header records it.
 
 | Flag | Effect |
 | --- | --- |
 | `--user-agent TEXT` | the User-Agent sent; a `Mozilla/` value keeps the browser header set, anything else sends the plain auditor headers |
 | `--referer URL` | a Referer on every request |
 | `--jitter WINDOW` | a random point in a window before each request: `S` means zero to `S`, `A-B` is an explicit window, `0` turns it off. On by default at 0.15-0.75 s directed and 0.02-0.15 s between assets |
-| `--impersonate BROWSER` | the curl_cffi profile for the handshake and HTTP/2; `chrome110` (Windows) by default, `chrome` for the current macOS identity, `none` forces the stdlib client |
+| `--impersonate BROWSER` | the curl_cffi profile for the handshake and HTTP/2; the newest Chrome one by default, `none` forces the stdlib client |
 | `--ca-bundle PATH` | a PEM file with the CA that signs the targets, for internal PKI |
 | `--insecure` | no certificate verification; the header says so |
 
@@ -277,5 +278,6 @@ engagement.
 - The handshake is Chrome's only while `curl_cffi` is the client. On the stdlib fallback
   (`--impersonate none`, or running from the tree without installing) a JA3 fingerprint is
   Python's, whatever the User-Agent says.
-- The User-Agent says the current Chrome; the handshake is `chrome110`'s, so a JA3
-  database keyed to versions reads the older build.
+- The version is the profile's, not the latest Chrome: the handshake has not moved
+  since 152, so a version-keyed JA3 database reads the profile's major. Forcing
+  `--user-agent` newer only widens that gap.

@@ -113,20 +113,22 @@ def resolve_profile(profile):
     known = _supported_profiles()
     if known is None:
         return profile, ""
-    if profile and profile in known:
-        return profile, ""
+    # "" and the "chrome" alias both mean the newest profile, so neither is news.
+    wanted = "" if profile == FALLBACK_PROFILE else profile
+    if wanted and wanted in known:
+        return wanted, ""
     highest = _highest(known)
     if highest:
-        note = f"{profile} unknown to this curl_cffi, used {highest}" if profile else ""
+        note = f"{wanted} unknown to this curl_cffi, used {highest}" if wanted else ""
         return highest, note
-    note = f"{profile} unknown to this curl_cffi, used {FALLBACK_PROFILE}" if profile else ""
+    note = f"{wanted} unknown to this curl_cffi, used {FALLBACK_PROFILE}" if wanted else ""
     return FALLBACK_PROFILE, note
 
 
 class ImpersonatedTransport:
     """Same interface as HttpTransport, with a browser's wire signature."""
 
-    def __init__(self, profile="chrome", timeout=10.0, user_agent="", referer="",
+    def __init__(self, profile="", timeout=10.0, user_agent="", referer="",
                  proxy="", iface="", language="", tls_probe=True, ca_bundle="",
                  insecure=False):
         try:

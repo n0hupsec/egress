@@ -158,31 +158,31 @@ Cada petición se identifica como un navegador, no como la herramienta: un User-
 Chrome, sus cabeceras `Accept`, `Accept-Language` y `Sec-Fetch-*`, y un ClientHello que
 ofrece `h2`. El cliente por defecto es `curl_cffi`, y su perfil lleva la identidad completa
 como un conjunto: User-Agent, orden de cabeceras, client hints y handshake. El perfil por
-defecto es `chrome110`, que es Windows: en una DMZ la plataforma que canta es la que no
-está, y un parque de oficina es Windows.
+defecto es el Chrome más nuevo que traiga el `curl_cffi` instalado, que es Windows: en una
+DMZ la plataforma que canta es la que no está, y un parque de oficina es Windows.
 
-La cadena y las client hints se reconstruyen encima de ese handshake en vez de fiarse de
-las que trae el perfil: Chrome 159 en Windows, el estable actual, con la lista de marcas
-`Sec-CH-UA` que Chromium deriva de ese mayor. `Sec-CH-UA-Platform` dice `"Windows"` y la
-pista de móvil dice `?0`, así que nada contradice la cadena. `Accept-Language` es
-`en-US,en;q=0.9`. El handshake sigue siendo el de `chrome110` y la cabecera nombra el
-perfil, así que la diferencia queda registrada: una versión por detrás de la cadena es
-normal en un parque gestionado, una cadena que se contradice con sus pistas no.
-`--user-agent` sustituye la cadena y las pistas la siguen; `--impersonate chrome` toma el
-perfil más nuevo, que imita macOS, cuando importa menos la plataforma que la versión.
-`--impersonate none` cambia al cliente stdlib, que manda la misma cadena y deja la huella
-TLS de Python.
+La cadena y las client hints se derivan de ese perfil en vez de copiarse de él: su mayor,
+su build de Windows, la lista de marcas `Sec-CH-UA` que Chromium calcula para ese mayor y
+las nueve pistas que manda un Chrome en Windows, en su orden. `Sec-CH-UA-Platform` dice
+`"Windows"`, la arquitectura `x86`, la bitness `64` y la versión de plataforma es de
+Windows 11, así que nada contradice la cadena. `Accept-Language` es `en-US,en;q=0.9`. El
+handshake TLS y HTTP/2 de Chrome es idéntico desde la 152, así que el perfil solo tiene que
+ser de Chrome y la versión viaja donde se lee: un servidor distingue la 152 de la 159 por
+las cadenas, no por el handshake. Si `--user-agent` separa la cadena del perfil, la cabecera
+lo dice. `--impersonate` acepta cualquier perfil que traiga el build; `none` cambia al
+cliente stdlib y deja la huella TLS de Python.
 
-La marca falsa se calcula desde el mayor, no se escribe, así que subir la versión mantiene
-cadena y pistas a la par. Cuando el `curl_cffi` instalado ya no trae `chrome110`, el
-transporte cae a `chrome` y la cabecera lo registra.
+La marca falsa y su orden se calculan desde el mayor, no se escriben, así que subir la
+versión no puede dejar una lista de marcas que ningún Chrome real manda. Cuando el
+`curl_cffi` instalado no trae ningún perfil de Chrome, el transporte cae a `chrome` y la
+cabecera lo registra.
 
 | Banderas | Efecto |
 | --- | --- |
 | `--user-agent TEXT` | el User-Agent enviado; un valor `Mozilla/` mantiene el juego de cabeceras de navegador, cualquier otro envía las planas de auditor |
 | `--referer URL` | un Referer en cada petición |
 | `--jitter VENTANA` | un punto aleatorio en una ventana antes de cada petición: `S` es de cero a `S`, `A-B` es una ventana explícita, `0` la apaga. Activa por defecto: 0,15-0,75 s dirigidas y 0,02-0,15 s entre assets |
-| `--impersonate BROWSER` | el perfil de curl_cffi para el handshake y el HTTP/2; `chrome110` (Windows) por defecto, `chrome` para la identidad macOS actual, `none` fuerza el cliente stdlib |
+| `--impersonate BROWSER` | el perfil de curl_cffi para el handshake y el HTTP/2; el Chrome más nuevo por defecto, `none` fuerza el cliente stdlib |
 | `--ca-bundle RUTA` | un fichero PEM con la CA que firma los objetivos, para PKI interna |
 | `--insecure` | sin verificación de certificado; la cabecera lo dice |
 
@@ -263,5 +263,6 @@ una medición. Viven en `egress/data/opsec.yaml` y están para editarlas por enc
 - El handshake es de Chrome solo mientras el cliente sea `curl_cffi`. En el respaldo stdlib
   (`--impersonate none`, o ejecutar desde el árbol sin instalar) la huella JA3 es de Python,
   diga lo que diga el User-Agent.
-- El User-Agent dice el Chrome actual; el handshake es el de `chrome110`, así que una base
-  de datos JA3 indexada por versión leerá la build vieja.
+- La versión es la del perfil, no la última de Chrome: el handshake no se mueve desde la
+  152, así que una base de datos JA3 indexada por versión lee el mayor del perfil. Forzar
+  `--user-agent` a algo más nuevo solo abre esa brecha.

@@ -211,3 +211,39 @@ def test_the_boost_is_capped_and_the_declared_discount_still_applies():
     assert inputs("js_endpoint", "/api/oauth/token")["base"] <= 40
     static = "https://a.example/sitemap.xml"
     assert inputs("js_endpoint", "/api/auth", 1, static)["base"] == 18
+
+# An external origin is not behind the DMZ: it may be a real call the page makes,
+# but it says nothing about the interior, so it sinks below the target's own paths.
+def test_an_external_origin_weighs_below_a_same_host_path():
+    from egress.pipeline import _interest_inputs as inputs, _is_external as external
+
+    target = "http://localhost:4200/"
+    outside = "https://dog.ceo/api/breeds/image/random"
+    assert external(outside, target) is True
+    local = inputs("api_base", "http://localhost:8080/api/ofertas")
+    far = inputs("api_base", outside, 1, "", external(outside, target))
+    assert far["base"] < local["base"]
+
+
+def test_the_targets_own_origin_is_not_external():
+    from egress.pipeline import _is_external as external
+
+    assert external("https://n0hupsec.github.io/app.js", "http://n0hupsec.github.io") is False
+
+
+def test_private_and_unqualified_values_are_not_external():
+    from egress.pipeline import _is_external as external
+
+    assert external("http://localhost:8080/api/ofertas", "http://localhost:4200/") is False
+    assert external("http://db01.corp.local/x", "http://a.example/") is False
+    assert external("http://10.0.0.5/x", "http://a.example/") is False
+    assert external("/admin") is False
+
+
+def test_an_external_value_says_so_in_its_observation():
+    from egress.analyze import Finding
+    from egress import pipeline
+
+    finding = Finding("api_base", "https://dog.ceo/api/breeds/image/random", "http://a.example/")
+    raw = pipeline.raw_hypotheses([finding], "203.0.113.9")[0]
+    assert "not behind the DMZ" in raw["observation"]

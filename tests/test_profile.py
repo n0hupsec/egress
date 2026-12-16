@@ -28,6 +28,11 @@ def test_an_unknown_profile_falls_back_instead_of_dying(monkeypatch):
     assert "chrome110" in note
 
 
+def test_the_chrome_alias_is_not_reported_as_unknown(monkeypatch):
+    monkeypatch.setattr(impersonate, "_supported_profiles", lambda: {"chrome154"})
+    assert impersonate.resolve_profile("chrome") == ("chrome154", "")
+
+
 def test_without_a_profile_list_nothing_is_downgraded(monkeypatch):
     monkeypatch.setattr(impersonate, "_supported_profiles", lambda: None)
     assert impersonate.resolve_profile("edge101") == ("edge101", "")
