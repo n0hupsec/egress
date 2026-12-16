@@ -173,13 +173,13 @@ carries, which is Windows: in a DMZ the platform that stands out is the one that
 not there, and an office fleet is Windows.
 
 The string and the client hints are derived from that profile rather than copied
-out of it: its major, its Windows build, the `Sec-CH-UA` brand list Chromium
+out of it: its major, the Windows platform token, the `Sec-CH-UA` brand list Chromium
 computes for that major, and the nine hints a Windows Chrome sends, in its order.
 `Sec-CH-UA-Platform` says `"Windows"`, the arch is `x86`, the bitness `64` and the
 platform version is a Windows 11 one, so nothing contradicts the string.
 `Accept-Language` is `en-US,en;q=0.9`. Chrome's TLS and HTTP/2 handshake has been
-identical since 152, so the profile only has to be a Chrome one and the version
-travels where it is read: a server can tell 152 from 159 by the strings alone, not
+identical across 152 to 154, so the profile only has to be a Chrome one and the version
+travels where it is read: a server can tell 154 from a later major by the strings alone, not
 by the handshake. When `--user-agent` moves the string away from the profile, the
 header says so. `--impersonate` takes any profile the build ships; `none` switches
 to the stdlib client and leaves Python's TLS fingerprint behind.

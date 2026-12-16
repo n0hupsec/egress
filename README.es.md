@@ -164,12 +164,12 @@ defecto es el Chrome más nuevo que traiga el `curl_cffi` instalado, que es Wind
 DMZ la plataforma que canta es la que no está, y un parque de oficina es Windows.
 
 La cadena y las client hints se derivan de ese perfil en vez de copiarse de él: su mayor,
-su build de Windows, la lista de marcas `Sec-CH-UA` que Chromium calcula para ese mayor y
+el testigo de plataforma de Windows, la lista de marcas `Sec-CH-UA` que Chromium calcula para ese mayor y
 las nueve pistas que manda un Chrome en Windows, en su orden. `Sec-CH-UA-Platform` dice
 `"Windows"`, la arquitectura `x86`, la bitness `64` y la versión de plataforma es de
 Windows 11, así que nada contradice la cadena. `Accept-Language` es `en-US,en;q=0.9`. El
 handshake TLS y HTTP/2 de Chrome es idéntico desde la 152, así que el perfil solo tiene que
-ser de Chrome y la versión viaja donde se lee: un servidor distingue la 152 de la 159 por
+ser de Chrome y la versión viaja donde se lee: un servidor distingue la 154 de un mayor posterior por
 las cadenas, no por el handshake. Si `--user-agent` separa la cadena del perfil, la cabecera
 lo dice. `--impersonate` acepta cualquier perfil que traiga el build; `none` cambia al
 cliente stdlib y deja la huella TLS de Python.
