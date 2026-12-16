@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: 791ef68131105d2f115abb8d54e03d4869e19fab89d47fc3a929b90045a8d25e
+hash: b3027c174a42a1de232bc58eb9bb26b2c6a3857a01a8d26d359b8236b8a77aae
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -75,6 +75,13 @@ robots.txt
 Redirects are followed. A redirect to another domain is out of scope and not probed, but
 the target is kept as a redirect_target finding: the edge handing over to another origin
 is what the run is looking for.
+A static is read only for what it declares: Disallow routes, loc entries and security.txt
+URLs. A Content-Type and a shape gate decide whether the body is the format it claims, so a
+page that merely mentions Policy: is not read as security.txt.
+A sitemapindex is followed one level and the child sitemap takes one of the four static
+slots. Past 200 loc entries the list is cut and the degradation is noted.
+A same-host absolute URL is an entry only when it looks like a route; a page path is not.
+A declared route carries the static that declared it and weighs below a called route.
 ALL subdomains are ranked by interest; 20 on screen, --all for the rest. They are
 intelligence, not targets; they are promoted only with --target. Dedupe by application
 fingerprint (favicon + title + header signature), one per cluster, noting size.
@@ -161,7 +168,7 @@ window, never a fixed interval. Defaults are 0.15-0.75 s between directed reques
 transport is never paced, because there is no wire to shape.
 
 ## §16 Hypothesis object
-id, class, source, target, proto, role, evidence[] (>=1, each entry {id, kind §8, weight
+id, class, source, declared (the static that declared it, empty when called), target, proto, role, evidence[] (>=1, each entry {id, kind §8, weight
 decisive|supporting|exact, ruled_out, executed, source, source_strength, basis, signal}),
 hypothesis, assumptions[], refuted_by, safe_check, command, needs_env, lab_setup (if !=
 direct), p{via,service,cred} (display, heuristic), confidence, veracity, interest, cost{},
@@ -182,10 +189,10 @@ unconfirmed requires => V2; refuted => V0. Decays one level per window; observed
 stored and age is shown. The entries are stored.
 ## §19 Interest (derived, read-only)
 base(port) x role_mult (jump/proxy/vpn 1.5, directory 1.6, web 1.0, printer/IoT 0.6)
-+ name_hint (+15 each, cap +25) + signal (+20 preauth, otherwise +10) + pivot (+15)
++ name_hint (+15 each, cap +25) + signal (+20 preauth, otherwise +10, an external origin carries none) + pivot (+15)
 + criticality (+15) + intel_from_analyze (+5..+25) - blast(-10)
 + path_depth (+3 each, cap +12) + occurrences-1 (+2 each, cap +8)
-- external_origin(-12: the URL host is not the target host)
+- external_origin(-25: the URL host is not the target host, and that host is known)
 - honeypot(-20 high / -10 medium) - reach(-10 without shell). Clamp 0-100. Static assets carry base 8.
 Without a direct observation the score is compressed above a knee of 30 towards 74, keeping
 its order and never reaching the cap. With one, the raw score stands, capped at 100. Veracity
@@ -248,3 +255,12 @@ are allowed for the sole maintainer. Stale approvals are discarded. CI runs the 
 on the declared matrix; the frozen hash is checked before every commit. A code PR
 touching SPEC.md fails. A spec change
 only with the spec-change label and a hash update.
+
+## §28 Client identity
+One identity, derived, never typed. The newest Chrome profile the installed curl_cffi
+carries supplies the handshake; that profile major supplies the User-Agent, the full build,
+the Sec-CH-UA brand list Chromium computes for that major, and the nine client hints a
+Windows Chrome sends, in its order. Accept-Language is en-US,en;q=0.9. A route refers to
+its own origin; the root URL sends no Referer. Without a Chrome profile in the build the
+transport falls back to chrome and the header records it. An explicit --user-agent replaces
+the string and the header notes the gap.
