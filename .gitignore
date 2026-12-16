@@ -13,3 +13,4 @@ __pycache__/
 *.pyc
 dist/
 verify.ps1
+out/

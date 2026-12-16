@@ -43,12 +43,38 @@ def test_body_is_capped_at_max_body(monkeypatch):
     assert transport._session.kwargs["max_redirects"] == 10
 
 
-def test_headers_only_carry_the_overrides(monkeypatch):
+def test_the_chromium_profile_sends_one_agreed_identity(monkeypatch):
     _fake_curl_cffi(monkeypatch)
-    plain = ImpersonatedTransport(profile="chrome")
-    assert plain._headers() is None
-    asked = ImpersonatedTransport(profile="chrome", user_agent="UA", referer="R")
-    assert asked._headers() == {"User-Agent": "UA", "Referer": "R"}
+    headers = ImpersonatedTransport(profile="chrome154")._headers()
+    assert "Chrome/154.0.0.0" in headers["User-Agent"]
+    assert headers["sec-ch-ua-platform"] == '"Windows"'
+    assert headers["sec-ch-ua"] == impersonate.identity.sec_ch_ua("154")
+    assert '"154.0.8037.57"' in headers["sec-ch-ua-full-version-list"]
+    assert headers["Accept-Language"] == impersonate.identity.LANGUAGE
+
+
+def test_the_overrides_still_win(monkeypatch):
+    _fake_curl_cffi(monkeypatch)
+    headers = ImpersonatedTransport(profile="chrome", user_agent="UA", referer="R")._headers()
+    assert headers["User-Agent"] == "UA"
+    assert headers["Referer"] == "R"
+
+
+def test_a_non_chromium_profile_sends_no_hints(monkeypatch):
+    _fake_curl_cffi(monkeypatch)
+    monkeypatch.setattr(impersonate, "_supported_profiles", lambda: {"safari17_0"})
+    headers = ImpersonatedTransport(profile="safari17_0")._headers()
+    assert "sec-ch-ua" not in headers
+    assert headers["Accept-Language"] == impersonate.identity.LANGUAGE
+
+
+def test_an_unknown_profile_ends_up_on_chrome_with_hints(monkeypatch):
+    _fake_curl_cffi(monkeypatch)
+    monkeypatch.setattr(impersonate, "_supported_profiles", lambda: {"chrome154"})
+    transport = ImpersonatedTransport(profile="firefox")
+    assert transport.profile == "chrome154"
+    assert "chrome154" in transport.tls_note
+    assert "sec-ch-ua" in transport._headers()
 
 
 def test_tls_probe_is_cached_per_host(monkeypatch):

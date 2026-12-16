@@ -111,6 +111,9 @@ def _client_label(client):
     return f"{label} | {note}" if note else label
 
 
+DEFAULT_PROFILE = ""  # empty means the newest Chrome profile the build ships
+
+
 def load_transport(name, iface=None, proxy="", user_agent="", referer="", impersonate="",
                    ca_bundle="", insecure=False):
     """Return the transport named by --transport.
@@ -133,7 +136,7 @@ def load_transport(name, iface=None, proxy="", user_agent="", referer="", impers
                 from egress.collect.impersonate import ImpersonatedTransport
 
                 return ImpersonatedTransport(
-                    profile=impersonate or "chrome",
+                    profile=impersonate or DEFAULT_PROFILE,
                     user_agent=user_agent,
                     referer=referer,
                     proxy=proxy,

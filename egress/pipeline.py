@@ -1,5 +1,6 @@
 """Stage orchestration from real sources (SPEC §6, §7, §8, §10; ticket 13)."""
 from egress.plan import commands
+import ipaddress
 import re
 from dataclasses import dataclass
 
@@ -322,6 +323,7 @@ def raw_hypotheses(findings, ip, platform=None):
         if entry is None:
             continue
         klass, text = entry
+        external = _is_external(finding.value, finding.source or "")
         raws.append({
             "id": f"h-{finding.kind}-{index}",
             "class": klass,
@@ -339,7 +341,7 @@ def raw_hypotheses(findings, ip, platform=None):
             "declared": getattr(finding, "declared", "") or "",
             "hypothesis": f"{text}: {finding.value}",
             "label": finding.kind,
-            "observation": f"{finding.kind} = {finding.value}",
+            "observation": f"{finding.kind} = {finding.value}" + (" [external, not behind the DMZ]" if external else ""),
             "url": _target(finding),
             "occurrences": int(getattr(finding, "count", 1) or 1),
             "what_would_change_it": _change(finding.kind),
@@ -351,7 +353,7 @@ def raw_hypotheses(findings, ip, platform=None):
                 platform=platform,
             ),
             "p": {"via": 0.3, "service": 0.3, "cred": 0.2},
-            **_interest_inputs(finding.kind, finding.value, finding.count, finding.declared),
+            **_interest_inputs(finding.kind, finding.value, finding.count, finding.declared, external),
         })
     return raws
 
@@ -446,8 +448,42 @@ AUTH_RE = re.compile(
 )
 API_DOC_RE = re.compile(r"/(?:swagger|api-docs|openapi|redoc|graphql)(?:/|$|\.)")
 
+# An external origin is not behind the DMZ: dog.ceo answering 200 says nothing
+# about the target's interior, so it must not outrank a same-host or private path.
+EXTERNAL_FACTOR = 0.55
+PRIVATE_SUFFIXES = (".local", ".test", ".internal", ".lan", ".home", ".corp", ".localhost")
 
-def _interest_inputs(kind, value, occurrences=1, declared=""):
+
+def _value_host(value):
+    """The host of an absolute value; a bare path or name has none."""
+    return (urlsplit(value).hostname or "") if "://" in value else ""
+
+
+def _is_local_host(host):
+    """Local, private or unqualified: something the DMZ could actually answer."""
+    if not host:
+        return True
+    if host == "localhost" or host.endswith(PRIVATE_SUFFIXES):
+        return True
+    if "." not in host:
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_private or address.is_loopback or address.is_link_local
+
+
+def _is_external(value, source=""):
+    """True when the value points at an origin that is not the target itself."""
+    host = _value_host(value)
+    if _is_local_host(host):
+        return False
+    target = urlsplit(source).hostname if "://" in (source or "") else ""
+    return not (target and host == target)
+
+
+def _interest_inputs(kind, value, occurrences=1, declared="", external=False):
     """SPEC §19 inputs derived from the finding itself.
 
     A row the site merely declares in a static weighs less than a route its own
@@ -465,6 +501,8 @@ def _interest_inputs(kind, value, occurrences=1, declared=""):
     base = min(base, BASE_CEILING)
     if declared:
         base = max(8, int(base * DECLARED_BASE_FACTOR))
+    if external:
+        base = max(6, int(base * EXTERNAL_FACTOR))
     return {
         "base": base,
         "path_depth": path.count("/"),

@@ -75,7 +75,7 @@ herramienta.
 
 ![registro de accesos de nginx del laboratorio: una sesión de navegador y un lanzamiento de egress](docs/docker-log.png)
 
-*El registro del propio laboratorio: el mismo User-Agent de Chrome en macOS en la carga de la página y en las dos apuestas que pilló la foto. Nada en las primeras once líneas separa la herramienta de un visitante; las apuestas son las únicas líneas que destacan, y solo existen con `--confirm`. El juego actual tiene cinco; la foto es anterior a dos de ellas.*
+*El registro del propio laboratorio: el mismo User-Agent de Chrome en la carga de la página y en las dos apuestas que pilló la foto. Nada en las primeras once líneas separa la herramienta de un visitante; las apuestas son las únicas líneas que destacan, y solo existen con `--confirm`. La foto muestra la cadena de macOS: ahora el defecto es Windows, y el juego de apuestas tiene cinco.*
 
 ## Instalación
 
@@ -157,22 +157,32 @@ dice, y ese es el resultado honesto: una página que responde no prueba un cruce
 Cada petición se identifica como un navegador, no como la herramienta: un User-Agent de
 Chrome, sus cabeceras `Accept`, `Accept-Language` y `Sec-Fetch-*`, y un ClientHello que
 ofrece `h2`. El cliente por defecto es `curl_cffi`, y su perfil lleva la identidad completa
-como un conjunto: User-Agent, orden de cabeceras, client hints y handshake. Por eso el UA
-dice macOS, porque es la plataforma que imita el perfil; forzar solo el UA dejaría los
-client hints contradiciéndolo. `--impersonate none` cambia al cliente stdlib, que manda una
-cadena de Chrome en Windows y deja la huella TLS de Python.
+como un conjunto: User-Agent, orden de cabeceras, client hints y handshake. El perfil por
+defecto es `chrome110`, que es Windows: en una DMZ la plataforma que canta es la que no
+está, y un parque de oficina es Windows.
 
-Solo `chrome110` y `edge101` presentan identidad Windows, y los dos están anticuados.
-Importa más una versión actual que la plataforma: un User-Agent viejo es la señal más
-ruidosa, porque las flotas corporativas se actualizan solas. Usa `chrome110` solo cuando
-el parque del cliente sea Windows y la diferencia de versión sea el riesgo menor.
+La cadena y las client hints se reconstruyen encima de ese handshake en vez de fiarse de
+las que trae el perfil: Chrome 159 en Windows, el estable actual, con la lista de marcas
+`Sec-CH-UA` que Chromium deriva de ese mayor. `Sec-CH-UA-Platform` dice `"Windows"` y la
+pista de móvil dice `?0`, así que nada contradice la cadena. `Accept-Language` es
+`en-US,en;q=0.9`. El handshake sigue siendo el de `chrome110` y la cabecera nombra el
+perfil, así que la diferencia queda registrada: una versión por detrás de la cadena es
+normal en un parque gestionado, una cadena que se contradice con sus pistas no.
+`--user-agent` sustituye la cadena y las pistas la siguen; `--impersonate chrome` toma el
+perfil más nuevo, que imita macOS, cuando importa menos la plataforma que la versión.
+`--impersonate none` cambia al cliente stdlib, que manda la misma cadena y deja la huella
+TLS de Python.
+
+La marca falsa se calcula desde el mayor, no se escribe, así que subir la versión mantiene
+cadena y pistas a la par. Cuando el `curl_cffi` instalado ya no trae `chrome110`, el
+transporte cae a `chrome` y la cabecera lo registra.
 
 | Banderas | Efecto |
 | --- | --- |
 | `--user-agent TEXT` | el User-Agent enviado; un valor `Mozilla/` mantiene el juego de cabeceras de navegador, cualquier otro envía las planas de auditor |
 | `--referer URL` | un Referer en cada petición |
 | `--jitter VENTANA` | un punto aleatorio en una ventana antes de cada petición: `S` es de cero a `S`, `A-B` es una ventana explícita, `0` la apaga. Activa por defecto: 0,15-0,75 s dirigidas y 0,02-0,15 s entre assets |
-| `--impersonate BROWSER` | el perfil de curl_cffi para el handshake y el HTTP/2; `none` fuerza el cliente stdlib |
+| `--impersonate BROWSER` | el perfil de curl_cffi para el handshake y el HTTP/2; `chrome110` (Windows) por defecto, `chrome` para la identidad macOS actual, `none` fuerza el cliente stdlib |
 | `--ca-bundle RUTA` | un fichero PEM con la CA que firma los objetivos, para PKI interna |
 | `--insecure` | sin verificación de certificado; la cabecera lo dice |
 
@@ -253,3 +263,5 @@ una medición. Viven en `egress/data/opsec.yaml` y están para editarlas por enc
 - El handshake es de Chrome solo mientras el cliente sea `curl_cffi`. En el respaldo stdlib
   (`--impersonate none`, o ejecutar desde el árbol sin instalar) la huella JA3 es de Python,
   diga lo que diga el User-Agent.
+- El User-Agent dice el Chrome actual; el handshake es el de `chrome110`, así que una base
+  de datos JA3 indexada por versión leerá la build vieja.

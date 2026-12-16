@@ -9,13 +9,14 @@ from urllib.parse import urlsplit
 import zlib
 from dataclasses import dataclass
 
+from egress.collect import identity
+
 MAX_BODY = 2 * 1024 * 1024
 MAX_DECOMPRESSED = 2 * 1024 * 1024
 CHUNK = 64 * 1024
-# The stdlib client's identity. The default client is the curl_cffi profile,
-# which brings its own UA and client hints; this string never reaches the wire
-# unless --impersonate none is set.
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+# The identity every request presents. One build, one language, one platform and
+# the client hints derived from the same major, so nothing contradicts the string.
+USER_AGENT = identity.user_agent(identity.REFERENCE_MAJOR)
 _BIND_OPT = getattr(socket, "SO_BINDTODEVICE", None)
 _FAILURES = (urllib.error.URLError, http.client.HTTPException, OSError, ValueError)
 
@@ -199,9 +200,7 @@ def _headers(user_agent, referer, browser=False, language="", cookie=""):
     """Headers for the stdlib client; the impersonated one lets its profile decide."""
     if browser:
         chromium = "Chrome/" in user_agent or "Edg/" in user_agent
-        major = "131"
-        if chromium:
-            major = user_agent.split("Chrome/")[-1].split(".")[0] or "131"
+        major = identity.major_of(user_agent) or identity.REFERENCE_MAJOR
         headers = {
             "Upgrade-Insecure-Requests": "1",
             "User-Agent": user_agent,
@@ -213,12 +212,10 @@ def _headers(user_agent, referer, browser=False, language="", cookie=""):
             "Sec-Fetch-Dest": "document",
             "Connection": "close",
             "Accept-Encoding": "gzip, deflate",
-            "Accept-Language": language or "en-US,en;q=0.9",
+            "Accept-Language": language or identity.LANGUAGE,
         }
         if chromium:
-            headers["sec-ch-ua"] = '"Chromium";v="%s", "Not_A Brand";v="24"' % major
-            headers["sec-ch-ua-mobile"] = "?0"
-            headers["sec-ch-ua-platform"] = '"Windows"'
+            headers.update(identity.hints(major))
 
     else:
         headers = {

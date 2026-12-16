@@ -5,6 +5,7 @@ import socket
 import ssl
 from urllib.parse import urlsplit
 
+from egress.collect import identity
 from egress.collect.transport import MAX_BODY, Headers, Response, TransportError
 
 EXTRA = "pip install curl_cffi"
@@ -76,6 +77,52 @@ def _interface(value):
     return value
 
 
+WINDOWS_PROFILE = ""  # empty asks for the highest Chrome profile the build has
+FALLBACK_PROFILE = "chrome"
+
+
+def _supported_profiles():
+    """The profile names this curl_cffi knows, or None when it cannot say."""
+    try:
+        from curl_cffi.requests import BrowserType
+    except ImportError:
+        return None
+    try:
+        return {item.value for item in BrowserType}
+    except Exception:  # noqa: BLE001 - an unknown enum shape is not a crash
+        return None
+
+
+def _highest(known):
+    """The newest plain Chrome profile: the handshake closest to the string."""
+    numbers = sorted(
+        (int(name[len("chrome"):]), name)
+        for name in known
+        if name.startswith("chrome") and name[len("chrome"):].isdigit()
+    )
+    return numbers[-1][1] if numbers else ""
+
+
+def resolve_profile(profile):
+    """The newest Chrome profile by default; a known ask is kept as asked.
+
+    An office DMZ is Windows and the handshake has not moved since Chrome 152,
+    so the profile only has to be the newest Chrome one. curl_cffi drops old
+    profiles over time; a run must not die on a rename or a bare default.
+    """
+    known = _supported_profiles()
+    if known is None:
+        return profile, ""
+    if profile and profile in known:
+        return profile, ""
+    highest = _highest(known)
+    if highest:
+        note = f"{profile} unknown to this curl_cffi, used {highest}" if profile else ""
+        return highest, note
+    note = f"{profile} unknown to this curl_cffi, used {FALLBACK_PROFILE}" if profile else ""
+    return FALLBACK_PROFILE, note
+
+
 class ImpersonatedTransport:
     """Same interface as HttpTransport, with a browser's wire signature."""
 
@@ -87,16 +134,31 @@ class ImpersonatedTransport:
         except ImportError:  # noqa: F401 - the extra is optional
             raise TransportError(f"impersonation needs curl_cffi: {EXTRA}") from None
         self._requests = requests
-        self.profile = profile
-        self.user_agent = user_agent or ""
+        self.profile, self.profile_note = resolve_profile(profile)
+        # The profile fixes the handshake; the strings follow it. Chrome's
+        # handshake has not moved since 152, so the newest profile is the one
+        # closest to a real client and the version travels in the headers.
+        self.chromium = self.profile.startswith(("chrome", "edge", "chromium"))
+        self.major = identity.major_of(self.profile) or identity.CHROME_MAJOR
+        self.user_agent = user_agent or (identity.user_agent(self.major) if self.chromium else "")
         self.referer = referer or ""
-        self.language = language or ""
+        self.language = language or identity.LANGUAGE
         self.timeout = float(timeout)
         self.tls_probe = bool(tls_probe)
         self._sans = {}
         self._session = requests.Session()
-        self.client = f"curl_cffi {profile}"
-        self.tls_note = "" if _x509 is not None else "sans unavailable: pip install cryptography"
+        self.client = f"curl_cffi {self.profile}"
+        note = "" if _x509 is not None else "sans unavailable: pip install cryptography"
+        if identity.major_of(self.user_agent) not in ("", self.major):
+            note = "; ".join(
+                part
+                for part in (
+                    note,
+                    f"UA {identity.major_of(self.user_agent)} over the {self.profile} handshake",
+                )
+                if part
+            )
+        self.tls_note = "; ".join(part for part in (note, self.profile_note) if part)
         self.probes = 0
         self.tls_policy = "insecure" if insecure else ("ca-bundle" if ca_bundle else "verified")
         self._kwargs = {}
@@ -116,6 +178,8 @@ class ImpersonatedTransport:
         headers = {}
         if self.user_agent:
             headers["User-Agent"] = self.user_agent
+        if self.chromium:
+            headers.update(identity.hints(identity.major_of(self.user_agent) or self.major))
         if self.referer:
             headers["Referer"] = self.referer
         if self.language:

@@ -114,7 +114,7 @@ def _parser():
     parser.add_argument("--referer", default="", help="Referer to send with each request")
     parser.add_argument(
         "--impersonate", default="",
-        help="browser wire signature via curl_cffi: chrome, firefox, safari",
+        help="browser wire signature via curl_cffi; the newest Chrome profile is the default",
     )
     parser.add_argument(
         "--ca-bundle", default="",
