@@ -6,7 +6,6 @@ It reads what the edge exposes, turns that into falsifiable hypotheses about
 what is reachable behind it, and prints two ordered lists: what the evidence
 supports, and what is still a guess. It advises; it never exploits.
 
-Status: reference implementation. CI runs on Linux and Windows; the target platform is Linux (SPEC §2).
 
 ## Where you run it
 
