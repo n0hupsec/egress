@@ -76,7 +76,7 @@ herramienta.
 ![registro de accesos de nginx del laboratorio: una sesión de navegador y un lanzamiento de egress](docs/docker-log.png)
 
 ```
-172.19.0.1 - - [16/Dec/2026:14:03:31 +0000] "GET /vendors HTTP/1.1" 200 1010 "http://localhost:4200/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36" "-"
+172.19.0.1 - - [16/Dec/2026:14:03:27 +0000] "GET /create-offer HTTP/1.1" 200 1010 "http://localhost:4200/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36" "-"
 ```
 
 ## Instalación
