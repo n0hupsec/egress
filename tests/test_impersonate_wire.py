@@ -60,6 +60,19 @@ def test_the_overrides_still_win(monkeypatch):
     assert headers["Referer"] == "R"
 
 
+def test_a_route_refers_to_the_origin_and_the_root_does_not(monkeypatch):
+    _fake_curl_cffi(monkeypatch)
+    transport = ImpersonatedTransport(profile="chrome154")
+    assert "Referer" not in transport._headers("http://a.example/")
+    assert transport._headers("http://a.example/vendors")["Referer"] == "http://a.example/"
+
+
+def test_an_explicit_referer_wins(monkeypatch):
+    _fake_curl_cffi(monkeypatch)
+    transport = ImpersonatedTransport(profile="chrome154", referer="https://from.example/")
+    assert transport._headers("http://a.example/vendors")["Referer"] == "https://from.example/"
+
+
 def test_a_non_chromium_profile_sends_no_hints(monkeypatch):
     _fake_curl_cffi(monkeypatch)
     monkeypatch.setattr(impersonate, "_supported_profiles", lambda: {"safari17_0"})

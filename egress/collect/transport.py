@@ -316,7 +316,11 @@ class HttpTransport:
     def __call__(self, url, follow=True):
         request = urllib.request.Request(
             url, headers=_headers(
-                self.user_agent, self.referer, self.browser, self.language, self._cookie(url)
+                self.user_agent,
+                self.referer or identity.referer_for(url),
+                self.browser,
+                self.language,
+                self._cookie(url),
             )
         )
         deadline = self._clock() + self.timeout

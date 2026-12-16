@@ -175,15 +175,16 @@ class ImpersonatedTransport:
         if bound:
             self._kwargs["interface"] = bound
 
-    def _headers(self):
-        """Only what the caller overrides: the profile already sends the rest."""
+    def _headers(self, url=""):
+        """The identity, plus the Referer a browser would send for this URL."""
         headers = {}
         if self.user_agent:
             headers["User-Agent"] = self.user_agent
         if self.chromium:
             headers.update(identity.hints(identity.major_of(self.user_agent) or self.major))
-        if self.referer:
-            headers["Referer"] = self.referer
+        referer = self.referer or identity.referer_for(url)
+        if referer:
+            headers["Referer"] = referer
         if self.language:
             headers["Accept-Language"] = self.language
         return headers or None
@@ -211,7 +212,7 @@ class ImpersonatedTransport:
                 timeout=self.timeout,
                 allow_redirects=follow,
                 max_redirects=10,
-                headers=self._headers(),
+                headers=self._headers(url),
                 stream=True,
                 **self._kwargs,
             )

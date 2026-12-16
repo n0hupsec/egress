@@ -96,7 +96,6 @@ KIND_FOR = {
     "xss_indicated": "html_comment",
 }
 
-
 @dataclass(frozen=True)
 class Stages:
     ip: str
@@ -105,7 +104,6 @@ class Stages:
     resolution: object
     b_signals: tuple = ()
     degraded: tuple = ()
-
 
 def signals(recon, ip):
     out = []
@@ -123,7 +121,6 @@ def signals(recon, ip):
         out.append("same_app_by_ip")
     return list(dict.fromkeys(out))
 
-
 def _target(finding):
     """The URL a command must hit: the value when it is a path, else the source."""
     value = finding.value
@@ -135,7 +132,6 @@ def _target(finding):
     if value.startswith("http"):
         return value
     return finding.source or value
-
 
 VALUE_PRIORITY = {
     "internal_hostname": 0,
@@ -171,8 +167,6 @@ VALUE_PRIORITY = {
     "default_page": 27,
     "auth_challenge": 28,
 }
-
-
 
 CHANGE_BY_KIND = {
     "internal_hostname": {
@@ -305,7 +299,6 @@ CHANGE_BY_KIND = {
     },
 }
 
-
 def _change(kind):
     """The check that would move this kind, not a generic 404/200 (SPEC §17)."""
     return CHANGE_BY_KIND.get(kind) or {}
@@ -357,7 +350,6 @@ def raw_hypotheses(findings, ip, platform=None):
         })
     return raws
 
-
 def _dedupe(findings):
     """One finding per (kind, value); the same path on two pages is one row."""
     seen = set()
@@ -369,7 +361,6 @@ def _dedupe(findings):
         seen.add(key)
         out.append(finding)
     return out
-
 
 def collect(url, transport, resolver=None, sources_transport=None, executor=None, pace=None):
     ip = resolve_host(url, resolver)
@@ -453,11 +444,9 @@ API_DOC_RE = re.compile(r"/(?:swagger|api-docs|openapi|redoc|graphql)(?:/|$|\.)"
 EXTERNAL_FACTOR = 0.55
 PRIVATE_SUFFIXES = (".local", ".test", ".internal", ".lan", ".home", ".corp", ".localhost")
 
-
 def _value_host(value):
     """The host of an absolute value; a bare path or name has none."""
     return (urlsplit(value).hostname or "") if "://" in value else ""
-
 
 def _is_local_host(host):
     """Local, private or unqualified: something the DMZ could actually answer."""
@@ -473,15 +462,19 @@ def _is_local_host(host):
         return False
     return address.is_private or address.is_loopback or address.is_link_local
 
-
 def _is_external(value, source=""):
-    """True when the value points at an origin that is not the target itself."""
+    """True when the value points at an origin that is not the target itself.
+
+    Without a known target nothing can be called external, so the caller's own
+    path keeps its weight instead of being discounted on a guess.
+    """
     host = _value_host(value)
     if _is_local_host(host):
         return False
     target = urlsplit(source).hostname if "://" in (source or "") else ""
-    return not (target and host == target)
-
+    if not target:
+        return False
+    return host != target
 
 def _interest_inputs(kind, value, occurrences=1, declared="", external=False):
     """SPEC §19 inputs derived from the finding itself.
@@ -508,7 +501,7 @@ def _interest_inputs(kind, value, occurrences=1, declared="", external=False):
         "path_depth": path.count("/"),
         "role": "vpn" if hints and any(h in PIVOT_HINTS for h in hints) else "web",
         "name_hints": len(hints),
-        "signal": "preauth" if kind in ("disallowed_path", "api_base", "admin_panel", "auth_challenge") else None,
+        "signal": "preauth" if kind in ("disallowed_path", "api_base", "admin_panel", "auth_challenge") and not external else None,
         "pivot": bool(hints) and any(h in PIVOT_HINTS for h in hints),
         "criticality": kind == "internal_hostname" and bool(hints),
         "occurrences": int(occurrences or 1),

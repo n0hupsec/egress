@@ -7,6 +7,7 @@ The TLS and HTTP/2 handshake has been identical since Chrome 152, so the profile
 only has to be a Chrome one and the version lives in the strings.
 """
 import re
+from urllib.parse import urlsplit
 
 CHROME_MAJOR = "154"
 REFERENCE_MAJOR = CHROME_MAJOR
@@ -28,7 +29,16 @@ _ORDERS = (
 )
 
 
+def referer_for(url):
+    """What a browser would send: nothing on a typed URL, the origin on the rest."""
+    parts = urlsplit(url or "")
+    if not parts.netloc or parts.path in ("", "/"):
+        return ""
+    return f"{parts.scheme}://{parts.netloc}/"
+
+
 def major_of(user_agent):
+
     """The Chrome major in a string, or empty when it is not a Chrome one."""
     match = re.search(r"Chrome/(\d+)", user_agent or "")
     return match.group(1) if match else ""
