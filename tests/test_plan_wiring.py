@@ -67,8 +67,8 @@ def test_gambles_are_actually_requested(monkeypatch):
         lambda url: seen.append(url) or Response(url, 404, {}, ""),
         [_obs("h1")],
     )
-    assert len([action for action in actions if "path" in action]) == 3
-    assert len(seen) == 3
+    assert len([action for action in actions if "path" in action]) == 5
+    assert len(seen) == 5
 
 
 def test_role_comes_from_a_known_hypothesis():

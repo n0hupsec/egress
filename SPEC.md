@@ -1,7 +1,7 @@
 # egress — SPEC
-version: 3.11
+version: 3.12
 frozen: 2026-12-16
-hash: e13ea60a5408ae105265dd6fed669843c4a1e6b484d5fc5491211941b7ee0548
+hash: d23b7c3093458596ddaf20c7ca2d137c091d3ee060804b8fd01f97bfdbcc916c
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -140,8 +140,8 @@ Gates first, then services that filter without auth, then trivial web, UDP last 
 default --connect; --syn only under pressure and marked.
 
 ## §14 Betting set
-/.git/HEAD, /.env, backup.zip. gamble_budget: 3 on onprem_ngfw, 0 on cloud. High interest,
-low blast, outside the port list computation.
+/.git/HEAD, /.env, backup.zip, /actuator/env, /v2/api-docs. gamble_budget: 5 on onprem_ngfw,
+0 on cloud. High interest, low blast, outside the port list computation.
 
 ## §15 Budget
 opsec.yaml, profiles cloud|onprem_ngfw. 10 packets by default, 30 with --confirm, 6 with an

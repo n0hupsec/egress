@@ -2,19 +2,21 @@
 from egress.plan.gambles import gambles
 
 
-def test_onprem_has_three_gambles():
-    assert len(gambles("onprem_ngfw")) == 3
+def test_onprem_has_five_gambles():
+    assert len(gambles("onprem_ngfw")) == 5
 
 
 def test_cloud_has_none():
     assert gambles("cloud") == ()
 
 
-def test_gambles_are_the_three_known_paths():
+def test_gambles_are_the_five_known_paths():
     assert [gamble.path for gamble in gambles("onprem_ngfw")] == [
         "/.git/HEAD",
         "/.env",
         "/backup.zip",
+        "/actuator/env",
+        "/v2/api-docs",
     ]
 
 

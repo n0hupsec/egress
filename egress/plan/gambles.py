@@ -1,7 +1,7 @@
 """Gamble set: cheap bets kept outside the port budget (SPEC §14; ticket 11)."""
 from dataclasses import dataclass
 
-GAMBLE_BUDGET = {"onprem_ngfw": 3, "cloud": 0}
+GAMBLE_BUDGET = {"onprem_ngfw": 5, "cloud": 0}
 
 
 @dataclass(frozen=True)
@@ -17,6 +17,8 @@ GAMBLES = (
     Gamble("/.git/HEAD", "git"),
     Gamble("/.env", "env"),
     Gamble("/backup.zip", "backup"),
+    Gamble("/actuator/env", "actuator"),
+    Gamble("/v2/api-docs", "apidocs"),
 )
 
 
