@@ -122,6 +122,10 @@ class ImpersonatedTransport:
             headers["Accept-Language"] = self.language
         return headers or None
 
+    def probes_for(self, host):
+        """One handshake per host, and only the host that was asked for."""
+        return 1 if host and host in self._sans else 0
+
     def _tls(self, url):
         if not self.tls_probe:
             return ()

@@ -221,7 +221,7 @@ una medición. Viven en `egress/data/opsec.yaml` y están para editarlas por enc
 | `collect/` | Obtención: transporte, visitante de recon, fuentes externas, lecturas locales |
 | `collect/probes/` | Ejecutar un sondeo sobre la red |
 | `analyze/` | Extracción offline de HTML y JS en caché |
-| `infer/` | Topología, señales de honeypot, origen contra borde |
+| `infer/` | Señales de honeypot, origen contra borde |
 | `model/` | Observación, hipótesis, veracidad, interés |
 | `plan/` | Puertos, apuestas, orden, presupuesto, validación |
 | `report/` | Partición, cabecera, render |

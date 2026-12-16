@@ -239,7 +239,7 @@ engagement.
 | `collect/` | Fetching: transport, recon visitor, external sources, local reads |
 | `collect/probes/` | Executing a probe over the wire |
 | `analyze/` | Offline extraction from cached HTML and JS |
-| `infer/` | Topology, honeypot signals, origin against edge |
+| `infer/` | Honeypot signals, origin against edge |
 | `model/` | Observation, hypothesis, veracity, interest |
 | `plan/` | Ports, gambles, ordering, budget, validation |
 | `report/` | Partition, header, render |

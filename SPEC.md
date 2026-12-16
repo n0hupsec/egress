@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.11
 frozen: 2026-12-16
-hash: bc8a5f015c9802ab9a1385b84051b6e55976889612ab49a521f755b65d3cc442
+hash: e13ea60a5408ae105265dd6fed669843c4a1e6b484d5fc5491211941b7ee0548
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -119,10 +119,11 @@ becomes its own set of hypotheses.
 
 ## §11 CLASSIFY
 A requires >=1 decisive signal from what the target itself published: an RFC1918 literal
-or a private-suffix name in a response, or a certificate SAN on the address. B requires >=4 B signals and zero A signals. The rest: unknown, which emits both
-deliverables in separate branches, never mixed. An internet run has no local route to
-offer, so unknown is its normal verdict and not a failure. Re-evaluation at the end of
-OBSERVE_HOST; a contradiction drops to unknown.
+or a private-suffix name in a response, or a certificate SAN on the address. B requires
+>=4 B signals and zero A signals. The rest: unknown, and the header says so instead of
+picking a side. Without a local read there is no route to weigh, so unknown is the normal
+verdict for an internet run and not a failure. Re-evaluated after the directed phase; a
+contradiction drops to unknown.
 
 ## §12 OBSERVE_HOST (retired)
 Retired. The auditor never reads its own host, so there is no batch, no neighbour and
@@ -218,10 +219,11 @@ MAIN < 3 with non-empty candidates => "main list thin, review candidates".
 ## §24 Format
 English. Reasoning visible by default; --brief collapses reasoning and assumptions, never
 the command nor the [+] mark.
-Mandatory header in md and json: target with resolved IP, profile, the client signature and the TLS policy applied,
-consumed and total budget, emitted packets, forensic trail estimate, topology with its branches, honeypot
-level, timestamp, engagement if any, the passive and directed request counts, the hosts
-contacted and the resulting footprint line, and the applicable confidence warnings.
+Mandatory header in md and json: target with resolved IP, profile, the client signature
+and the TLS policy applied, emitted packets, the forensic trail estimate of the directed
+phase, the exposure verdict, honeypot level, timestamp, engagement if any, the passive and
+directed request counts, the hosts contacted and the resulting footprint line, and the
+applicable confidence warnings.
 Green ONLY in MAIN with a direct observation, no high honeypot, and (preauth or interest
 >=70), always with [+].
 --format json|md. --no-color. --engagement <ref> optional.

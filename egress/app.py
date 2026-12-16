@@ -79,6 +79,15 @@ def _port_role(port):
     return _PORT_ROLES.get(port)
 
 
+def _target_probes(transport, url):
+    """The TLS handshake the target saw, never the ones spent on public sources."""
+    host = urlsplit(url).hostname or ""
+    counter = getattr(transport, "probes_for", None)
+    if callable(counter):
+        return int(counter(host))
+    return 0
+
+
 def _client_label(client):
     """What the operator is leaving on the wire, for the report header."""
     name = getattr(client, "client", "")
@@ -445,7 +454,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
         int(getattr(machine, "requests_passive", 0) or 0)
         + int(getattr(machine, "requests_directed", 0) or 0)
         + int(getattr(machine, "port_packets", 0) or 0)
-        + int(getattr(transport, "probes", 0) or 0)
+        + _target_probes(transport, url)
     )
 
     header = build_header(
