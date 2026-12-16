@@ -75,7 +75,9 @@ herramienta.
 
 ![registro de accesos de nginx del laboratorio: una sesión de navegador y un lanzamiento de egress](docs/docker-log.png)
 
-*El registro del propio laboratorio: el mismo User-Agent de Chrome en la carga de la página y en las dos apuestas que pilló la foto. Nada en las primeras once líneas separa la herramienta de un visitante; las apuestas son las únicas líneas que destacan, y solo existen con `--confirm`. La foto muestra la cadena de macOS: ahora el defecto es Windows, y el juego de apuestas tiene cinco.*
+```
+172.19.0.1 - - [16/Dec/2026:14:03:31 +0000] "GET /vendors HTTP/1.1" 200 1010 "http://localhost:4200/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36" "-"
+```
 
 ## Instalación
 

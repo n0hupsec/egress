@@ -81,10 +81,9 @@ default because it is the loudest thing the tool can do.
 
 ![nginx access log of the lab: one browser session and one egress run](docs/docker-log.png)
 
-*The lab's own log: the same Chrome User-Agent on the page load and on the two gambles
-the picture caught. Nothing in the first eleven lines separates the tool from a visitor;
-the gambles are the only lines that stand out, and they exist only with `--confirm`. The
-picture shows the macOS string: the default is Windows now, and the gamble set has five.*
+```
+172.19.0.1 - - [16/Dec/2026:14:03:31 +0000] "GET /vendors HTTP/1.1" 200 1010 "http://localhost:4200/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36" "-"
+```
 
 ## Install
 
