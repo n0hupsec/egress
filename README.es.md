@@ -35,6 +35,11 @@ preconnect y los formularios que envían a otro sitio. Los certificados sueltan 
 SAN, las redirecciones dicen dónde entrega el borde, y el marcado suelta sus
 comentarios, sourcemaps y bases de API.
 
+También se descargan los estáticos que pediría un rastreador, y ninguno es una sonda:
+`robots.txt`, `sitemap.xml`, `security.txt` y `humans.txt`. Sus rutas `Disallow`, sus
+entradas `loc` y los campos de URL de `security.txt` se leen como lo que el sitio
+declara de sí mismo, así que una entrada de sitemap en otro host no se tira.
+
 Sobre la misma página en caché también puntúa la postura: qué cabeceras de
 seguridad faltan, si sigue instalada la página por defecto, si un error vuelca una
 traza, si las cookies llevan Secure y HttpOnly, si un script externo tiene hash de
