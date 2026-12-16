@@ -210,7 +210,8 @@ def _md_block(item: dict, *, green: bool, color: bool, candidate: bool,
 
 
 def render(main, candidates, *, fmt: str = "md", color: bool = True,
-           brief: bool = False, header: Optional[dict] = None) -> RenderResult:
+           brief: bool = False, header: Optional[dict] = None,
+           degraded=()) -> RenderResult:
     if fmt not in ("md", "json"):
         raise ValueError(f"unknown format {fmt!r}; use 'md' or 'json'")
     if header is not None and not isinstance(header, dict):
@@ -246,6 +247,7 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True,
         data = {
             "main": [_row(i, g) for i, g in zip(main_shown, green_flags)],
             "candidates": [_row(c, False) for c in cand_shown],
+            "degraded": list(degraded),
             "truncation": {
                 "main_truncated": main_trunc,
                 "candidates_truncated": cand_trunc,
@@ -262,7 +264,7 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True,
         lines.extend(_header_lines(header))
         lines.append(COMMAND_HELP)
         lines.append("")
-        lines.append(f"legend: {LEGEND}")
+        lines.append("legend: " + "".join(LEGEND))
         lines.append("")
     lines.append("MAIN")
     lines.extend(_summary_table(main_shown, green_flags, "", "confirmed"))
@@ -285,5 +287,12 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True,
     if notice:
         lines.append("")
         lines.append(notice)
+    if degraded:
+        lines.append("")
+        if brief:
+            lines.append(f"degraded: {len(degraded)}")
+        else:
+            lines.append(f"DEGRADED ({len(degraded)})")
+            lines.extend(f"  [!] {item}" for item in degraded)
     return RenderResult("md", green_ids, main_trunc, cand_trunc, notice,
                         text="\n".join(lines))

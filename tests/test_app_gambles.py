@@ -36,7 +36,7 @@ def test_a_catch_all_gamble_is_reported_and_not_confirmed():
     result = app.run(
         URL, machine=_machine(), transport=CatchAll(), fmt="json", color=False
     )
-    warnings = result.data["header"]["warnings"]
+    warnings = result.data["degraded"]
     assert any("catch-all 200" in warning for warning in warnings)
     assert not result.data["main"]
     for row in result.data["candidates"]:

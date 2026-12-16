@@ -79,6 +79,16 @@ def _port_role(port):
     return _PORT_ROLES.get(port)
 
 
+def _note_host(machine, url):
+    """A host counts only when the URL names one; a bare path names none."""
+    host = urlsplit(url).hostname
+    if not host:
+        return
+    if not hasattr(machine, "hosts"):
+        machine.hosts = set()
+    machine.hosts.add(host)
+
+
 def _target_probes(transport, url):
     """The TLS handshake the target saw, never the ones spent on public sources."""
     host = urlsplit(url).hostname or ""
@@ -374,7 +384,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
         )
         machine.requests_passive = int(getattr(stages.recon, "requests", 0) or 0)
         for page in getattr(stages.recon, "pages", ()):
-            machine.hosts.add(urlsplit(page.url).hostname or "")
+            _note_host(machine, page.url)
         recon = stages.recon
         # The passive phase has its own counter: --budget is about directed packets.
         b_signals = list(getattr(stages, "b_signals", ()))
@@ -466,7 +476,6 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
         engagement,
         main=parts.main,
         candidates=parts.candidates,
-        degraded=degraded,
         client=_client_label(transport),
     )
 
@@ -478,6 +487,7 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
         color=color,
         brief=brief,
         header=header,
+        degraded=degraded,
     )
     machine.set_report(result)
     machine.exit()
@@ -562,7 +572,7 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
             machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
             if not hasattr(machine, "hosts"):
                 machine.hosts = set()
-            machine.hosts.add(urlsplit(url).hostname or "")
+            _note_host(machine, url)
         except Exception as exc:  # noqa: BLE001 - a dead route is not a run failure
             degraded.append(f"{hypothesis['id']}: {type(exc).__name__}")
             continue
@@ -644,7 +654,7 @@ def _posture(hypotheses, machine, budget, transport, observations, honeypot, deg
         machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
         if not hasattr(machine, "hosts"):
             machine.hosts = set()
-        machine.hosts.add(urlsplit(url).hostname or "")
+        _note_host(machine, url)
         if kind == "https_redirect_absent":
             held = not posture.redirected_to_https(response)
         elif token:
@@ -831,7 +841,7 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
             machine.spent = getattr(machine, "spent", 0) + 1
             if not hasattr(machine, "hosts"):
                 machine.hosts = set()
-            machine.hosts.add(urlsplit(urljoin(origin, action["path"])).hostname or "")
+            _note_host(machine, urljoin(origin, action["path"]))
             if _offscope(urljoin(origin, action["path"]), response, action["path"], degraded):
                 continue
         except Exception as exc:  # noqa: BLE001 - a dead gamble is not a run failure

@@ -101,7 +101,7 @@ def _warnings(main: list, candidates: list, machine=None) -> list:
 
 
 def build_header(machine, target, ip, exposure, honeypot, engagement, *,
-                 main, candidates, degraded=(), client="") -> dict:
+                 main, candidates, client="") -> dict:
     """The §24 header. main and candidates are the real lists, not labels."""
     main = list(main)
     candidates = list(candidates)
@@ -131,6 +131,5 @@ def build_header(machine, target, ip, exposure, honeypot, engagement, *,
         "honeypot": getattr(honeypot, "level", honeypot),
         "timestamp": iso_z(machine.clock()),
         "engagement": engagement,
-        "warnings": _warnings(main, candidates, machine)
-        + [f"degraded: {item}" for item in degraded],
+        "warnings": _warnings(main, candidates, machine),
     }
