@@ -1,9 +1,9 @@
-"""Header: the sixteen fields, the warnings and the forensic band."""
+"""Header: the eighteen fields, the warnings and the forensic band."""
 import re
 
 import pytest
 
-from egress.report.header import FIELDS, build_header, forensic
+from egress.report.header import FIELDS, SCHEMA, build_header, forensic
 
 STAMP = 1_700_000_000.0
 ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
@@ -21,6 +21,8 @@ EXPECTED_FIELDS = (
     "requests_directed",
     "hosts_contacted",
     "footprint",
+    "version",
+    "schema",
     "exposure",
     "honeypot",
     "timestamp",
@@ -140,7 +142,7 @@ def test_warnings_is_a_list_and_empty_by_default():
     assert header()["warnings"] == []
 
 
-def test_the_sixteen_fields_are_exactly_these_in_order():
+def test_the_eighteen_fields_are_exactly_these_in_order():
     assert FIELDS == EXPECTED_FIELDS
 
 
@@ -273,3 +275,59 @@ def test_one_host_is_singular():
         main=[], candidates=[],
     )
     assert data["footprint"] == "1 passive, 0 directed, 1 host"
+
+def test_the_build_and_the_schema_are_published():
+    data = header()
+    assert isinstance(data["version"], str) and data["version"]
+    assert data["schema"] == SCHEMA
+
+
+def test_the_schema_names_the_report_format_and_the_spec_version():
+    assert SCHEMA == "egress-report/3.14"
+
+
+def test_a_dirty_tree_is_marked_in_the_version(monkeypatch):
+    import egress.report.header as header_module
+
+    monkeypatch.setattr(
+        header_module, "_git", lambda args: "abc1234" if args[0] == "rev-parse" else " M x"
+    )
+    assert header_module._version() == "abc1234-dirty"
+
+
+def test_a_clean_tree_is_not_marked(monkeypatch):
+    import egress.report.header as header_module
+
+    monkeypatch.setattr(
+        header_module, "_git", lambda args: "abc1234" if args[0] == "rev-parse" else ""
+    )
+    assert header_module._version() == "abc1234"
+
+
+def test_without_a_repository_the_installed_build_is_used(monkeypatch):
+    import importlib.metadata
+
+    import egress.report.header as header_module
+
+    def no_git(args):
+        raise OSError("no git")
+
+    monkeypatch.setattr(header_module, "_git", no_git)
+    monkeypatch.setattr(importlib.metadata, "version", lambda name: "9.9.9")
+    assert header_module._version() == "9.9.9"
+
+
+def test_unknown_when_neither_the_tree_nor_the_install_exists(monkeypatch):
+    import importlib.metadata
+
+    import egress.report.header as header_module
+
+    def no_git(args):
+        raise OSError("no git")
+
+    def no_install(name):
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(header_module, "_git", no_git)
+    monkeypatch.setattr(importlib.metadata, "version", no_install)
+    assert header_module._version() == "unknown"

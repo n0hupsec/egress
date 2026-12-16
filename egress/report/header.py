@@ -4,6 +4,7 @@ build_header returns a plain dict with the fields of 24 plus the client
 signature, in a fixed order. The two §3 warnings are computed from the real MAIN and CANDIDATES lists.
 The forensic estimate is a packet band against the budget, never a duration.
 """
+import subprocess
 from datetime import datetime, timezone
 
 FIELDS = (
@@ -18,7 +19,7 @@ FIELDS = (
     "requests_directed",
     "hosts_contacted",
     "footprint",
-    "exposure",
+    "version", "schema", "exposure",
     "honeypot",
     "timestamp",
     "engagement",
@@ -127,9 +128,41 @@ def build_header(machine, target, ip, exposure, honeypot, engagement, *,
         "requests_directed": directed,
         "hosts_contacted": hosts,
         "footprint": f"{passive} passive, {directed} directed, {hosts} host{plural}",
-        "exposure": str(getattr(exposure, "verdict", exposure) or "unknown"),
+        "version": _version(), "schema": SCHEMA, "exposure": str(getattr(exposure, "verdict", exposure) or "unknown"),
         "honeypot": getattr(honeypot, "level", honeypot),
         "timestamp": iso_z(machine.clock()),
         "engagement": engagement,
         "warnings": _warnings(main, candidates, machine),
     }
+
+
+SCHEMA = "egress-report/3.14"
+
+
+def _git(args):
+    return subprocess.run(
+        ["git", *args], capture_output=True, text=True, timeout=2, check=True
+    ).stdout.strip()
+
+
+def _version():
+    """The tree that produced this report, or the installed build.
+
+    The hash comes first: an installed version number is a constant that does
+    not move between commits, so alone it cannot identify the run. A dirty
+    tree is marked, because the hash would otherwise name a commit the report
+    was not produced from. unknown only when there is neither a repository nor
+    an install.
+    """
+    try:
+        head = _git(["rev-parse", "--short", "HEAD"])
+        if head:
+            return head + ("-dirty" if _git(["status", "--porcelain"]) else "")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from importlib.metadata import version
+
+        return version("egress")
+    except Exception:  # noqa: BLE001
+        return "unknown"
