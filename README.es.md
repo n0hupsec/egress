@@ -15,7 +15,6 @@ Desde cualquier sitio que resuelva el objetivo: normalmente internet, una URL, s
 
 Esa posición es el producto. La herramienta solo ve el borde, así que toda hipótesis sale de lo que el borde publica. No exige root y no hace ninguna lectura local, de modo que la red del propio auditor nunca puede confundirse con la del objetivo.
 
-
 No necesita sensor, ni agente, ni cuenta en la nube, ni credenciales.
 
 ## Lo que no hace
