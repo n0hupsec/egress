@@ -12,3 +12,4 @@ build/
 __pycache__/
 *.pyc
 dist/
+verify.ps1

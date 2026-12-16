@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.11
 frozen: 2026-12-16
-hash: 1055cf01db913b91abe439b25da262d4b5cc4533753225dc0aa1354e97542b1d
+hash: a67a3bc3c9dd2eb1606b9bb692c65984b0830043eedbb84466ad6c0e0eeb895d
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -240,6 +240,7 @@ collect/,analyze/,infer/,plan/,report/}, egress/data/, tests/fixtures/, tools/, 
 
 ## §27 Immutability
 SPEC.md is frozen by its hash. main rejects force-push and deletion; direct pushes
-are allowed for the sole maintainer. Stale approvals are discarded. spec.hash verified
-in CI. A code PR touching SPEC.md fails. A spec change
+are allowed for the sole maintainer. Stale approvals are discarded. CI runs the suite
+on the declared matrix; the frozen hash is checked before every commit. A code PR
+touching SPEC.md fails. A spec change
 only with the spec-change label and a hash update.
