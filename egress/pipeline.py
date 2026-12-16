@@ -1,5 +1,6 @@
 """Stage orchestration from real sources (SPEC §6, §7, §8, §10; ticket 13)."""
 from egress.plan import commands
+import re
 from dataclasses import dataclass
 
 from egress.analyze import Finding, analyze
@@ -51,14 +52,14 @@ KIND_MAP = {
 BASE_BY_KIND = {
     "internal_hostname": 30,
     "staging_hostname": 25,
-    "disallowed_path": 30,
-    "api_base": 25,
-    "secret_candidate": 25,
+    "disallowed_path": 18,
+    "api_base": 30,
+    "secret_candidate": 30,
     "js_endpoint": 20,
-    "admin_panel": 25,
+    "admin_panel": 30,
     "injectable_param": 20,
     "static_asset": 8,
-    "sourcemap": 20,
+    "sourcemap": 15,
     "html_comment": 15,
     "txt_token": 10,
     "spf_include": 10,
@@ -71,14 +72,14 @@ BASE_BY_KIND = {
     "cookie_domain": 20,
     "preconnect": 20,
     "security_header_absent": 12,
-    "mixed_content": 25,
-    "version_disclosure": 20,
+    "mixed_content": 12,
+    "version_disclosure": 10,
     "cookie_flag_absent": 20,
     "sri_absent": 15,
     "ssrf_param": 30,
     "known_cve": 30,
-    "verbose_error": 30,
-    "default_page": 25,
+    "verbose_error": 15,
+    "default_page": 18,
     "auth_challenge": 20,
     "https_redirect_absent": 25,
 }
@@ -432,7 +433,18 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
     return Stages(
         ip, recon, tuple(findings), resolution, b_signals, tuple(notes)
     )
+# Bugcrowd VRT: an exposed admin portal and a secret on a public asset are P1;
+# a banner or a public robots.txt is P5. A robots entry is a hint, not a route.
+# Auth paths and api documents are what actually gets exploited next.
 DECLARED_BASE_FACTOR = 0.6
+AUTH_BOOST = 10
+API_DOC_BOOST = 12
+BASE_CEILING = 40
+AUTH_RE = re.compile(
+    r"/(?:login|signin|sign-in|auth|oauth|sso|token|refresh|session|password|"
+    r"reset|forgot|register|openid-configuration)(?:/|$|\?)"
+)
+API_DOC_RE = re.compile(r"/(?:swagger|api-docs|openapi|redoc|graphql)(?:/|$|\.)")
 
 
 def _interest_inputs(kind, value, occurrences=1, declared=""):
@@ -446,6 +458,11 @@ def _interest_inputs(kind, value, occurrences=1, declared=""):
     hints = [hint for hint in NAME_HINTS if hint in low]
     path = urlsplit(value).path if "://" in value else value
     base = BASE_BY_KIND.get(kind, 10)
+    if AUTH_RE.search(path):
+        base += AUTH_BOOST
+    if API_DOC_RE.search(path):
+        base += API_DOC_BOOST
+    base = min(base, BASE_CEILING)
     if declared:
         base = max(8, int(base * DECLARED_BASE_FACTOR))
     return {
@@ -453,7 +470,7 @@ def _interest_inputs(kind, value, occurrences=1, declared=""):
         "path_depth": path.count("/"),
         "role": "vpn" if hints and any(h in PIVOT_HINTS for h in hints) else "web",
         "name_hints": len(hints),
-        "signal": "preauth" if kind in ("disallowed_path", "api_base") else None,
+        "signal": "preauth" if kind in ("disallowed_path", "api_base", "admin_panel", "auth_challenge") else None,
         "pivot": bool(hints) and any(h in PIVOT_HINTS for h in hints),
         "criticality": kind == "internal_hostname" and bool(hints),
         "occurrences": int(occurrences or 1),

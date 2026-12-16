@@ -179,3 +179,35 @@ def test_a_declared_row_weighs_less_than_a_called_route():
     )[0]
     assert called["base"] == 20
     assert declared["base"] == 12
+
+def test_an_auth_path_outranks_a_plain_page():
+    from egress.pipeline import _interest_inputs as inputs
+
+    page = inputs("js_endpoint", "/contacto")
+    auth = inputs("js_endpoint", "/api/auth")
+    assert page["base"] < auth["base"]
+
+
+def test_an_api_document_outranks_a_plain_page():
+    from egress.pipeline import _interest_inputs as inputs
+
+    page = inputs("js_endpoint", "/contacto")
+    spec = inputs("js_endpoint", "/openapi.json")
+    assert page["base"] < spec["base"]
+
+
+def test_a_robots_entry_is_a_hint_and_weighs_below_a_real_route():
+    from egress.pipeline import _interest_inputs as inputs
+
+    entry = inputs("disallowed_path", "/admin")
+    plain = inputs("js_endpoint", "/s.js")
+    assert entry["base"] < plain["base"]
+    assert entry["signal"] == "preauth"
+
+
+def test_the_boost_is_capped_and_the_declared_discount_still_applies():
+    from egress.pipeline import _interest_inputs as inputs
+
+    assert inputs("js_endpoint", "/api/oauth/token")["base"] <= 40
+    static = "https://a.example/sitemap.xml"
+    assert inputs("js_endpoint", "/api/auth", 1, static)["base"] == 18
