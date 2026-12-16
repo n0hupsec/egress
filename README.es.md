@@ -7,7 +7,6 @@ borde del DMZ. Lee lo que el borde expone, lo convierte en hipótesis falsables
 sobre lo que hay detrás, y escribe dos listas ordenadas: lo que sostiene la
 evidencia y lo que sigue siendo una suposición. Aconseja; nunca explota.
 
-Estado: implementación de referencia. CI en Linux y Windows; la plataforma objetivo es Linux (SPEC §2).
 
 ## Dónde se ejecuta
 
