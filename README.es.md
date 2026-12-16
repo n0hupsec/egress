@@ -64,6 +64,10 @@ presupuesto, su propia concurrencia y un timeout que informa `filtered` y nunca
 `closed`. Está desactivada por defecto porque es lo más ruidoso que hace la
 herramienta.
 
+![Rastro del lanzamiento en el receptor](docs/egress-noise.png)
+
+*Lo que deja el lanzamiento en el receptor, con el barrido de puertos apagado.*
+
 ## Instalación
 
 Python 3.11 o superior, y un solo comando:
@@ -134,6 +138,10 @@ y después el razonamiento y el comando de cada fila.
 Una fila lleva `[+]` cuando está defendida: observación directa, sin honeypot alto y con
 señal de preauth o un interés de 70 o más. Cuando nada llega a ese listón, el informe lo
 dice, y ese es el resultado honesto: una página que responde no prueba un cruce.
+
+![Salida de egress contra el host de laboratorio](docs/egress-report.png)
+
+*Lanzamiento real contra el host de laboratorio.*
 
 ## Firma del cliente
 

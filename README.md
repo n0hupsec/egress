@@ -77,6 +77,10 @@ port list (176 entries, one comment per service) with its own budget, its own
 concurrency and a timeout that reports `filtered` rather than `closed`. It is off by
 default because it is the loudest thing the tool can do.
 
+![Rastro del lanzamiento en el receptor](docs/egress-noise.png)
+
+*Lo que deja el lanzamiento en el receptor, con el barrido de puertos apagado.*
+
 ## Install
 
 Python 3.11 or newer, and one command:
@@ -149,6 +153,10 @@ A row is marked `[+]` when it is defended: a direct observation, no high honeypo
 either a preauth signal or an interest of at least 70. When nothing reaches that bar the
 report says so, and that is the honest result: a page that answers does not prove a
 crossing.
+
+![Salida de egress contra el host de laboratorio](docs/egress-report.png)
+
+*Lanzamiento real contra el host de laboratorio.*
 
 ## Client signature
 
