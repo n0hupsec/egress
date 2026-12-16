@@ -143,7 +143,7 @@ py -3.13 -m egress --transport real --format md --brief --no-sources --confirm -
 ```
 
 El informe completo de una ejecución así está en
-[`examples/report.md`](examples/report.md). Abre con una tabla de una línea por hallazgo
+[`reports/`](reports/). Cada informe abre con una tabla de una línea por hallazgo
 y después el razonamiento y el comando de cada fila.
 
 Una fila lleva `[+]` cuando está defendida: observación directa, sin honeypot alto y con

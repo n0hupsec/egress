@@ -149,7 +149,7 @@ few deliberate positives, and it needs no lab.
 py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
 ```
 
-The full report of a run like this is in [`examples/report.md`](examples/report.md). It
+The full report of a run like this is in [`reports/`](reports/). It
 opens with a one-line-per-finding table, then the reasoning and the command behind each
 row.
 
