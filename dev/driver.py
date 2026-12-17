@@ -20,14 +20,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from openai import OpenAI
-
 ROOT = Path(__file__).resolve().parent.parent
 FORBIDDEN = {"SPEC.md", "SPEC.sha256", "verify.ps1"}
-FORBIDDEN_DIRS = ()
 
 PRELOAD = [
-    "TRACE.md",
     "egress/errors.py",
     "egress/state.py",
     "egress/guards.py",
@@ -112,7 +108,7 @@ def posix(rel: str) -> str:
 
 def check_write(rel: str, allow: list[str]) -> Path:
     relposix = posix(rel)
-    if relposix in FORBIDDEN or relposix.startswith(FORBIDDEN_DIRS):
+    if relposix in FORBIDDEN:
         raise ToolError(f"frozen: {relposix}")
     if not any(relposix == a or relposix.startswith(a + "/") for a in allow):
         raise ToolError(f"outside Allowed paths: {relposix}")
@@ -195,15 +191,16 @@ def prune(messages, keep_last=2, budget=40_000):
         total -= len(c) - 400
 
 
-def build_context(ticket: str) -> str:
+def build_context(ticket) -> str:
     parts = [tool_read_files(PRELOAD)]
-    parts.append(f"### {ticket}\n" + (ROOT / ticket).read_text(encoding="utf-8"))
+    if ticket:
+        parts.append(f"### {ticket}\n" + (ROOT / ticket).read_text(encoding="utf-8"))
     return "\n\n".join(parts)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ticket", required=True)
+    ap.add_argument("--ticket", default=None)
     ap.add_argument("--allow", action="append", default=[],
                     help="allowed path; repeatable or comma-separated")
     ap.add_argument("--model", default=MODEL)
@@ -236,6 +233,8 @@ def main() -> int:
         print("---")
         print(f"(total {len(ctx)} chars, rest omitted)")
         return 0
+
+    from openai import OpenAI
 
     client = OpenAI(api_key=os.environ["EGRESS_KEY"], base_url=BASE)
     messages = [{"role": "system", "content": system},
@@ -271,7 +270,7 @@ def main() -> int:
             print(f"\n[{turns}] {m.content.strip()}")
 
         if not m.tool_calls:
-            if "LISTO" in (m.content or ""):
+            if "DONE" in (m.content or ""):
                 break
             continue
 

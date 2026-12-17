@@ -1,0 +1,10 @@
+reports/
+docs/
+tests/
+lab/
+dev/
+.git/
+.venv*/
+__pycache__/
+*.pyc
+*.txt

@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from egress import cli, errors, ports
+from egress import cli, errors
+from egress.plan import ports
 from egress.state import Machine
 
 ROOT = Path(__file__).resolve().parents[1]
