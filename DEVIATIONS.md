@@ -62,6 +62,42 @@ A closed row added after the squash must link its test: `- <text> - `<commit>` -
 - doctor imported a module the code never uses and created the artifacts directory as a side effect - `55117e8`.
 - The runtime guard had no coverage because conftest stubs reality for the whole suite - `55117e8`.
 
+- Budget único en `_probe` - `9dd2464` - tests: tests/test_single_budget.py::test_one_budget_per_probe
+- `admitted` es lo gastado - `9dd2464` - tests: tests/test_single_budget.py::test_admitted_is_the_budget_used
+- `hard_cap` None por defecto - `9dd2464` - tests: tests/test_budget.py::test_default_hard_cap_is_none
+- `--scanports` dentro del presupuesto - `9dd2464` - tests: tests/test_scan_budget.py::test_scanports_spends_from_the_shared_budget
+- Frenada por rechazo - `9dd2464` - tests: tests/test_rejection_brake.py::test_two_consecutive_403s_block_the_phase
+- `Retry-After` - `9dd2464` - tests: tests/test_retry_after.py::test_retry_after_on_429_waits
+- `spent`/`blocked` en header - `9dd2464` - tests: tests/test_header_spent_blocked.py::test_spent_and_blocked_are_in_the_field_list
+- Redirect interno - `9dd2464` - tests: tests/test_internal_redirect.py::test_an_internal_redirect_is_followed_and_recorded
+- `scope_passive` - `9dd2464` - tests: tests/test_internal_redirect.py::test_an_internal_route_is_not_probed_out_of_scope
+- `siblings` en analyze - `9dd2464` - tests: tests/test_siblings_and_local.py::test_pipeline_passes_siblings_to_analyze
+- Hosts locales en js_endpoints - `9dd2464` - tests: tests/test_siblings_and_local.py::test_a_local_host_survives_the_shape_filter
+- V3 alcanzable - `9dd2464` - tests: tests/test_veracity_accum.py::test_two_confirmations_give_v3
+- Firma híbrida - `9dd2464` - tests: tests/test_impersonate_headers.py::test_the_chromium_profile_leaves_the_headers_to_the_profile
+- Orden de Chrome - `9dd2464` - tests: tests/test_header_order.py::test_the_header_order_matches_chrome
+- `--language` - `9dd2464` - tests: tests/test_language_flag.py::test_the_cli_accepts_language
+- Probe TLS opt-in - `9dd2464` - tests: tests/test_tls_probe_optin.py::test_tls_probe_is_off_by_default
+- Señales falsas de resolve - `9dd2464` - tests: tests/test_truthfulness.py::test_x_cache_is_a_cdn_header_not_an_asn
+- Footprint con sources - `9dd2464` - tests: tests/test_truthfulness.py::test_the_source_hosts_are_recorded
+- Señales con productor real - `9dd2464` - tests: tests/test_origin_signals.py::test_only_produced_signals_remain
+- Baseline plausible - `9dd2464` - tests: tests/test_ndr_tells.py::test_baseline_path_is_not_well_known
+- Gambles opt-in - `9dd2464` - tests: tests/test_ndr_tells.py::test_gambles_are_off_by_default
+- Jitter log-normal - `9dd2464` - tests: tests/test_jitter_model.py::test_default_jitter_is_lognormal
+- `_timing_note` - `9dd2464` - tests: tests/test_timing_note.py::test_the_dead_address_is_private_not_documentation
+- Orden del scan - `9dd2464` - tests: tests/test_scan_order.py::test_the_scan_order_is_not_the_file_order
+- Listener - `9dd2464` - tests: tests/test_listener_public.py::test_public_host_is_what_goes_in_the_url
+- Guard en push - `9dd2464` - tests: tests/test_guard_workflow.py::test_guard_runs_on_push_to_main
+- Ledger rule - `9dd2464` - tests: tests/test_deviations_ledger.py::test_the_ledger_states_the_rule
+- `_green_eligible` una fuente - `9dd2464` - tests: tests/test_green_source.py::test_item_honeypot_is_ignored_when_it_disagrees
+- Honeypot unresolvable - `9dd2464` - tests: tests/test_unresolvable_names.py::test_internal_names_that_do_not_resolve_are_a_signal
+- `--syn`/`--all` retirados - `9dd2464` - tests: tests/test_retired_surface.py::test_syn_and_all_flags_are_gone
+- Kinds retirados - `9dd2464` - tests: tests/test_retired_kinds.py::test_observe_kinds_are_gone
+- Driver limpio - `9dd2464` - tests: tests/test_driver_clean.py::test_trace_is_not_preloaded
+- Dockerfile - `9dd2464` - tests: tests/test_dockerfile.py::test_dockerfile_installs_the_package
+- `_peer_sans` DER - `9dd2464` - tests: tests/test_peer_sans.py::test_binary_cert_is_used_when_the_dict_is_empty
+- SPEC sync - `9dd2464` - tests: tests/test_spec_sync.py::test_spec_path_depth_matches_the_code
+
 ## False positives
 - The interest inputs omit intel, external, blast_radius and honeypot: those are set by the run, not by the finding.
 - `POSTURE_BUDGET` ignores `--budget`: the directed posture checks keep their own two packets, like the gambles (SPEC 14).
