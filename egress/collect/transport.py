@@ -224,27 +224,85 @@ def _maybe_wait(response):
         pace.wait_exact(seconds)
 
 
-def _headers(user_agent, referer, browser=False, language="", cookie=""):
-    """Headers for the stdlib client; the impersonated one lets its profile decide."""
-    if browser:
-        chromium = "Chrome/" in user_agent or "Edg/" in user_agent
-        major = identity.major_of(user_agent) or identity.REFERENCE_MAJOR
-        headers = {
-            "Upgrade-Insecure-Requests": "1",
-            "User-Agent": user_agent,
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,"
-                      "image/avif,image/webp,*/*;q=0.8",
-            "Sec-Fetch-Site": "none",
+CHROME_HEADER_ORDER = (
+    "Connection",
+    "sec-ch-ua",
+    "sec-ch-ua-mobile",
+    "sec-ch-ua-platform",
+    "sec-ch-ua-full-version-list",
+    "sec-ch-ua-arch",
+    "sec-ch-ua-bitness",
+    "sec-ch-ua-wow64",
+    "sec-ch-ua-model",
+    "sec-ch-ua-platform-version",
+    "Upgrade-Insecure-Requests",
+    "User-Agent",
+    "Accept",
+    "Sec-Fetch-Site",
+    "Sec-Fetch-Mode",
+    "Sec-Fetch-User",
+    "Sec-Fetch-Dest",
+    "Accept-Encoding",
+    "Accept-Language",
+    "Referer",
+    "Cookie",
+)
+
+IMAGE_EXT = frozenset({"png", "jpg", "jpeg", "gif", "webp", "svg", "ico", "bmp", "avif"})
+
+
+def _dest_for(url):
+    """Sec-Fetch-Dest for a URL, by its path extension."""
+    path = urlsplit(url or "").path.lower()
+    tail = path.rsplit("/", 1)[-1]
+    ext = tail.rsplit(".", 1)[-1] if "." in tail else ""
+    if ext == "js":
+        return "script"
+    if ext == "css":
+        return "style"
+    if ext in IMAGE_EXT:
+        return "image"
+    if ext in ("json", "map"):
+        return "empty"
+    return "document"
+
+
+def _sec_fetch(dest, same_origin):
+    """The four Sec-Fetch-* headers Chrome sends for this kind of request."""
+    if dest == "document":
+        return {
+            "Sec-Fetch-Site": "same-origin" if same_origin else "none",
             "Sec-Fetch-Mode": "navigate",
             "Sec-Fetch-User": "?1",
             "Sec-Fetch-Dest": "document",
-            "Connection": "close",
-            "Accept-Encoding": "gzip, deflate",
-            "Accept-Language": language or identity.LANGUAGE,
         }
+    mode = "cors" if dest == "empty" else "no-cors"
+    return {
+        "Sec-Fetch-Site": "same-origin" if same_origin else "cross-site",
+        "Sec-Fetch-Mode": mode,
+        "Sec-Fetch-Dest": dest,
+    }
+
+
+def _headers(user_agent, referer, browser=False, language="", cookie="",
+             dest="document", same_origin=False):
+    """Headers for the stdlib client, in Chrome's order; the impersonated one lets its profile decide."""
+    if browser:
+        chromium = "Chrome/" in user_agent or "Edg/" in user_agent
+        major = identity.major_of(user_agent) or identity.REFERENCE_MAJOR
+        headers = {}
+        headers["Connection"] = "close"
         if chromium:
             headers.update(identity.hints(major))
-
+        headers["Upgrade-Insecure-Requests"] = "1"
+        headers["User-Agent"] = user_agent
+        headers["Accept"] = (
+            "text/html,application/xhtml+xml,application/xml;q=0.9,"
+            "image/avif,image/webp,*/*;q=0.8"
+        )
+        headers.update(_sec_fetch(dest, same_origin))
+        headers["Accept-Encoding"] = "gzip, deflate"
+        headers["Accept-Language"] = language or identity.LANGUAGE
     else:
         headers = {
             "User-Agent": user_agent,
@@ -252,10 +310,10 @@ def _headers(user_agent, referer, browser=False, language="", cookie=""):
             "Accept-Encoding": "gzip",
             "Connection": "close",
         }
-    if cookie:
-        headers["Cookie"] = cookie
     if referer:
         headers["Referer"] = referer
+    if cookie:
+        headers["Cookie"] = cookie
     return headers
 
 
@@ -342,13 +400,17 @@ class HttpTransport:
             size += len(chunk)
 
     def __call__(self, url, follow=True):
+        referer = self.referer or identity.referer_for(url)
+        same_origin = bool(referer) and urlsplit(referer).hostname == urlsplit(url).hostname
         request = urllib.request.Request(
             url, headers=_headers(
                 self.user_agent,
-                self.referer or identity.referer_for(url),
+                referer,
                 self.browser,
                 self.language,
                 self._cookie(url),
+                dest=_dest_for(url),
+                same_origin=same_origin,
             )
         )
         deadline = self._clock() + self.timeout
