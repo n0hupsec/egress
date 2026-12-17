@@ -551,8 +551,6 @@ def _actions(hypotheses, machine):
         role,
         open_ports=getattr(machine, "open_ports", ()),
         confirm=machine.confirm,
-        syn=getattr(machine, "syn", False),
-        all_ports=getattr(machine, "all_ports", False),
     )
     actions = []
     for entry in plan.entries:

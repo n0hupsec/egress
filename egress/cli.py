@@ -206,8 +206,6 @@ def main(argv=None):
             confirm=args.confirm,
             force=args.force,
             budget=10 if args.budget is None else args.budget,
-            syn=args.syn,
-            all_ports=args.all,
         )
         # --profile and --ref are stored only (ticket 07a contract 3). They are
         # configuration, set after construction and therefore outside the panic

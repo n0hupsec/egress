@@ -16,8 +16,7 @@ Kind = Literal[
     "version_disclosure", "sri_absent", "mixed_content", "https_redirect_absent",
     "ssrf_param", "known_cve", "default_page", "verbose_error", "auth_challenge",
     # observe kinds
-    "port_state", "dns_record", "tls_banner", "route", "iface", "neigh",
-    "socket", "mount", "resolv", "rdns",
+    "port_state", "dns_record", "tls_banner", "rdns",
 ]
 
 KINDS = frozenset(get_args(Kind))

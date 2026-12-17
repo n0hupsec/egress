@@ -26,7 +26,7 @@ STATES = [
 
 class Machine:
     def __init__(self, *, confirm=False, force=False, budget=10, clock=None,
-                 iface="", syn=False, all_ports=False):
+                 iface=""):
         # No local read: the auditor runs from outside and never touches this host.
         self.iface = iface or ""
         self.clock = clock if clock is not None else time.time

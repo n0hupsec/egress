@@ -48,20 +48,17 @@ def test_udp_ports_are_udp():
     assert all(entry.proto == "udp" for entry in ports.order([623, 161]))
 
 
-def test_syn_method_is_marked():
+def test_the_method_is_connect():
     assert ports.build(DATA, "web").method == "connect"
-    assert ports.build(DATA, "web", syn=True).method == "syn"
 
 
 def test_unknown_role_falls_back_to_unknown():
     assert len(ports.load_role(DATA, "nope")) == ports.UNKNOWN_COUNT
 
 
-def test_all_ports_lifts_the_unknown_cap():
+def test_unknown_role_is_capped_at_six():
     full = ports.load_roles(DATA)["unknown"]
     capped = ports.load_role(DATA, "nope")
-    lifted = ports.load_role(DATA, "nope", all_ports=True)
-    assert lifted == full
     assert len(capped) == min(len(full), ports.UNKNOWN_COUNT)
 
 def test_the_vpn_udp_ports_are_udp_class():

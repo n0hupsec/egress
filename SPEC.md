@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: 6b4e3dd90fbb227e2689569cecf991c9acb2a47f422d41bbeaec9ae3e6efbefd
+hash: 73013e8de7478ebfc6b4429b1c38dd169d30f2c57e4d34d24fdf654f8409410c
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -82,7 +82,7 @@ A sitemapindex is followed one level and the child sitemap takes one of the four
 slots. Past 200 loc entries the list is cut and the degradation is noted.
 A same-host absolute URL is an entry only when it looks like a route; a page path is not.
 A declared route carries the static that declared it and weighs below a called route.
-ALL subdomains are ranked by interest; 20 on screen, --all for the rest. They are
+ALL subdomains are ranked by interest; 20 on screen. They are
 intelligence, not targets; they are promoted only with --target. Dedupe by application
 fingerprint (favicon + title + header signature), one per cluster, noting size.
 
@@ -146,8 +146,7 @@ web 443/80/8443/8080/8000. mail 25/587/465/993. mgmt 22/3389/5985/623u/161u. fil
 22/443/80/445/3389/8080. dmz 176 entries, curated: the --scanports sweep, never
 part of the default plan.
 Gates first, then services that filter without auth, then trivial web, UDP last (only with
---confirm). Already open ports: cost 0 and first position. Role unknown => 6 ports. By
-default --connect; --syn only under pressure and marked.
+--confirm). Already open ports: cost 0 and first position. Role unknown => 6 ports. The method is always connect.
 
 ## §14 Betting set
 /.git/HEAD, /.env, backup.zip, /actuator/env, /v2/api-docs. gamble_budget: 5 on onprem_ngfw,

@@ -61,14 +61,14 @@ def load_roles(path):
     return roles
 
 
-def load_role(path, role, all_ports=False):
+def load_role(path, role):
     roles = load_roles(path)
     if role not in roles:
         role = UNKNOWN_ROLE
     ports = roles.get(role)
     if not ports:
         raise ValueError(f"unknown role: {role}")
-    if role == UNKNOWN_ROLE and not all_ports:
+    if role == UNKNOWN_ROLE:
         return ports[:UNKNOWN_COUNT]
     return ports
 
@@ -89,8 +89,8 @@ def order(ports, open_ports=()):
     return tuple(entry for _, entry in ranked)
 
 
-def build(path, role, *, open_ports=(), confirm=False, syn=False, all_ports=False):
-    entries = order(load_role(path, role, all_ports), open_ports)
+def build(path, role, *, open_ports=(), confirm=False):
+    entries = order(load_role(path, role), open_ports)
     if not confirm:
         entries = tuple(entry for entry in entries if entry.proto != "udp")
-    return PortPlan(entries, "syn" if syn else "connect")
+    return PortPlan(entries, "connect")
