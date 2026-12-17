@@ -5,8 +5,8 @@ Usage:
   $env:EGRESS_KEY = "..."
   $env:EGRESS_MODEL = "..."
   $env:EGRESS_PRICES = "in,out"        # USD per 1M tokens, e.g. 1.00,3.00
-  python tools\driver.py --ticket tickets\ticket07a.md --dry-run
-  python tools\driver.py --ticket tickets\ticket07a.md `
+  python dev\driver.py --ticket tickets\ticket07a.md --dry-run
+  python dev\driver.py --ticket tickets\ticket07a.md `
       --allow egress/cli.py,egress/app.py,tests/test_cli_e2e.py `
       --allow tests/fixtures/e2e_transport.py,tests/fixtures/e2e_observations.json
 

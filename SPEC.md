@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: f220f3fb8ae26663841ea32cb1bbf90f1a9aa52143e1d93769e0ac6e309b8b58
+hash: c50aaab6d5125d3919c08c1a468d03bd35236b2449c4e42dda7a3db7b30d0cd6
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -247,7 +247,7 @@ dependencies.
 
 ## §26 Structure
 egress/{cli.py,__main__.py,app.py,pipeline.py,doctor.py,state.py,guards.py,errors.py,model/,
-collect/,analyze/,infer/,plan/,report/}, egress/data/, tests/fixtures/, tools/, reports/
+collect/,analyze/,infer/,plan/,report/}, egress/data/, tests/fixtures/, dev/, reports/
 
 ## §27 Immutability
 SPEC.md is frozen by its hash. main rejects force-push and deletion; direct pushes
