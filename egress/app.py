@@ -371,6 +371,9 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
     extra = []
     degraded = []
     b_signals = []
+    listener = getattr(machine, "listener", None)
+    if listener is not None and getattr(listener, "note", ""):
+        degraded.append(listener.note)
 
     machine._go("RECON_EXT")
     recon = None

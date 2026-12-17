@@ -22,7 +22,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 class Listener:
     """Binds ADDR:PORT and records every path it receives."""
 
-    def __init__(self, advertise, port=0):
+    def __init__(self, advertise, port=0, public=""):
         bind = "0.0.0.0"
         if advertise == "localhost":
             bind = "127.0.0.1"
@@ -32,24 +32,41 @@ class Listener:
                 bind = advertise
             except ValueError:
                 bind = "0.0.0.0"
-        self.server = http.server.ThreadingHTTPServer((bind, int(port)), _Handler)
-        self.server.seen = []
         self.advertise = advertise
-        self.port = self.server.server_address[1]
+        self.public = public or advertise
+        self.note = ""
+        self.server = None
+        self.port = 0
         self._thread = None
+        try:
+            self.server = http.server.ThreadingHTTPServer((bind, int(port)), _Handler)
+            self.server.seen = []
+            self.port = self.server.server_address[1]
+        except PermissionError:
+            self.note = (
+                f"listen on port {port} needs privilege; "
+                f"use a port above 1024 or run as root"
+            )
 
     @property
     def seen(self):
+        if self.server is None:
+            return []
         return list(self.server.seen)
 
     def url(self, token):
-        return f"http://{self.advertise}:{self.port}/{token}"
+        return f"http://{self.public}:{self.port}/{token}"
 
     def start(self):
+        if self.server is None:
+            return self
         self._thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self._thread.start()
         return self
 
     def stop(self):
-        self.server.shutdown()
+        if self.server is None:
+            return
+        if self._thread is not None:
+            self.server.shutdown()
         self.server.server_close()

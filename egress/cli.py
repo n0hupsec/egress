@@ -105,6 +105,10 @@ def _parser():
         "--listen", default="", help="ADDR:PORT to receive the SSRF callback"
     )
     parser.add_argument(
+        "--listen-public", default="",
+        help="host the target should call back; defaults to the bind address",
+    )
+    parser.add_argument(
         "--internal", default="", help="ADDR[:PORT] to time from the target"
     )
     parser.add_argument(
@@ -196,6 +200,7 @@ def main(argv=None):
         except OSError as exc:
             parser.error(f"--ca-bundle {args.ca_bundle!r}: {exc}")
     machine = None
+    listener = None
     try:
         machine = Machine(
             confirm=args.confirm,
@@ -214,7 +219,10 @@ def main(argv=None):
         if args.listen:
             from egress.collect import listener as listener_mod
             host, _, port = args.listen.partition(":")
-            machine.listener = listener_mod.Listener(host, int(port or 0)).start()
+            listener = listener_mod.Listener(
+                host, int(port or 0), args.listen_public
+            ).start()
+            machine.listener = listener
         machine.internal = args.internal
         machine.scanports = args.scanports
         machine.scan_timeout = args.scan_timeout
@@ -256,6 +264,9 @@ def main(argv=None):
             return _fail("E_GENERIC", exc, machine)
         machine.panic()
         return _fail("E_PANIC", exc, machine)
+    finally:
+        if listener is not None:
+            listener.stop()
 
     sys.stdout.write(_payload(result))
     return 0
