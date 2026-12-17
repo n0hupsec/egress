@@ -121,6 +121,10 @@ def _parser():
         help="Accept-Language to send; the profile decides by default",
     )
     parser.add_argument(
+        "--tls-probe", action="store_true",
+        help="read the peer certificate with a second handshake; off by default",
+    )
+    parser.add_argument(
         "--impersonate", default="",
         help="browser wire signature via curl_cffi; the newest Chrome profile is the default",
     )
@@ -219,6 +223,7 @@ def main(argv=None):
             ca_bundle=args.ca_bundle,
             insecure=args.insecure,
             language=args.language,
+            tls_probe=args.tls_probe,
         )
         result = app.run(
             args.url,

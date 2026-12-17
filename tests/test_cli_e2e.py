@@ -136,7 +136,7 @@ def test_exit_5_select_empty(monkeypatch):
         def analyze(self, url, ip):
             return []
 
-    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="", ca_bundle="", insecure=False, language="": EmptyTransport())
+    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="", ca_bundle="", insecure=False, language="", tls_probe=False: EmptyTransport())
     code, out, err = _run_cli([URL])
     assert code == 5
     assert out == ""
@@ -151,7 +151,7 @@ def test_exit_5_select_empty_force_reports(monkeypatch):
         def analyze(self, url, ip):
             return []
 
-    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="", ca_bundle="", insecure=False, language="": EmptyTransport())
+    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="", ca_bundle="", insecure=False, language="", tls_probe=False: EmptyTransport())
     code, out, err = _run_cli([URL, "--force"])
     assert code == 0
     assert err == ""
@@ -448,6 +448,6 @@ def test_jitter_accepts_a_window(monkeypatch):
         def analyze(self, url, ip):
             return []
 
-    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="", ca_bundle="", insecure=False, language="": EmptyTransport())
+    monkeypatch.setattr(app, "load_transport", lambda name, iface=None, proxy="", user_agent="", referer="", impersonate="", ca_bundle="", insecure=False, language="", tls_probe=False: EmptyTransport())
     code, out, err = _run_cli([URL, "--jitter", "0-3"])
     assert code == 5

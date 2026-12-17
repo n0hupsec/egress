@@ -129,7 +129,7 @@ class ImpersonatedTransport:
     """Same interface as HttpTransport, with a browser's wire signature."""
 
     def __init__(self, profile="", timeout=10.0, user_agent="", referer="",
-                 proxy="", iface="", language="", tls_probe=True, ca_bundle="",
+                 proxy="", iface="", language="", tls_probe=False, ca_bundle="",
                  insecure=False):
         try:
             from curl_cffi import requests
@@ -153,6 +153,15 @@ class ImpersonatedTransport:
         self._session = requests.Session()
         self.client = f"curl_cffi {self.profile}"
         note = "" if _x509 is not None else "sans unavailable: pip install cryptography"
+        if not self.tls_probe and self.chromium:
+            note = "; ".join(
+                part
+                for part in (
+                    note,
+                    "cert SANs unavailable: TLS probe disabled (use --tls-probe)",
+                )
+                if part
+            )
         if identity.major_of(self.user_agent) not in ("", self.major):
             note = "; ".join(
                 part

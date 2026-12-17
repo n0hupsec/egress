@@ -114,7 +114,7 @@ DEFAULT_PROFILE = ""  # empty means the newest Chrome profile the build ships
 
 
 def load_transport(name, iface=None, proxy="", user_agent="", referer="", impersonate="",
-                   ca_bundle="", insecure=False, language=""):
+                   ca_bundle="", insecure=False, language="", tls_probe=False):
     """Return the transport named by --transport.
 
     The fake is a test double living in egress/fixtures; it is loaded lazily so
@@ -143,6 +143,7 @@ def load_transport(name, iface=None, proxy="", user_agent="", referer="", impers
                     ca_bundle=ca_bundle,
                     insecure=insecure,
                     language=language,
+                    tls_probe=tls_probe,
                 )
             except transport.TransportError:
                 if impersonate:
@@ -393,6 +394,8 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
             pace=pacing,
         )
         degraded.extend(getattr(stages, "degraded", ()))
+        if getattr(transport, "tls_probe", None) is False and getattr(transport, "chromium", False):
+            degraded.append("cert SANs unavailable: TLS probe disabled (use --tls-probe)")
         machine.requests_passive = int(getattr(stages.recon, "requests", 0) or 0) + int(
             getattr(stages, "source_requests", 0) or 0
         )
