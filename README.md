@@ -5,15 +5,14 @@ It reads what the edge exposes, turns that into falsifiable hypotheses about
 what is reachable behind it, and prints two ordered lists: what the evidence
 supports, and what is still a guess. It advises; it never exploits.
 
-## What this is, in plain words
+## What the tool does
 
 A company's public website sits in a DMZ: a small exposed network between the
 internet and the internal network. The question an auditor asks is: from the
 outside, what can I learn about what sits behind that edge?
 
 egress answers that question without attacking anything. You give it one URL.
-It reads what the site already publishes — its pages, its headers, its
-certificates, its robots.txt — and turns that into a list of hypotheses: "this
+It reads what the site already publishes (its pages, its headers, its certificates, its robots.txt) and turns that into a list of hypotheses: "this
 path might reach an internal service", "this hostname might be internal", "this
 cookie might be scoped too wide". Each hypothesis comes with the reason it is
 not proven yet and the exact check that would prove it.
@@ -64,8 +63,7 @@ page and the resources the page declares, and from those the analyzer reads the
 cookies, the backend names in its proxy headers, its `preconnect` hints and the
 forms that post elsewhere. Certificates give up their SANs (on the stdlib client,
 or with `--tls-probe` on the impersonated one), redirects give up where the edge
-hands over — a redirect to a local host is followed and analyzed, a public one is
-named — and the markup gives up its comments, sourcemaps and API bases.
+hands over (a redirect to a local host is followed and analyzed, a public one is named) and the markup gives up its comments, sourcemaps and API bases.
 
 The statics a crawler would ask for are fetched too, and none is a probe: `robots.txt`,
 `sitemap.xml`, `security.txt` and `humans.txt`. Their `Disallow` routes, their `loc`
@@ -113,8 +111,7 @@ loudest thing the tool can do.
 `/actuator/env`, `/v2/api-docs`). It is off by default: those paths are the first thing a
 WAF flags.
 
-When the target pushes back — two consecutive 403, 429 or 503 responses — the directed
-phase stops and the header says `blocked: yes`. A numeric `Retry-After` on 429 or 503 is
+When the target pushes back (two consecutive 403, 429 or 503 responses), the directed phase stops and the header says `blocked: yes`. A numeric `Retry-After` on 429 or 503 is
 honoured, capped at 30 seconds.
 
 [![nginx access log of the lab: one browser session and one egress run](docs/docker-log.png)](docs/docker-log.png)
@@ -123,7 +120,9 @@ honoured, capped at 30 seconds.
 ## Install
 
 Python 3.11 or newer, and one command:
+```
 pipx install .
+```
 
 `curl_cffi` and `cryptography` come with the package, so the browser client, its TLS
 handshake and the certificate reader are there on the first run. On a system Python that
@@ -133,9 +132,11 @@ the same.
 
 Running from the source tree without installing also works, but the client falls back
 to the stdlib, which leaves Python's TLS fingerprint behind, and says so on stderr.
+```
 git clone https://github.com/n0hupsec/egress
 cd egress
 python3 -m egress --help
+```
 
 `--transport` defaults to `real`. `--transport fake` swaps in a fixture double for
 tests and demos, which needs no network.
@@ -200,7 +201,7 @@ order, client hints and handshake. The default is the newest Chrome profile the 
 `curl_cffi` carries, which is Windows: in a DMZ the platform that stands out is the one
 that is not there, and an office fleet is Windows.
 
-The tool adds only `Referer` and `Cookie` — the two fields JA4H excludes from the hash.
+The tool adds only `Referer` and `Cookie`, the two fields JA4H excludes from the hash.
 Re-sending the rest in our own order is what makes the signature hybrid, so the profile
 keeps it. An explicit `--user-agent` or `--language` replaces the profile's value and the
 header notes the gap.
