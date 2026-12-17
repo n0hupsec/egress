@@ -30,6 +30,7 @@ from egress.plan import gambles, ports
 from egress.collect.probes import connect as probe_connect
 from egress.collect import pace, transport
 from egress.infer import honeypot_signals
+from egress.infer.resolve import resolve
 from egress.plan.budget import Budget, declared_total, load_profile
 from egress.plan.scope import covers
 from egress.model.honeypot import compute_honeypot
@@ -484,6 +485,12 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
         budget = _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations, degraded, recon)
         if getattr(machine, "scanports", False):
             _scan_ports(machine, ip, degraded, honeypot, budget=budget)
+        if recon is not None and machine.open_ports:
+            non_cdn = [port for port in machine.open_ports if port not in (80, 443, 8080, 8443)]
+            if non_cdn:
+                existing = [name for name, _, _ in getattr(stages.resolution, "evidence", ())]
+                if "non_cdn_ports" not in existing:
+                    exposure = str(resolve(existing + ["non_cdn_ports"]).verdict)
         ordered = order_hypotheses([h for h in hypotheses if h.get("veracity") != "V0"])
         guards.ensure_select_viable(ordered, machine.force, detail)
         machine.select(ordered)

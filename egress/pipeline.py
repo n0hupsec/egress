@@ -2,6 +2,7 @@
 from egress.plan import commands
 import ipaddress
 import re
+import socket
 from dataclasses import dataclass
 
 from egress.analyze import Finding, analyze
@@ -108,13 +109,17 @@ class Stages:
     source_hosts: tuple = ()
     source_requests: int = 0
 
-def signals(recon, ip):
-    """Only what was actually observed: a CDN header or a cert that names the IP.
+def _has_aaaa(host):
+    """True when the host has an AAAA record; a passive DNS lookup."""
+    if not host:
+        return False
+    try:
+        return bool(socket.getaddrinfo(host, None, socket.AF_INET6))
+    except (OSError, socket.gaierror):
+        return False
 
-    cdn_asn, cname_to_cdn and same_app_by_ip have no producer yet: an ASN lookup,
-    a CNAME lookup and a fetch over the IP are not done, so emitting them from a
-    proxy header or a redirect would be a claim the run cannot back.
-    """
+
+def signals(recon, ip, open_ports=(), has_aaaa=False):
     out = []
     for page in recon.pages:
         lowered = {key.lower(): value for key, value in page.headers.items()}
@@ -122,6 +127,10 @@ def signals(recon, ip):
             out.append("cf_ray_header")
     if ip in getattr(recon, "cert_sans", ()):
         out.append("cert_san_on_ip")
+    if has_aaaa and "cf_ray_header" in out:
+        out.append("aaaa_unproxied")
+    if any(port not in (80, 443, 8080, 8443) for port in open_ports):
+        out.append("non_cdn_ports")
     return list(dict.fromkeys(out))
 
 def _target(finding):
@@ -436,7 +445,7 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
     if detect(text, headers).level == "login_panel_xss_indicated":
         findings.append(Finding("xss_indicated", url, url))
     findings = _dedupe(findings)
-    resolution = resolve(signals(recon, ip))
+    resolution = resolve(signals(recon, ip, has_aaaa=_has_aaaa(urlsplit(url).hostname or "")))
     b_signals = tuple(
         finding.value for finding in findings
         if KIND_MAP.get(finding.kind, ("B",))[0] == "B"
