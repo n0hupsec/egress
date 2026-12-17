@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: 73013e8de7478ebfc6b4429b1c38dd169d30f2c57e4d34d24fdf654f8409410c
+hash: a70984233cedb4b9d3bb662200141da8d5eaccc8f16d04cb8ff556a40a7753f9
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -66,15 +66,15 @@ report => E_NO_REPORT. panic() from any state reverts and closes. Report-only by
 default; --confirm enables PROBE. No stage reads the auditor host.
 
 ## §7 RECON_EXT (0-6 packets)
-Zero packets: crt.sh API, DNS (A/AAAA/CNAME/MX/TXT/NS/SOA), ASN, WHOIS, Wayback/CDX, gau,
-waybackurls, GitHub by domain and framework, keyed indexes.
+Zero packets: crt.sh API, DNS A/AAAA, Wayback/CDX, gau, waybackurls, GitHub by domain.
 As a visitor (at most 4 of these; a known static asset is preferred over the root):
 robots.txt
 (capturing Disallow), sitemap.xml, security.txt, humans.txt, /.well-known/, favicon hash,
 404 page, TLS chain, headers.
-Redirects are followed. A redirect to another domain is out of scope and not probed, but
-the target is kept as a redirect_target finding: the edge handing over to another origin
-is what the run is looking for.
+Redirects are followed. A redirect to a local host (private, unqualified or a private
+suffix) is followed and analyzed with its own source; a redirect to a public host is out
+of scope and not probed, but the target is kept as a redirect_target finding: the edge
+handing over to another origin is what the run is looking for.
 A static is read only for what it declares: Disallow routes, loc entries and security.txt
 URLs. A Content-Type and a shape gate decide whether the body is the format it claims, so a
 page that merely mentions Policy: is not read as security.txt.
@@ -128,12 +128,17 @@ with evidence per signal. Edge only => it is declared and the search for the ori
 becomes its own set of hypotheses.
 
 ## §11 CLASSIFY
-A requires >=1 decisive signal from what the target itself published: an RFC1918 literal
-or a private-suffix name in a response, or a certificate SAN on the address. B requires
->=4 B signals and zero A signals. The rest: unknown, and the header says so instead of
-picking a side. Without a local read there is no route to weigh, so unknown is the normal
-verdict for an internet run and not a failure. Re-evaluated after the directed phase; a
-contradiction drops to unknown.
+Each finding maps to a class by its kind: A for internal_hostname and staging_hostname (a
+name the target itself published that points inside), B for every other kind in the
+KIND_MAP table (js_endpoint, api_base, admin_panel, injectable_param, static_asset,
+secret_candidate, sourcemap, disallowed_path, html_comment, txt_token, spf_include,
+xss_indicated, csp_host, cors_origin, cookie_domain, proxy_header, preconnect,
+form_action, redirect_target, security_header_absent, cookie_flag_absent,
+version_disclosure, sri_absent, mixed_content, https_redirect_absent, ssrf_param,
+known_cve, default_page, verbose_error, auth_challenge). A finding whose kind is not in
+the table is dropped. The header publishes the exposure verdict from RESOLVE, not from
+CLASSIFY; unknown is the normal verdict for an internet run and not a failure.
+Re-evaluated after the directed phase; a contradiction drops to unknown.
 
 ## §12 OBSERVE_HOST (retired)
 Retired. The auditor never reads its own host, so there is no batch, no neighbour and
@@ -190,7 +195,7 @@ stored and age is shown. The entries are stored.
 base(port) x role_mult (jump/proxy/vpn 1.5, directory 1.6, web 1.0, printer/IoT 0.6)
 + name_hint (+15 each, cap +25) + signal (+20 preauth, otherwise +10, an external origin carries none) + pivot (+15)
 + criticality (+15) + intel_from_analyze (+5..+25) - blast(-10)
-+ path_depth (+3 each, cap +12) + occurrences-1 (+2 each, cap +8)
++ path_depth (+2 each, cap +8) + occurrences-1 (+2 each, cap +8)
 - external_origin(-25: the URL host is not the target host, and that host is known)
 - honeypot(-20 high / -10 medium) - reach(-10 without shell). Clamp 0-100. Static assets carry base 8.
 Without a direct observation the score is compressed above a knee of 30 towards 74, keeping
@@ -206,13 +211,14 @@ order inside the class. Stable and idempotent. With a single class there is no e
 cap. It replaces the earlier "max two consecutive" rule.
 
 ## §21 Honeypot (ONLY the resolved DMZ host; never subdomains)
-risk + verification. Decisive only over the chosen target: known SSH host key (key AND
-KEX), catch-all 200 (3 onprem routes, 1 cloud, comparing body hash), incongruent port set.
-Support: no ETag/Last-Modified, flat latency, self-signed in prod, default credentials, no
-PTR/MX/SPF, no session cookies, tarpit.
+risk + verification. Decisive only over the chosen target: catch-all 200 (3 onprem
+routes, 1 cloud, comparing body hash). Support: no ETag/Last-Modified, internal names
+that do not resolve from outside.
 Every signal carries an alternative explanation and counts only with ruled_out:true.
-Without executed decisive signals => unknown, never none. high caps the crossing at V2,
-p x0.6, caps the budget. Never suppresses.
+Arithmetic: decisive=3, supporting=1, exact=5; high requires >=5 points and at least one
+executed decisive signal; medium >=3; low otherwise. Without executed decisive signals
+=> unknown, never none. high caps the crossing at V2, p x0.6, caps the budget. Never
+suppresses.
 
 ## §22 XSS (static, cached HTML/JS)
 login_panel / login_panel_xss_candidate / login_panel_xss_indicated (reflected parameter
