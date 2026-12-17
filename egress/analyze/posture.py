@@ -74,8 +74,6 @@ def https_probe_url(page, requested=""):
         if candidate and candidate.startswith("http://"):
             return candidate
     return ""
-    """The page itself when it is served over http, else empty (A02)."""
-
 
 
 def ssrf_probe_url(page, callback=""):

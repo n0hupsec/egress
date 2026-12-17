@@ -154,7 +154,7 @@ def _described(item, kind):
     return "declared in " + name
 
 
-def _summary_table(items, greens, label, why="", start=1):
+def _summary_table(items, why="", start=1):
     """One aligned line per finding: kind, value, grade, interest, why, description."""
     header = ["#", "kind", "value", "grade", "interest", "why", "description"]
     rows = []
@@ -287,14 +287,14 @@ def render(main, candidates, *, fmt: str = "md", color: bool = True,
         lines.append("legend: " + "".join(LEGEND))
         lines.append("")
     lines.append("MAIN")
-    lines.extend(_summary_table(main_shown, green_flags, "", "confirmed"))
+    lines.extend(_summary_table(main_shown, "confirmed"))
     for number, (i, g) in enumerate(zip(main_shown, green_flags), 1):
         lines.extend(
             _md_block(i, green=g, color=color, candidate=False, brief=brief, number=number)
         )
     lines.append("")
     lines.append("CANDIDATES")
-    lines.extend(_summary_table(cand_shown, [False] * len(cand_shown), "", "never checked"))
+    lines.extend(_summary_table(cand_shown, "never checked"))
     base = len(main_shown)
     for offset, c in enumerate(cand_shown, 1):
         # candidates never green (SPEC §24)
