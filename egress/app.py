@@ -227,11 +227,14 @@ def _observation(raw, index, stamp):
 
 
 def _cap_veracity(grade, honeypot):
-    """A high honeypot caps the crossing at V2 (SPEC §21)."""
-    if getattr(honeypot, "level", None) != "high":
+    """A high honeypot caps the crossing at its cross_cap (SPEC §21)."""
+    cap = getattr(honeypot, "cross_cap", None)
+    if cap is None and getattr(honeypot, "level", None) == "high":
+        cap = "V2"
+    if not cap:
         return grade
-    if _VERACITY_RANK.get(grade, 0) > _VERACITY_RANK["V2"]:
-        return "V2"
+    if _VERACITY_RANK.get(grade, 0) > _VERACITY_RANK.get(cap, 0):
+        return cap
     return grade
 
 
