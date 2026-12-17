@@ -424,7 +424,18 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
         machine._go("CLASSIFY")
         exposure = str(getattr(stages.resolution, "verdict", "unknown"))
         raws = pipeline.raw_hypotheses(stages.findings, ip)
-        extra.extend(honeypot_signals.derive(stages.recon, profile=getattr(machine, "profile", "onprem_ngfw")))
+        internal_names = [
+            finding.value
+            for finding in getattr(stages, "findings", ())
+            if finding.kind in ("internal_hostname", "staging_hostname")
+        ]
+        extra.extend(
+            honeypot_signals.derive(
+                stages.recon,
+                internal_names,
+                profile=getattr(machine, "profile", "onprem_ngfw"),
+            )
+        )
 
     machine._go("ANALYZE")
 

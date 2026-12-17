@@ -51,9 +51,13 @@ def test_neighbours_with_ptr_are_not_a_signal():
 
 
 # --- acceptance 5: every signal explains itself and its alternative -----
+def _no_dns(host, *a, **k):
+    raise OSError("no such host")
+
+
 def test_every_signal_carries_both_explanations():
     signals = honeypot_signals.derive(
-        _recon(_page(SAME), _page(SAME), _page(SAME)), [SimpleNamespace(name=None)]
+        _recon(_page(SAME), _page(SAME), _page(SAME)), ["db01"], resolver=_no_dns
     )
     assert signals
     assert all(signal.explanation and signal.alternative for signal in signals)
@@ -98,5 +102,5 @@ def test_signals_are_added_before_computing_the_level(monkeypatch):
 
 def test_derive_can_reach_high():
     recon = _recon(_page(SAME), _page(SAME), _page(SAME))
-    signals = honeypot_signals.derive(recon, [SimpleNamespace(name=None)])
+    signals = honeypot_signals.derive(recon, ["db01"], resolver=_no_dns)
     assert app.compute_honeypot(signals).level == "high"

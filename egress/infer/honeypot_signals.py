@@ -1,5 +1,6 @@
 """Honeypot signals derived from already collected data (SPEC §21; ticket 20)."""
 import hashlib
+import socket
 from dataclasses import dataclass
 
 CATCH_ALL_DECISIVE = 3
@@ -65,6 +66,34 @@ def missing_etag(pages):
     )
 
 
+def unresolvable_from_outside(hosts, resolver=None):
+    """Internal names that do not resolve from outside: a split-horizon tell.
+
+    A bare name (no dot) cannot resolve from the internet by definition, so it
+    counts without a lookup. A dotted name is looked up; if any resolves, the
+    signal is absent.
+    """
+    names = [str(host) for host in (hosts or ()) if host]
+    if not names:
+        return None
+    resolve = resolver or socket.getaddrinfo
+    for name in names:
+        if "." not in name:
+            continue
+        try:
+            resolve(name, None)
+            return None
+        except (OSError, socket.gaierror):
+            continue
+    return Signal(
+        "supporting",
+        True,
+        True,
+        "internal names do not resolve from outside",
+        "a split-horizon resolver may hide them",
+    )
+
+
 def missing_ptr(neighbours):
     if not neighbours:
         return None
@@ -79,7 +108,7 @@ def missing_ptr(neighbours):
     )
 
 
-def derive(recon, neighbours=(), profile="onprem_ngfw"):
+def derive(recon, neighbours=(), profile="onprem_ngfw", resolver=None):
     pages = list(recon.pages)
     not_found = list(getattr(recon, "not_found", ()))
     html = [p for p in pages if not p.url.split("?")[0].endswith(RESOURCE_EXT)]
@@ -87,7 +116,7 @@ def derive(recon, neighbours=(), profile="onprem_ngfw"):
     for candidate in (
         catch_all(pages, not_found, profile),
         missing_etag(html + not_found),
-        missing_ptr(neighbours),
+        unresolvable_from_outside(neighbours, resolver=resolver),
     ):
         if candidate is not None:
             out.append(candidate)
