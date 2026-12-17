@@ -25,6 +25,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 from egress import guards, pipeline
+from egress.pipeline import _is_external
 from egress.analyze import posture
 from egress.plan import gambles, ports
 from egress.collect.probes import connect as probe_connect
@@ -598,7 +599,7 @@ def _offscope(url, response, label, degraded, scope=()):
     return False
 
 
-def _routes(hypotheses, machine, budget, transport, observations, honeypot, degraded, recon=None):
+def _routes(hypotheses, machine, budget, transport, observations, honeypot, degraded, recon=None, target=""):
     """Execute the path hypotheses: a 200 unlike the baseline confirms (SPEC 14)."""
     if transport is None:
         return 0
@@ -613,6 +614,9 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
     for index, hypothesis in enumerate(hypotheses):
         url = hypothesis.get("url")
         if not url or hypothesis.get("kind") not in ROUTE_KINDS:
+            continue
+        if target and _is_external(url, target):
+            degraded.append(f"{hypothesis['id']}: external host, not probed")
             continue
         if not covers(url, getattr(machine, "scope", ())):
             host = urlsplit(url).hostname or ""
@@ -687,7 +691,7 @@ def _admit(budget, now, role):
         return budget.admit(now, role)
 
 
-def _posture(hypotheses, machine, budget, transport, observations, honeypot, degraded):
+def _posture(hypotheses, machine, budget, transport, observations, honeypot, degraded, target=""):
     """The directed posture checks: one request each, only where it applies."""
     if getattr(machine, "blocked", False):
         degraded.append("posture: skipped, target is blocking")
@@ -698,6 +702,9 @@ def _posture(hypotheses, machine, budget, transport, observations, honeypot, deg
         kind = hypothesis.get("kind")
         url = hypothesis.get("url")
         if kind not in ("https_redirect_absent", "ssrf_param") or not url:
+            continue
+        if target and _is_external(url, target):
+            degraded.append(f"{hypothesis['id']}: external host, not probed")
             continue
         if not covers(url, getattr(machine, "scope", ())):
             degraded.append(f"{hypothesis['id']}: out of scope")
@@ -860,11 +867,11 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     if degraded is not None:
         degraded.extend(f"{a['id']}: no hypothesis it can change" for a in skipped)
     _posture(
-        hypotheses, machine, budget, transport, observations, honeypot, degraded
+        hypotheses, machine, budget, transport, observations, honeypot, degraded, target=url
     )
     if not getattr(machine, "blocked", False):
         _routes(
-            hypotheses, machine, budget, transport, observations, honeypot, degraded, recon
+            hypotheses, machine, budget, transport, observations, honeypot, degraded, recon, target=url
         )
     results = ()
     if not getattr(machine, "blocked", False):
