@@ -18,6 +18,7 @@ scales the probabilities and caps veracity at V2.
 import sys
 import importlib
 import hashlib
+import random
 import secrets
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -777,6 +778,7 @@ def _scan_ports(machine, ip, degraded, honeypot, budget=None):
         ports.PortEntry(port=port, cost=1, klass=ports.klass(port), proto=ports.proto(port))
         for port in role_ports
     ]
+    random.shuffle(entries)
     timeout = float(getattr(machine, "scan_timeout", 2.0))
     if budget is None:
         profile = load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud"))
