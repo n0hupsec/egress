@@ -10,6 +10,7 @@ import zlib
 from dataclasses import dataclass
 
 from egress.collect import identity
+from egress.collect import pace
 
 MAX_BODY = 2 * 1024 * 1024
 MAX_DECOMPRESSED = 2 * 1024 * 1024
@@ -196,6 +197,33 @@ def _decode(raw, encoding):
     return raw[:MAX_DECOMPRESSED].decode("utf-8", "replace")
 
 
+def _retry_after(headers):
+    """Seconds the server asked us to wait, capped at 30; 0 when absent or not numeric."""
+    value = None
+    if hasattr(headers, "get"):
+        value = headers.get("Retry-After")
+        if value is None:
+            value = headers.get("retry-after")
+    if value is None:
+        return 0
+    try:
+        seconds = float(str(value).strip())
+    except (TypeError, ValueError):
+        return 0
+    if seconds <= 0:
+        return 0
+    return min(seconds, 30.0)
+
+
+def _maybe_wait(response):
+    """Honour a numeric Retry-After on 429 or 503, capped at 30 seconds."""
+    if response.status not in (429, 503):
+        return
+    seconds = _retry_after(response.headers)
+    if seconds:
+        pace.wait_exact(seconds)
+
+
 def _headers(user_agent, referer, browser=False, language="", cookie=""):
     """Headers for the stdlib client; the impersonated one lets its profile decide."""
     if browser:
@@ -328,7 +356,7 @@ class HttpTransport:
             with (self._opener if follow else self._opener_static).open(request, timeout=self.timeout) as response:
                 raw, truncated = self._read(response, deadline)
                 self._store(response.geturl() or url, response.headers)
-                return Response(
+                result = Response(
                     response.geturl(),
                     response.status,
                     Headers(response.headers.items()),
@@ -337,10 +365,12 @@ class HttpTransport:
                     raw,
                     _peer_sans(response),
                 )
+                _maybe_wait(result)
+                return result
         except urllib.error.HTTPError as exc:
             try:
                 raw, truncated = self._read(exc, deadline)
-                return Response(
+                result = Response(
                     exc.geturl() or url,
                     exc.code,
                     Headers((exc.headers or {}).items()),
@@ -349,6 +379,8 @@ class HttpTransport:
                     raw,
                     _peer_sans(exc),
                 )
+                _maybe_wait(result)
+                return result
             finally:
                 exc.close()
         except _FAILURES as exc:

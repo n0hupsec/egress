@@ -44,8 +44,16 @@ def status(host, port, timeout, proto="tcp", connect=None):
     return _status(connector, host, port, timeout, proto)
 
 
+def _admit(budget, now, role, burst):
+    """Admit with the burst flag when the budget takes it; doubles may not."""
+    try:
+        return budget.admit(now, role, burst=burst)
+    except TypeError:
+        return budget.admit(now, role)
+
+
 def scan(entries, host, budget, clock=None, connect=None, timeout=2.0, confirm=False,
-         role="unknown"):
+         role="unknown", burst=True, pace=None):
     clock = clock or (lambda: 0)
     injected = connect
     results = []
@@ -54,7 +62,9 @@ def scan(entries, host, budget, clock=None, connect=None, timeout=2.0, confirm=F
         if entry.proto == "udp" and not confirm:
             results.append(ProbeResult(entry.port, entry.proto, "skipped", 0, False))
             continue
-        admitted, _ = budget.admit(clock(), role)
+        if pace is not None:
+            pace()
+        admitted, _ = _admit(budget, clock(), role, burst)
         if not admitted:
             results.append(ProbeResult(entry.port, entry.proto, "skipped", 0, False))
             continue

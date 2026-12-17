@@ -9,6 +9,7 @@ from egress.analyze import cve, posture
 from egress.analyze.leaks import leaks, missing_security_headers
 from egress.analyze.xss import detect
 from egress.collect.dns import resolve_host
+from egress.collect.scope_local import is_local_host as _is_local_host
 from urllib.parse import urlsplit
 
 from egress.collect import sources
@@ -104,21 +105,23 @@ class Stages:
     resolution: object
     b_signals: tuple = ()
     degraded: tuple = ()
+    source_hosts: tuple = ()
+    source_requests: int = 0
 
 def signals(recon, ip):
+    """Only what was actually observed: a CDN header or a cert that names the IP.
+
+    cdn_asn, cname_to_cdn and same_app_by_ip have no producer yet: an ASN lookup,
+    a CNAME lookup and a fetch over the IP are not done, so emitting them from a
+    proxy header or a redirect would be a claim the run cannot back.
+    """
     out = []
     for page in recon.pages:
         lowered = {key.lower(): value for key, value in page.headers.items()}
-        if "cf-ray" in lowered or "x-akamai-request-id" in lowered:
+        if "cf-ray" in lowered or "x-akamai-request-id" in lowered or "x-cache" in lowered:
             out.append("cf_ray_header")
-        if "x-cache" in lowered or "via" in lowered:
-            out.append("cdn_asn")
     if ip in getattr(recon, "cert_sans", ()):
         out.append("cert_san_on_ip")
-    if recon.out_of_scope:
-        out.append("cname_to_cdn")
-    if recon.favicon_hash and len(recon.pages) > 1:
-        out.append("same_app_by_ip")
     return list(dict.fromkeys(out))
 
 def _target(finding):
@@ -365,23 +368,38 @@ def _dedupe(findings):
 def collect(url, transport, resolver=None, sources_transport=None, executor=None, pace=None):
     ip = resolve_host(url, resolver)
     findings = []
+    harvest = None
     if sources_transport is not None:
         domain = urlsplit(url).hostname
         harvest = sources.run(sources_transport, domain, executor)
         for found in sources.internal(harvest, (domain,)):
             findings.append(Finding("internal_hostname", found, "sources"))
     recon = visitor(transport, url, pace=pace)
-    text = "\n".join(page.body for page in recon.pages)
-    headers = recon.pages[0].headers if recon.pages else {}
+    base_host = urlsplit(url).hostname or ""
+    own = [page for page in recon.pages if (urlsplit(page.url).hostname or "") == base_host]
+    other = [page for page in recon.pages if (urlsplit(page.url).hostname or "") != base_host]
+    text = "\n".join(page.body for page in own)
+    headers = own[0].headers if own else {}
     notes = []
     findings.extend(
         analyze(
             text,
             source=url,
-            pages=[(page.url, page.body) for page in recon.pages],
+            siblings=(base_host,),
+            pages=[(page.url, page.body) for page in own],
             notes=notes,
         )
     )
+    for page in other:
+        findings.extend(
+            analyze(
+                page.body,
+                source=page.url,
+                siblings=(base_host,),
+                pages=[(page.url, page.body)],
+                notes=notes,
+            )
+        )
     for page in recon.pages:
         for kind, value in leaks(page):
             findings.append(Finding(kind, value, page.url))
@@ -424,7 +442,9 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
         if KIND_MAP.get(finding.kind, ("B",))[0] == "B"
     )
     return Stages(
-        ip, recon, tuple(findings), resolution, b_signals, tuple(notes)
+        ip, recon, tuple(findings), resolution, b_signals, tuple(notes),
+        source_hosts=tuple(sorted(harvest.contacted)) if harvest else (),
+        source_requests=len(harvest.contacted) if harvest else 0,
     )
 # Bugcrowd VRT: an exposed admin portal and a secret on a public asset are P1;
 # a banner or a public robots.txt is P5. A robots entry is a hint, not a route.
@@ -442,25 +462,10 @@ API_DOC_RE = re.compile(r"/(?:swagger|api-docs|openapi|redoc|graphql)(?:/|$|\.)"
 # An external origin is not behind the DMZ: dog.ceo answering 200 says nothing
 # about the target's interior, so it must not outrank a same-host or private path.
 EXTERNAL_FACTOR = 0.55
-PRIVATE_SUFFIXES = (".local", ".test", ".internal", ".lan", ".home", ".corp", ".localhost")
 
 def _value_host(value):
     """The host of an absolute value; a bare path or name has none."""
     return (urlsplit(value).hostname or "") if "://" in value else ""
-
-def _is_local_host(host):
-    """Local, private or unqualified: something the DMZ could actually answer."""
-    if not host:
-        return True
-    if host == "localhost" or host.endswith(PRIVATE_SUFFIXES):
-        return True
-    if "." not in host:
-        return True
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return address.is_private or address.is_loopback or address.is_link_local
 
 def _is_external(value, source=""):
     """True when the value points at an origin that is not the target itself.

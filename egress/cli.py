@@ -101,11 +101,15 @@ def _parser():
     )
     parser.add_argument(
         "--scanports", action="store_true",
-        help="sweep the curated DMZ port list after the main phase",
+        help="sweep the curated DMZ port list after the main phase; needs --confirm",
     )
     parser.add_argument(
         "--scan-timeout", type=float, default=2.0,
         help="seconds per port before calling it filtered, never closed",
+    )
+    parser.add_argument(
+        "--scan-rate", type=float, default=4.0,
+        help="probes per second during --scanports",
     )
     parser.add_argument(
         "--user-agent", default="",
@@ -167,6 +171,8 @@ def _payload(result):
 def main(argv=None):
     parser = _parser()
     args = parser.parse_args(argv)
+    if args.scanports and not args.confirm:
+        parser.error("--scanports requires --confirm")
     if args.ca_bundle:
         try:
             with open(args.ca_bundle, "rb") as handle:
@@ -196,6 +202,7 @@ def main(argv=None):
         machine.internal = args.internal
         machine.scanports = args.scanports
         machine.scan_timeout = args.scan_timeout
+        machine.scan_rate = args.scan_rate
         machine.jitter = args.jitter if args.transport == "real" else (0.0, 0.0)
         machine.engagement_ref = args.ref
         transport = app.load_transport(

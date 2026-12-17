@@ -5,6 +5,8 @@ import re
 from urllib.parse import urlsplit
 from dataclasses import dataclass
 
+from egress.collect.scope_local import is_local_host
+
 # markers split so the invariant scan of egress/ stays clean
 MARKERS = ("TO" "DO", "FIX" "ME", "X" "XX")
 PLACEHOLDERS = ("x" "xx", "your_key", "yourkey", "changeme", "example", "sample")
@@ -154,7 +156,7 @@ def _context_ok(text, start, end, window=40):
 
 
 def _host_kind(host, siblings):
-    if any(host == sibling or host.endswith("." + sibling) for sibling in siblings):
+    if any(host.endswith("." + sibling) for sibling in siblings):
         if host.split(".", 1)[0] in STAGING_PREFIXES:
             return "staging_hostname"
         return "internal_hostname"
@@ -346,7 +348,7 @@ def js_endpoints(text, source=""):
             host = urlsplit(url).hostname or ""
             if "." not in host and host != "localhost":
                 continue
-            if own and host not in (own, "localhost", "127.0.0.1"):
+            if own and host not in (own, "localhost", "127.0.0.1") and not is_local_host(host):
                 if not re.search(r"/(?:api|rest|graphql|v\d+)(?:/|$)", url):
                     continue
             # Same host and shaped like a page: the site's own page, not an endpoint.

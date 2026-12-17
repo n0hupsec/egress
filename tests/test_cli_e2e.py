@@ -7,7 +7,6 @@ Contract exercised here:
 """
 import io
 import json
-import os
 import subprocess
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -16,7 +15,6 @@ import pytest
 
 import egress.app as app
 import egress.cli as cli
-import egress.guards as guards
 from egress.errors import PartitionError
 from egress.fixtures.fake import _DATA, FakeTransport
 from egress.state import Machine

@@ -69,5 +69,5 @@ PY
 pids+=($!)
 
 sleep 1
-python3 -m egress "http://$IP:$DMZ_PORT/" --transport real --confirm --budget 6 \
+python3 -m egress "http://$IP:$DMZ_PORT/" --transport real --confirm --budget 30 \
     --scanports --scan-timeout 1

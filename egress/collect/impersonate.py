@@ -6,7 +6,7 @@ import ssl
 from urllib.parse import urlsplit
 
 from egress.collect import identity
-from egress.collect.transport import MAX_BODY, Headers, Response, TransportError
+from egress.collect.transport import MAX_BODY, Headers, Response, TransportError, _maybe_wait
 
 EXTRA = "pip install curl_cffi"
 CHUNK = 64 * 1024
@@ -227,7 +227,7 @@ class ImpersonatedTransport:
         except Exception as exc:  # noqa: BLE001 - one failure type for the caller
             raise TransportError(f"{type(exc).__name__}: {exc}") from None
         final = str(response.url)
-        return Response(
+        result = Response(
             final,
             int(response.status_code),
             Headers(response.headers.items()),
@@ -236,3 +236,5 @@ class ImpersonatedTransport:
             raw,
             self._tls(final or url),
         )
+        _maybe_wait(result)
+        return result

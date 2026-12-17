@@ -18,10 +18,9 @@ scales the probabilities and caps veracity at V2.
 import sys
 import importlib
 import hashlib
-from concurrent.futures import ThreadPoolExecutor
 import secrets
 import time
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
@@ -31,7 +30,7 @@ from egress.plan import gambles, ports
 from egress.collect.probes import connect as probe_connect
 from egress.collect import pace, transport
 from egress.infer import honeypot_signals
-from egress.plan.budget import Budget, load_profile
+from egress.plan.budget import Budget, declared_total, load_profile
 from egress.plan.scope import covers
 from egress.model.honeypot import compute_honeypot
 from egress.model.hypothesis import Hypothesis
@@ -310,6 +309,11 @@ def _hypothesis(raw, observation, ip, index, stamp, honeypot, target=""):
                 "kind": observation.kind,
                 "weight": observation.weight,
                 "ruled_out": observation.ruled_out,
+                "executed": observation.executed,
+                "source": observation.source,
+                "source_strength": observation.source_strength,
+                "basis": observation.basis,
+                "signal": observation.signal,
             }
         ],
         "hypothesis": str(
@@ -387,9 +391,24 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
             pace=pacing,
         )
         degraded.extend(getattr(stages, "degraded", ()))
-        machine.requests_passive = int(getattr(stages.recon, "requests", 0) or 0)
+        machine.requests_passive = int(getattr(stages.recon, "requests", 0) or 0) + int(
+            getattr(stages, "source_requests", 0) or 0
+        )
         for page in getattr(stages.recon, "pages", ()):
             _note_host(machine, page.url)
+        for host in getattr(stages, "source_hosts", ()):
+            if not hasattr(machine, "hosts"):
+                machine.hosts = set()
+            machine.hosts.add(host)
+        passive = set()
+        for target in getattr(stages.recon, "internal_redirects", ()):
+            host = urlsplit(target).hostname
+            if host:
+                passive.add(host)
+        for finding in getattr(stages, "findings", ()):
+            if finding.kind in ("internal_hostname", "staging_hostname"):
+                passive.add(finding.value)
+        machine.scope_passive = tuple(sorted(passive))
         recon = stages.recon
         # The passive phase has its own counter: --budget is about directed packets.
         b_signals = list(getattr(stages, "b_signals", ()))
@@ -448,17 +467,18 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
                 f" ({len(recon.pages)} pages, {len(recon.failed)} fetch failures)"
             )
         guards.ensure_select_viable(ordered, machine.force, detail)
-    machine.budget_total = Budget(
+    machine.budget_total = declared_total(
         load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud")),
         confirm=machine.confirm,
         hard_cap=_hard_cap(machine),
         honeypot=getattr(honeypot, "level", "unknown"),
-    ).total(_role(ordered))
+        role=_role(ordered),
+    )
     machine.enter_probe(actions)
     if machine.state == "PROBE" and noise != "quiet":
-        _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations, degraded, recon)
+        budget = _probe(actions, machine, ip, hypotheses, honeypot, url, transport, observations, degraded, recon)
         if getattr(machine, "scanports", False):
-            _scan_ports(machine, ip, degraded, honeypot)
+            _scan_ports(machine, ip, degraded, honeypot, budget=budget)
         ordered = order_hypotheses([h for h in hypotheses if h.get("veracity") != "V0"])
         guards.ensure_select_viable(ordered, machine.force, detail)
         machine.select(ordered)
@@ -556,6 +576,9 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
     """Execute the path hypotheses: a 200 unlike the baseline confirms (SPEC 14)."""
     if transport is None:
         return 0
+    if getattr(machine, "blocked", False):
+        degraded.append("routes: skipped, target is blocking")
+        return 0
     baseline = ""
     if recon is not None and getattr(recon, "not_found", None):
         baseline = _digest(recon.not_found[0].body)
@@ -566,9 +589,13 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
         if not url or hypothesis.get("kind") not in ROUTE_KINDS:
             continue
         if not covers(url, getattr(machine, "scope", ())):
-            degraded.append(f"{hypothesis['id']}: out of scope")
+            host = urlsplit(url).hostname or ""
+            if host and host in getattr(machine, "scope_passive", ()):
+                degraded.append(f"{hypothesis['id']}: out of scope (read passively)")
+            else:
+                degraded.append(f"{hypothesis['id']}: out of scope")
             continue
-        admitted, _ = budget.admit(machine.clock(), role)
+        admitted, _ = _admit(budget, machine.clock(), role)
         if not admitted:
             break
         try:
@@ -594,11 +621,17 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
             _confirm({"affects": [hypothesis["id"]]}, machine, hypotheses, observations, honeypot)
             degraded.append(f"{hypothesis['id']}: status 401, exists behind auth")
             continue
-        if response.status == 403:
+        if response.status in (403, 429, 503):
+            machine.rejections = getattr(machine, "rejections", 0) + 1
             degraded.append(
-                f"{hypothesis['id']}: status 403, may be a WAF or an ACL"
+                f"{hypothesis['id']}: status {response.status}, may be a WAF or an ACL"
             )
+            if machine.rejections >= 2:
+                machine.blocked = True
+                degraded.append(f"blocked: {machine.rejections} consecutive rejections")
+                break
             continue
+        machine.rejections = 0
         if response.status >= 500 or not response.body:
             degraded.append(f"{hypothesis['id']}: status {response.status}")
             continue
@@ -620,8 +653,19 @@ def _fetch(transport, url, follow=True):
         return transport(url)
 
 
+def _admit(budget, now, role):
+    """Admit without the burst gate; a fake budget may not take the flag."""
+    try:
+        return budget.admit(now, role, burst=False)
+    except TypeError:
+        return budget.admit(now, role)
+
+
 def _posture(hypotheses, machine, budget, transport, observations, honeypot, degraded):
     """The directed posture checks: one request each, only where it applies."""
+    if getattr(machine, "blocked", False):
+        degraded.append("posture: skipped, target is blocking")
+        return 0
     hits = 0
     role = _role(hypotheses)
     for hypothesis in hypotheses:
@@ -640,7 +684,7 @@ def _posture(hypotheses, machine, budget, transport, observations, honeypot, deg
         try:
             baseline = ""
             if kind == "ssrf_param":
-                admitted, _ = budget.admit(machine.clock(), role)
+                admitted, _ = _admit(budget, machine.clock(), role)
                 if not admitted:
                     break
                 try:
@@ -648,7 +692,7 @@ def _posture(hypotheses, machine, budget, transport, observations, honeypot, deg
                     machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
                 except Exception:  # noqa: BLE001 - a missing baseline only weakens the check
                     pass
-            admitted, _ = budget.admit(machine.clock(), role)
+            admitted, _ = _admit(budget, machine.clock(), role)
             if not admitted:
                 break
             pace.wait(getattr(machine, "jitter", 0))
@@ -660,6 +704,17 @@ def _posture(hypotheses, machine, budget, transport, observations, honeypot, deg
         if not hasattr(machine, "hosts"):
             machine.hosts = set()
         _note_host(machine, url)
+        if response.status in (403, 429, 503):
+            machine.rejections = getattr(machine, "rejections", 0) + 1
+            degraded.append(
+                f"{hypothesis['id']}: status {response.status}, may be a WAF or an ACL"
+            )
+            if machine.rejections >= 2:
+                machine.blocked = True
+                degraded.append(f"blocked: {machine.rejections} consecutive rejections")
+                break
+            continue
+        machine.rejections = 0
         if kind == "https_redirect_absent":
             held = not posture.redirected_to_https(response)
         elif token:
@@ -699,8 +754,11 @@ def _timing_note(machine, transport, url, degraded):
     )
 
 
-def _scan_ports(machine, ip, degraded, honeypot):
-    """The explicit surface sweep: own list, own budget, three states."""
+def _scan_ports(machine, ip, degraded, honeypot, budget=None):
+    """The explicit surface sweep: the dmz list, inside the run's budget."""
+    if getattr(machine, "blocked", False):
+        degraded.append("scanports: skipped, target is blocking")
+        return
     role_ports = ports.load_roles(_data("ports_by_role.yaml")).get("dmz", ())
     if not role_ports:
         degraded.append("scanports: no dmz list")
@@ -710,41 +768,48 @@ def _scan_ports(machine, ip, degraded, honeypot):
         for port in role_ports
     ]
     timeout = float(getattr(machine, "scan_timeout", 2.0))
-    targets = [port for port in role_ports if ports.proto(port) == "tcp"]
-    skipped = len(role_ports) - len(targets)
-
-    def probe(port):
-        return port, probe_connect.status(ip, port, timeout)
-
+    if budget is None:
+        profile = load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud"))
+        budget = Budget(
+            profile,
+            confirm=machine.confirm,
+            hard_cap=_hard_cap(machine),
+            honeypot=getattr(honeypot, "level", "unknown"),
+        )
+    rate = float(getattr(machine, "scan_rate", 4.0) or 4.0)
+    gap = 1.0 / rate if rate > 0 else 0.0
     window = getattr(machine, "jitter", 0)
     high = window[1] if isinstance(window, (tuple, list)) else window
-    gap = SCAN_WINDOW if high and float(high) > 0 else (0.0, 0.0)
-    with ThreadPoolExecutor(max_workers=SCAN_WORKERS) as pool:
-        futures = []
-        for port in targets:
-            pace.wait(gap)
-            futures.append(pool.submit(probe, port))
-        results = [future.result() for future in futures]
-    opened = sorted(port for port, state in results if state == "open")
-    filtered = [port for port, state in results if state == "filtered"]
-    closed = [port for port, state in results if state == "closed"]
-    machine.port_packets = getattr(machine, "port_packets", 0) + len(results)
-    machine.spent = getattr(machine, "spent", 0) + len(results)
-    if getattr(machine, "admitted", None) is not None:
-        machine.admitted = int(machine.admitted) + len(results)
+    pace_fn = (
+        (lambda: pace.wait((gap * 0.5, gap * 1.5)))
+        if (high and float(high) > 0 and gap > 0)
+        else None
+    )
+    results, _ = probe_connect.scan(
+        entries, ip, budget, clock=machine.clock, confirm=machine.confirm,
+        role="dmz", timeout=timeout, burst=False, pace=pace_fn,
+    )
+    opened = sorted(result.port for result in results if result.status == "open")
+    filtered = [result.port for result in results if result.status == "filtered"]
+    closed = [result.port for result in results if result.status == "closed"]
+    skipped = [result.port for result in results if result.status == "skipped"]
+    executed = [result for result in results if result.status != "skipped"]
+    machine.port_packets = getattr(machine, "port_packets", 0) + len(executed)
+    machine.spent = budget.used
+    machine.admitted = budget.used
     if opened:
         machine.open_ports = tuple(
             sorted(set(getattr(machine, "open_ports", ())) | set(opened))
         )
-    detail = f"scanports: {len(entries)} scanned, {len(opened)} open"
+    detail = f"scanports: {len(executed)} scanned, {len(opened)} open"
     if opened:
         detail += " (" + ", ".join(str(port) for port in opened) + ")"
-    detail += f", {len(filtered)} filtered, {len(closed)} closed, {skipped} udp skipped"
+    detail += f", {len(filtered)} filtered, {len(closed)} closed, {len(skipped)} skipped"
     degraded.append(detail)
 
 
 def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, observations=(), degraded=None, recon=None):
-    """Run the confirmed ports through the budget and mark what opened."""
+    """Run the confirmed ports through one budget and mark what opened."""
     if getattr(machine, "scope", ()) and degraded is not None:
         degraded.append("scope: " + ",".join(machine.scope))
     skipped = [a for a in actions if "port" in a and not a.get("affects")]
@@ -758,49 +823,33 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
         for action in actions
         if "port" in action and action.get("affects")
     ]
-    budget = Budget(
-        load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud")),
-        confirm=machine.confirm,
-        hard_cap=_hard_cap(machine),
-        honeypot=getattr(honeypot, "level", "unknown"),
-    )
-    role = _role(hypotheses)
-    if degraded is not None:
-        degraded.extend(f"{a['id']}: no hypothesis it can change" for a in skipped)
-    posture_cap = _hard_cap(machine)
-    posture_budget = Budget(
-        load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud")),
-        confirm=machine.confirm,
-        hard_cap=POSTURE_BUDGET if posture_cap is None else min(POSTURE_BUDGET, posture_cap),
-        honeypot=getattr(honeypot, "level", "unknown"),
-    )
-    _posture(
-        hypotheses, machine, posture_budget, transport, observations, honeypot, degraded
-    )
-    machine.spent += posture_budget.used
     profile = load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud"))
-    route_budget = Budget(
-        replace(profile, burst=0, negatives=0),
-        confirm=machine.confirm,
-        hard_cap=_hard_cap(machine),
-        honeypot=getattr(honeypot, "level", "unknown"),
-    )
-    _routes(
-        hypotheses, machine, route_budget, transport, observations, honeypot, degraded, recon
-    )
-    machine.spent += route_budget.used
     budget = Budget(
         profile,
         confirm=machine.confirm,
         hard_cap=_hard_cap(machine),
         honeypot=getattr(honeypot, "level", "unknown"),
     )
-    results, _ = probe_connect.scan(
-        entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
+    role = _role(hypotheses)
+    machine.budget_total = budget.limit(role)
+    if degraded is not None:
+        degraded.extend(f"{a['id']}: no hypothesis it can change" for a in skipped)
+    _posture(
+        hypotheses, machine, budget, transport, observations, honeypot, degraded
     )
-    machine.spent += budget.used
-    machine.admitted = route_budget.used + budget.used + posture_budget.used
-    _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon)
+    if not getattr(machine, "blocked", False):
+        _routes(
+            hypotheses, machine, budget, transport, observations, honeypot, degraded, recon
+        )
+    results = ()
+    if not getattr(machine, "blocked", False):
+        results, _ = probe_connect.scan(
+            entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
+        )
+    if not getattr(machine, "blocked", False):
+        _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon, budget=budget)
+    machine.spent = budget.used
+    machine.admitted = budget.used
     executed = [result for result in results if result.status != "skipped"]
     machine.port_packets = len(executed)
     opened = {result.port for result in results if result.status == "open"}
@@ -809,6 +858,7 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     for action in actions:
         if action.get("port") in opened:
             _confirm(action, machine, hypotheses, observations, honeypot)
+    return budget
 
 
 def _digest(text):
@@ -816,8 +866,11 @@ def _digest(text):
     return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
 
 
-def _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon=None):
+def _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon=None, budget=None):
     """The SPEC 14 betting set: paths that cost no budget and answer a lot."""
+    if getattr(machine, "blocked", False):
+        degraded.append("gambles: skipped, target is blocking")
+        return 0
     if not covers(url, getattr(machine, "scope", ())):
         degraded.append("gambles: out of scope")
         return 0
@@ -826,9 +879,7 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
     degraded = [] if degraded is None else degraded
     parts = urlsplit(url)
     origin = f"{parts.scheme}://{parts.netloc}"
-    ceiling = None
-    if getattr(machine, "budget_given", False):
-        ceiling = int(getattr(machine, "budget", 0) or 0)
+    role = _role(hypotheses)
     hits = 0
     baseline = ""
     if recon is not None and getattr(recon, "not_found", None):
@@ -836,14 +887,24 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
     for action in actions:
         if "path" not in action:
             continue
-        if ceiling is not None and getattr(machine, "spent", 0) >= ceiling:
-            degraded.append("gambles: budget exhausted")
-            break
+        if budget is not None:
+            admitted, _ = _admit(budget, machine.clock(), role)
+            if not admitted:
+                degraded.append("gambles: budget exhausted")
+                break
+        else:
+            ceiling = None
+            if getattr(machine, "budget_given", False):
+                ceiling = int(getattr(machine, "budget", 0) or 0)
+            if ceiling is not None and getattr(machine, "spent", 0) >= ceiling:
+                degraded.append("gambles: budget exhausted")
+                break
         try:
             pace.wait(getattr(machine, "jitter", 0))
             response = transport(urljoin(origin, action["path"]))
             machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
-            machine.spent = getattr(machine, "spent", 0) + 1
+            if budget is None:
+                machine.spent = getattr(machine, "spent", 0) + 1
             if not hasattr(machine, "hosts"):
                 machine.hosts = set()
             _note_host(machine, urljoin(origin, action["path"]))
@@ -852,6 +913,17 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
         except Exception as exc:  # noqa: BLE001 - a dead gamble is not a run failure
             degraded.append(f"{action['path']}: {type(exc).__name__}")
             continue
+        if response.status in (403, 429, 503):
+            machine.rejections = getattr(machine, "rejections", 0) + 1
+            degraded.append(
+                f"{action['path']}: status {response.status}, may be a WAF or an ACL"
+            )
+            if machine.rejections >= 2:
+                machine.blocked = True
+                degraded.append(f"blocked: {machine.rejections} consecutive rejections")
+                break
+            continue
+        machine.rejections = 0
         if response.status != 200 or not response.body:
             degraded.append(f"{action['path']}: status {response.status}")
             continue
@@ -875,6 +947,21 @@ def _confirm(action, machine, hypotheses, observations, honeypot):
             _regrade(hypothesis, observations[index], honeypot)
 
 
+def _observation_from_evidence(entry):
+    """Rebuild an Observation from an evidence dict; missing fields get defaults."""
+    return Observation(
+        id=str(entry.get("id") or "ev"),
+        kind=str(entry.get("kind") or "port_state"),
+        weight=str(entry.get("weight") or "supporting"),
+        ruled_out=bool(entry.get("ruled_out", False)),
+        executed=bool(entry.get("executed", False)),
+        source=str(entry.get("source") or "transport:analyze"),
+        source_strength=str(entry.get("source_strength") or "weak"),
+        basis=str(entry.get("basis") or "inference"),
+        signal=entry.get("signal"),
+    )
+
+
 def _regrade(hypothesis, observation, honeypot, refuted=False):
     """A confirmation moves the grade: the alternative is ruled out (SPEC 18)."""
     if refuted:
@@ -886,9 +973,13 @@ def _regrade(hypothesis, observation, honeypot, refuted=False):
             ruled_out=True,
             source_strength="strong",
             weight="decisive",
+            basis="observed",
         )
+    evidence = hypothesis.setdefault("evidence", [])
+    evidence.append(asdict(confirmed))
+    seen = [_observation_from_evidence(entry) for entry in evidence]
     hypothesis["veracity"] = _cap_veracity(
-        compute_veracity([confirmed], refuted=refuted).grade, honeypot
+        compute_veracity(seen, refuted=refuted).grade, honeypot
     )
     inputs = dict(hypothesis.get("interest_inputs") or {})
     inputs["has_direct_observation"] = True

@@ -18,3 +18,11 @@ def test_the_cap_wins_over_the_profile():
 
 def test_report_only_stays_on_the_profile():
     assert Budget(PROFILE).total("web") == 10
+
+
+def test_declared_total_matches_the_budget_total():
+    from egress.plan.budget import declared_total
+    assert declared_total(PROFILE, confirm=True, role="web") == Budget(PROFILE, confirm=True).total("web")
+    assert declared_total(PROFILE, confirm=True, role="unknown") == Budget(PROFILE, confirm=True).total("unknown")
+    assert declared_total(PROFILE, hard_cap=4, role="web") == Budget(PROFILE, hard_cap=4).total("web")
+    assert declared_total(PROFILE, honeypot="high", role="web") == Budget(PROFILE, honeypot="high").limit("web")

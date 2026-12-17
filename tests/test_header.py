@@ -17,7 +17,9 @@ EXPECTED_FIELDS = (
     "client",
     "packets",
     "budget",
+    "spent",
     "forensic",
+    "blocked",
     "requests_passive",
     "requests_directed",
     "hosts_contacted",
@@ -33,12 +35,14 @@ EXPECTED_FIELDS = (
 
 
 class Machine:
-    def __init__(self, packets=10, budget=100, directed=0, ports=0):
+    def __init__(self, packets=10, budget=100, directed=0, ports=0, spent=0, blocked=False):
         self.profile = "closed"
         self.packets = packets
         self.budget = budget
         self.requests_directed = directed
         self.port_packets = ports
+        self.spent = spent
+        self.blocked = blocked
 
     def clock(self):
         return STAMP
@@ -143,14 +147,26 @@ def test_warnings_is_a_list_and_empty_by_default():
     assert header()["warnings"] == []
 
 
-def test_the_eighteen_fields_are_exactly_these_in_order():
+def test_the_twentyone_fields_are_exactly_these_in_order():
     assert FIELDS == EXPECTED_FIELDS
 
 
-def test_the_budget_is_not_published():
-    # The reader cannot act on a ceiling they never declared; only the band remains.
-    assert "budget_total" not in header()
-    assert "budget_used" not in header()
+def test_the_budget_and_the_spent_packets_are_published():
+    out = header(machine=Machine(budget=30, spent=4))
+    assert out["budget"] == 30
+    assert out["spent"] == 4
+
+
+def test_spent_comes_from_the_machine():
+    assert header(machine=Machine(spent=7))["spent"] == 7
+
+
+def test_blocked_is_empty_by_default():
+    assert not header()["blocked"]
+
+
+def test_blocked_is_yes_when_the_target_blocked():
+    assert header(machine=Machine(blocked=True))["blocked"] == "yes"
 
 
 # --- warnings ---------------------------------------------------------------

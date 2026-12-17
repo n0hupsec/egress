@@ -1,7 +1,6 @@
 """Parsing hardening: honest defaults, shell quoting, parser bounds, extractor filters."""
 import time
 
-import pytest
 
 from egress.analyze import extract
 from egress import pipeline

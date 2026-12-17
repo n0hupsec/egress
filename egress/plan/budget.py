@@ -82,11 +82,26 @@ def load_profile(path, name):
     )
 
 
+def declared_total(profile, *, confirm=False, hard_cap=None, honeypot="unknown", role="unknown"):
+    """The ceiling the header publishes, without spending anything."""
+    role = str(role or "unknown").lower()
+    if role == "unknown":
+        base = UNKNOWN_ROLE_TOTAL
+    elif confirm:
+        base = CONFIRM_TOTAL
+    else:
+        base = profile.budget
+    total = base if hard_cap is None else min(base, hard_cap)
+    if str(honeypot or "unknown").lower() == "high":
+        return max(1, math.floor(total * HONEYPOT_FACTOR))
+    return total
+
+
 class Budget:
     def __init__(self, profile, *, confirm=False, hard_cap=None, honeypot="unknown"):
         self.profile = profile
         self.confirm = confirm
-        self.hard_cap = profile.budget * 4 if hard_cap is None else hard_cap
+        self.hard_cap = hard_cap
         self.honeypot = str(honeypot or "unknown").lower()
         self.used = 0
         self._burst = 0
@@ -101,6 +116,8 @@ class Budget:
             base = CONFIRM_TOTAL
         else:
             base = self.profile.budget
+        if self.hard_cap is None:
+            return base
         return min(base, self.hard_cap)
 
     def limit(self, role="unknown"):
@@ -113,20 +130,22 @@ class Budget:
         window = self.profile.negatives_window_s
         self._negatives = [stamp for stamp in self._negatives if now - stamp < window]
 
-    def admit(self, now, role="unknown"):
+    def admit(self, now, role="unknown", *, burst=True):
         if self.used >= self.limit(role):
             return False, "budget exhausted"
         self._prune(now)
-        if self._burst and self._burst_at is not None:
-            if now - self._burst_at >= self.profile.burst_gap_s:
-                self._burst = 0
-        if 0 < self.profile.burst <= self._burst:
-            return False, "burst full, wait between bursts"
+        if burst:
+            if self._burst and self._burst_at is not None:
+                if now - self._burst_at >= self.profile.burst_gap_s:
+                    self._burst = 0
+            if 0 < self.profile.burst <= self._burst:
+                return False, "burst full, wait between bursts"
         if 0 < self.profile.negatives <= len(self._negatives):
             return False, "too many negatives in the window"
-        if self._burst == 0:
-            self._burst_at = now
-        self._burst += 1
+        if burst:
+            if self._burst == 0:
+                self._burst_at = now
+            self._burst += 1
         self.used += 1
         return True, ""
 

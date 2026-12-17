@@ -15,7 +15,7 @@ from egress import guards
 # Traffic that already left cannot be undone by a revert (SPEC 6).
 _SURVIVES_PANIC = frozenset({
     "spent", "admitted", "packets", "requests_passive", "requests_directed",
-    "hosts", "open_ports",
+    "hosts", "open_ports", "scope_passive", "rejections", "blocked",
 })
 
 STATES = [
@@ -43,6 +43,9 @@ class Machine:
         self.requests_passive = 0
         self.requests_directed = 0
         self.hosts = set()
+        self.scope_passive = ()
+        self.rejections = 0
+        self.blocked = False
         self.state = "INIT"
         self.report = None
         self.closed = False

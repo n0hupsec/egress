@@ -18,6 +18,7 @@ GITHUB_URL = "https://api.github.com/search/code?q={domain}"
 class Harvest:
     _urls: set = field(default_factory=set)
     notes: list = field(default_factory=list)
+    contacted: set = field(default_factory=set)
 
     def add(self, value):
         pair = _normalise(value)
@@ -50,6 +51,9 @@ def _normalise(value):
 
 
 def _json(transport, url, label, harvest):
+    host = urlsplit(url).hostname or ""
+    if host:
+        harvest.contacted.add(host)
     try:
         response = transport(url)
         if response.truncated:

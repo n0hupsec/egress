@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit
 
 from egress.collect import transport as transport_mod
+from egress.collect.scope_local import is_local_host
 from egress.analyze.extract import RELATIVE_EXT, SRC_RE
 
 VISITOR_MAX = 4
@@ -63,6 +64,7 @@ class ReconResult:
     favicon_hash: str = ""
     not_found: list = field(default_factory=list)
     redirects: list = field(default_factory=list)
+    internal_redirects: list = field(default_factory=list)
     cert_sans: tuple = ()
     requests: int = 0
 
@@ -91,10 +93,15 @@ def _fetch(transport, url, base_host, result):
     if getattr(response, "tls", ()):
         result.cert_sans = tuple(sorted(set(result.cert_sans) | set(response.tls)))
     final = response.url or url
-    if _host(final) and _host(final) != base_host:
-        result.out_of_scope.append(final)
-        result.redirects.append(final)
-        return None
+    landed = _host(final)
+    if landed and landed != base_host:
+        if is_local_host(landed):
+            result.internal_redirects.append(final)
+            result.redirects.append(final)
+        else:
+            result.out_of_scope.append(final)
+            result.redirects.append(final)
+            return None
     page = Page(final, response.status, response.headers, response.body, response.raw)
     result.pages.append(page)
     return page

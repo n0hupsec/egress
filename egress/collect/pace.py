@@ -24,3 +24,17 @@ def wait(window, sleep=time.sleep):
         return
     if high > low:
         sleep(random.uniform(low, high))
+
+
+def wait_exact(seconds, sleep=time.sleep):
+    """Sleep exactly this many seconds; used for a server's Retry-After.
+
+    wait() never sleeps on equal bounds, so a fixed wait needs its own entry
+    point. This is still the only module in the tree that sleeps on purpose.
+    """
+    try:
+        seconds = float(seconds or 0)
+    except (TypeError, ValueError):
+        return
+    if seconds > 0:
+        sleep(seconds)

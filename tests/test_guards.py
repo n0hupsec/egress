@@ -100,7 +100,7 @@ def test_no_sleep_in_state_or_guards_source():
 EXPECTED_MACHINE_ATTRS = {
     "clock", "confirm", "force", "budget", "spent", "admitted", "syn", "all_ports", "open_ports", "packets", "state", "report", "iface",
     "_snapshot", "closed", "panicked", "timeline", "requests_passive", "port_packets",
-    "requests_directed", "hosts",
+    "requests_directed", "hosts", "scope_passive", "rejections", "blocked",
 }
 # Operational keys compared against the snapshot after panic (panicked/closed are
 # intentionally True; timeline is append-only).

@@ -92,5 +92,5 @@ def test_profile_without_budget_field_is_an_error():
         load_profile(OPSEC, "nope")
 
 
-def test_default_hard_cap_is_four_times_the_budget():
-    assert _budget().hard_cap == 40
+def test_default_hard_cap_is_none():
+    assert _budget().hard_cap is None

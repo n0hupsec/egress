@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: c50aaab6d5125d3919c08c1a468d03bd35236b2449c4e42dda7a3db7b30d0cd6
+hash: 16e7e13e31abe4cebab14905254f2e27733e99a3b5cd42c211dab87f4ac92d7d
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -230,8 +230,8 @@ MAIN < 3 with non-empty candidates => "main list thin, review candidates".
 English. Reasoning visible by default; --brief collapses reasoning and assumptions, never
 the command nor the [+] mark.
 Mandatory header in md and json: the build that produced the report and the schema it follows, target with resolved IP, profile, the client signature
-and the TLS policy applied, emitted packets and the budget the estimate is measured against, the forensic trail estimate of the directed
-phase, the exposure verdict, honeypot level, timestamp, engagement if any, the passive and
+and the TLS policy applied, emitted packets, the budget the estimate is measured against and the packets actually spent, the forensic trail estimate of the directed
+phase, whether the target blocked the run, the exposure verdict, honeypot level, timestamp, engagement if any, the passive and
 directed request counts, the hosts contacted and the resulting footprint line, and the
 applicable confidence warnings.
 Green ONLY in MAIN with a direct observation, no high honeypot, and (preauth or interest

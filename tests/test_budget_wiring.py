@@ -2,7 +2,6 @@
 from types import SimpleNamespace
 
 from egress import app
-from egress.report.header import build_header
 from egress.state import Machine
 
 
