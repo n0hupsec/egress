@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""tools/driver.py — implementer loop for egress.
+r"""dev/driver.py — implementer loop for egress.
 
 Usage:
   $env:EGRESS_KEY = "..."
