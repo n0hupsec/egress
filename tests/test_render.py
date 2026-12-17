@@ -204,11 +204,11 @@ def test_green_needs_70_without_preauth():
 
 
 def test_high_honeypot_is_never_green():
-    assert _green_eligible({"has_direct_observation": True, "signal": "preauth", "honeypot": "high"}) is False
+    assert _green_eligible({"has_direct_observation": True, "signal": "preauth", "interest_inputs": {"honeypot": "high"}}) is False
 
 
 def test_medium_honeypot_can_still_be_green():
-    assert _green_eligible({"has_direct_observation": True, "signal": "preauth", "honeypot": "medium"}) is True
+    assert _green_eligible({"has_direct_observation": True, "signal": "preauth", "interest_inputs": {"honeypot": "medium"}}) is True
 
 
 def test_no_observation_never_green_even_with_preauth_and_100():
