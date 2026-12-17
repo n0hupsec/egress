@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: a70984233cedb4b9d3bb662200141da8d5eaccc8f16d04cb8ff556a40a7753f9
+hash: ad19aed18621da72b121707358c7ebec3144a8dbf4fd81fa9d89e5190e66c97f
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -82,9 +82,6 @@ A sitemapindex is followed one level and the child sitemap takes one of the four
 slots. Past 200 loc entries the list is cut and the degradation is noted.
 A same-host absolute URL is an entry only when it looks like a route; a page path is not.
 A declared route carries the static that declared it and weighs below a called route.
-ALL subdomains are ranked by interest; 20 on screen. They are
-intelligence, not targets; they are promoted only with --target. Dedupe by application
-fingerprint (favicon + title + header signature), one per cluster, noting size.
 
 ## §8 ANALYZE (offline, zero packets)
 Only over cached HTML/JS, robots.txt, sitemap.xml and security.txt: internal and staging hostnames, API bases, endpoint routes,
@@ -121,11 +118,10 @@ a query parameter. It is a candidate for manual testing: no payload is ever sent
 name_hint or rDNS alone never promote. Banner or version alone never promote without a
 configuration signature.
 ## §10 RESOLVE
-Scores origin signals (A directly to a datacenter, certificate SAN on the IP, same app by
-IP, open non-CDN ports, unproxied AAAA, unproxied subdomains, DNS history) against edge
-signals (CNAME to a CDN, CDN ASN, cf-ray/x-akamai/x-cache, edge page by IP). Probability
-with evidence per signal. Edge only => it is declared and the search for the origin
-becomes its own set of hypotheses.
+Scores origin signals (certificate SAN on the IP, open non-CDN ports, unproxied AAAA)
+against edge signals (CDN ASN from a curated range table, cf-ray/x-akamai/x-cache).
+Probability with evidence per signal. Edge only => it is declared and the search for the
+origin becomes its own set of hypotheses.
 
 ## §11 CLASSIFY
 Each finding maps to a class by its kind: A for internal_hostname and staging_hostname (a

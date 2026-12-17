@@ -13,7 +13,7 @@ def _recon(sans=(), headers=None):
 
 
 def test_only_produced_signals_remain():
-    produced = {"cert_san_on_ip", "non_cdn_ports", "aaaa_unproxied", "cf_ray_header"}
+    produced = {"cert_san_on_ip", "non_cdn_ports", "aaaa_unproxied", "cdn_asn", "cf_ray_header"}
     assert set(ORIGIN_SIGNALS) | set(EDGE_SIGNALS) == produced
 
 

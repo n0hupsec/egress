@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 from egress.collect import sources
 from egress.collect.recon import visitor
+from egress.infer.cdn import is_cdn
 from egress.infer.resolve import resolve
 
 KIND_MAP = {
@@ -127,6 +128,8 @@ def signals(recon, ip, open_ports=(), has_aaaa=False):
             out.append("cf_ray_header")
     if ip in getattr(recon, "cert_sans", ()):
         out.append("cert_san_on_ip")
+    if is_cdn(ip):
+        out.append("cdn_asn")
     if has_aaaa and "cf_ray_header" in out:
         out.append("aaaa_unproxied")
     if any(port not in (80, 443, 8080, 8443) for port in open_ports):
