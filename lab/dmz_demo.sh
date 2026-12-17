@@ -26,12 +26,15 @@ if [ "$DRY_RUN" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-IFACE=$(python3 -c "from egress import guards; print(guards._real_iface() or '')")
-[ -n "$IFACE" ] || { echo "no usable interface with a default route" >&2; exit 1; }
-IP=$(ip -4 -o addr show "$IFACE" 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
-[ -n "$IP" ] || { echo "no IPv4 address on $IFACE" >&2; exit 1; }
+IFACE=$(ip -4 route show default 2>/dev/null | awk '{print $5; exit}')
+IP=""
+if [ -n "$IFACE" ]; then
+  IP=$(ip -4 -o addr show "$IFACE" 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
+fi
+[ -n "$IP" ] || IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+[ -n "$IP" ] || { echo "no usable IPv4 address found" >&2; exit 1; }
 
-echo "auditor iface $IFACE, dmz address $IP"
+echo "dmz address $IP${IFACE:+, auditor iface $IFACE}"
 echo "plan: serve lab/dmz on $IP:$DMZ_PORT, listen on $INTERNAL_PORTS, then run egress"
 
 if [ "$DRY_RUN" -eq 1 ]; then

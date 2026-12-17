@@ -1,4 +1,4 @@
-"""Header: the eighteen fields, the warnings and the forensic band."""
+"""Header: the nineteen fields, the warnings and the forensic band."""
 import re
 
 import pytest
@@ -331,3 +331,9 @@ def test_unknown_when_neither_the_tree_nor_the_install_exists(monkeypatch):
     monkeypatch.setattr(header_module, "_git", no_git)
     monkeypatch.setattr(importlib.metadata, "version", no_install)
     assert header_module._version() == "unknown"
+
+
+def test_the_header_carries_the_budget_the_band_is_measured_against():
+    out = header(machine=Machine(directed=3, budget=6))
+    assert out["budget"] == 6
+    assert out["forensic"] == "<75%"

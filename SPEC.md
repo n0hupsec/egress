@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: 5cce4da78334d0acf84a99c5615a80d29a67f4d26d188bfcaa042d225e0f3294
+hash: f220f3fb8ae26663841ea32cb1bbf90f1a9aa52143e1d93769e0ac6e309b8b58
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -65,7 +65,7 @@ Guards: SELECT with zero viable items and no --force => E_SELECT_EMPTY. EXIT wit
 report => E_NO_REPORT. panic() from any state reverts and closes. Report-only by
 default; --confirm enables PROBE. No stage reads the auditor host.
 
-## §7 RECON_EXT (0-2 packets)
+## §7 RECON_EXT (0-6 packets)
 Zero packets: crt.sh API, DNS (A/AAAA/CNAME/MX/TXT/NS/SOA), ASN, WHOIS, Wayback/CDX, gau,
 waybackurls, GitHub by domain and framework, keyed indexes.
 As a visitor (at most 4 of these; a known static asset is preferred over the root):
@@ -230,7 +230,7 @@ MAIN < 3 with non-empty candidates => "main list thin, review candidates".
 English. Reasoning visible by default; --brief collapses reasoning and assumptions, never
 the command nor the [+] mark.
 Mandatory header in md and json: the build that produced the report and the schema it follows, target with resolved IP, profile, the client signature
-and the TLS policy applied, emitted packets, the forensic trail estimate of the directed
+and the TLS policy applied, emitted packets and the budget the estimate is measured against, the forensic trail estimate of the directed
 phase, the exposure verdict, honeypot level, timestamp, engagement if any, the passive and
 directed request counts, the hosts contacted and the resulting footprint line, and the
 applicable confidence warnings.

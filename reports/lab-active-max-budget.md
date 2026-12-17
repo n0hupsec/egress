@@ -1,4 +1,4 @@
-﻿target: http://localhost:4200/
+target: http://localhost:4200/
 ip: 127.0.0.1
 profile: onprem_ngfw
 noise: normal

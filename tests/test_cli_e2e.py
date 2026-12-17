@@ -272,7 +272,7 @@ def test_header_is_present_in_markdown():
 def test_header_is_present_in_json():
     header = _json([URL, "--format", "json"])["header"]
     for name in (
-        "target", "ip", "forensic", "exposure", "timestamp", "warnings"
+        "target", "ip", "budget", "forensic", "exposure", "timestamp", "warnings"
     ):
         assert name in header
     assert header["target"] == URL

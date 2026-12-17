@@ -1,4 +1,4 @@
-﻿[!] main list thin, review candidates
+[!] main list thin, review candidates
 [!] low-confidence run: 0 of 34 in MAIN (0% < 30%)
 
 target: http://localhost:4200/

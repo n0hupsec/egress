@@ -44,6 +44,13 @@ def major_of(user_agent):
     return match.group(1) if match else ""
 
 
+def major_of_profile(profile):
+
+    """The Chrome major in a curl_cffi profile name, or empty."""
+    match = re.search(r"(\d+)", profile or "")
+    return match.group(1) if match else ""
+
+
 def build_for(major=CHROME_MAJOR):
     """The full version a real Windows build of that major reports."""
     return BUILDS.get(str(major), f"{major}.0.0.0")

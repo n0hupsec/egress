@@ -53,3 +53,14 @@ def test_the_major_comes_from_the_string():
 
 def test_the_language_is_english():
     assert identity.LANGUAGE.startswith("en-US")
+
+
+def test_major_of_profile_reads_the_profile_suffix():
+    assert identity.major_of_profile("chrome157") == "157"
+    assert identity.major_of_profile("chrome152_macos") == "152"
+    assert identity.major_of_profile("safari17_0") == "17"
+    assert identity.major_of_profile("") == ""
+
+
+def test_a_profile_name_is_not_a_user_agent():
+    assert identity.major_of("chrome157") == ""

@@ -1,4 +1,4 @@
-﻿[!] main list thin, review candidates
+[!] main list thin, review candidates
 [!] low-confidence run: 2 of 20 in MAIN (10% < 30%)
 
 target: http://n0hupsec.github.io

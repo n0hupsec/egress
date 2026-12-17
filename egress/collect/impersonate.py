@@ -141,7 +141,7 @@ class ImpersonatedTransport:
         # handshake has not moved since 152, so the newest profile is the one
         # closest to a real client and the version travels in the headers.
         self.chromium = self.profile.startswith(("chrome", "edge", "chromium"))
-        self.major = identity.major_of(self.profile) or identity.CHROME_MAJOR
+        self.major = identity.major_of_profile(self.profile) or identity.CHROME_MAJOR
         self.user_agent = user_agent or (identity.user_agent(self.major) if self.chromium else "")
         self.referer = referer or ""
         self.language = language or identity.LANGUAGE
