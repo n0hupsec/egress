@@ -1,4 +1,3 @@
-
 **English** | [Español](README.es.md)
 
 A black-box advisor for DMZ egress paths. You give it one URL at the DMZ edge.
@@ -6,6 +5,37 @@ It reads what the edge exposes, turns that into falsifiable hypotheses about
 what is reachable behind it, and prints two ordered lists: what the evidence
 supports, and what is still a guess. It advises; it never exploits.
 
+## What this is, in plain words
+
+A company's public website sits in a DMZ: a small exposed network between the
+internet and the internal network. The question an auditor asks is: from the
+outside, what can I learn about what sits behind that edge?
+
+egress answers that question without attacking anything. You give it one URL.
+It reads what the site already publishes — its pages, its headers, its
+certificates, its robots.txt — and turns that into a list of hypotheses: "this
+path might reach an internal service", "this hostname might be internal", "this
+cookie might be scoped too wide". Each hypothesis comes with the reason it is
+not proven yet and the exact check that would prove it.
+
+The output is two lists:
+
+- **MAIN**: what the evidence actually supports. Every row was observed directly.
+- **CANDIDATES**: what is still a guess. Every row says why it is unproven and
+  what would promote it.
+
+The tool never exploits, never authenticates, never brute-forces. It advises; a
+human confirms from an isolated lab.
+
+## Words you will see
+
+- **DMZ**: the exposed network between the internet and the internal network.
+- **Edge**: the public face of the DMZ — the host and port you point the tool at.
+- **Hypothesis**: a falsifiable statement about what might be reachable behind
+  the edge.
+- **Veracity**: how much evidence backs a hypothesis (V0 to V4).
+- **Honeypot**: a sign that the target is a decoy or a trap.
+- **Budget**: the hard cap on how many packets the directed phase may send.
 
 ## Where you run it
 
@@ -32,9 +62,10 @@ Most of what a DMZ tells you is in what it already sent. The visitor pulls the
 page and the resources the page declares, and from those the analyzer reads the
 `Content-Security-Policy` origins it trusts, its CORS policy, the domain on its
 cookies, the backend names in its proxy headers, its `preconnect` hints and the
-forms that post elsewhere. Certificates give up their SANs, redirects give up
-where the edge hands over, and the markup gives up its comments, sourcemaps and
-API bases.
+forms that post elsewhere. Certificates give up their SANs (on the stdlib client,
+or with `--tls-probe` on the impersonated one), redirects give up where the edge
+hands over — a redirect to a local host is followed and analyzed, a public one is
+named — and the markup gives up its comments, sourcemaps and API bases.
 
 The statics a crawler would ask for are fetched too, and none is a probe: `robots.txt`,
 `sitemap.xml`, `security.txt` and `humans.txt`. Their `Disallow` routes, their `loc`
@@ -74,21 +105,26 @@ touched, everything stays a candidate, and the header says `noise: quiet` so the
 report states which contract produced it. The default is `normal`.
 
 `--scanports` is the one flag that adds traffic on purpose: it sweeps the curated DMZ
-port list (176 entries, one comment per service) with its own budget, its own
-concurrency and a timeout that reports `filtered` rather than `closed`. It is off by
-default because it is the loudest thing the tool can do.
+port list (176 entries, one comment per service) inside the same budget as everything
+else, requires `--confirm`, and paces at `--scan-rate` probes per second (4 by default).
+A timeout reports `filtered` rather than `closed`. It is off by default because it is the
+loudest thing the tool can do.
 
-![nginx access log of the lab: one browser session and one egress run](docs/docker-log.png)
+`--gambles` runs the SPEC 14 betting set (`/.git/HEAD`, `/.env`, `/backup.zip`,
+`/actuator/env`, `/v2/api-docs`). It is off by default: those paths are the first thing a
+WAF flags.
 
-```
+When the target pushes back — two consecutive 403, 429 or 503 responses — the directed
+phase stops and the header says `blocked: yes`. A numeric `Retry-After` on 429 or 503 is
+honoured, capped at 30 seconds.
+
+[![nginx access log of the lab: one browser session and one egress run](docs/docker-log.png)](docs/docker-log.png)
 172.19.0.1 - - [16/Dec/2026:14:03:27 +0000] "GET /create-offer HTTP/1.1" 200 1010 "http://localhost:4200/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36" "-"
-```
 
 ## Install
 
 Python 3.11 or newer, and one command:
-
-    pipx install .
+pipx install .
 
 `curl_cffi` and `cryptography` come with the package, so the browser client, its TLS
 handshake and the certificate reader are there on the first run. On a system Python that
@@ -98,10 +134,9 @@ the same.
 
 Running from the source tree without installing also works, but the client falls back
 to the stdlib, which leaves Python's TLS fingerprint behind, and says so on stderr.
-
-    git clone https://github.com/n0hupsec/egress
-    cd egress
-    python3 -m egress --help
+git clone https://github.com/n0hupsec/egress
+cd egress
+python3 -m egress --help
 
 `--transport` defaults to `real`. `--transport fake` swaps in a fixture double for
 tests and demos, which needs no network.
@@ -118,9 +153,9 @@ Every hypothesis carries a veracity grade:
 | --- | --- |
 | V0 | Refuted by a decisive observation |
 | V1 | One weak source, or inference only |
-| V2 | Two to three sources, or an unconfirmed requirement |
-| V3 | Four or five sources |
-| V4 | Six or more; never assigned by the tool itself |
+| V2 | One decisive observation, or two to three supporting |
+| V3 | Two decisive observations, or six supporting |
+| V4 | Reserved for the auditor; never assigned by the tool |
 
 Grades are capped, not averaged, and only the binding cap is recorded. Two
 absences are distinguished on purpose: `none` is a decisive check that ran and
@@ -144,11 +179,9 @@ thirty undefended ones.
 
 The command below is reproducible: it points at the author's own page, which carries a
 few deliberate positives, and it needs no lab.
-```
 py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
-```
 
-The full report of a run like this is in [`reports/`](reports/). It
+The full report of a run like this is in [`reports/`](reports). It
 opens with a one-line-per-finding table, then the reasoning and the command behind each
 row.
 
@@ -157,52 +190,57 @@ either a preauth signal or an interest of at least 70. When nothing reaches that
 report says so, and that is the honest result: a page that answers does not prove a
 crossing.
 
-![Salida de egress contra el host de laboratorio](docs/egress-result.png)
+[![Salida de egress contra el host de laboratorio](docs/egress-result.png)](docs/egress-result.png)
 
-*Lanzamiento real contra el host de laboratorio.*
+_Lanzamiento real contra el host de laboratorio._
 
 ## Client signature
 
-Every request identifies itself as a browser, not as the tool: a Chrome
-User-Agent, its `Accept`, `Accept-Language` and `Sec-Fetch-*` headers, and a
-ClientHello that offers `h2`. The default client is `curl_cffi`, and its profile
-carries the whole identity as one set: User-Agent, header order, client hints and
-handshake. The default is the newest Chrome profile the installed `curl_cffi`
-carries, which is Windows: in a DMZ the platform that stands out is the one that is
-not there, and an office fleet is Windows.
+Every request identifies itself as a browser, not as the tool. The default client is
+`curl_cffi`, and its profile carries the whole identity as one set: User-Agent, header
+order, client hints and handshake. The default is the newest Chrome profile the installed
+`curl_cffi` carries, which is Windows: in a DMZ the platform that stands out is the one
+that is not there, and an office fleet is Windows.
 
-The string and the client hints are derived from that profile rather than copied
-out of it: its major, the Windows platform token, the `Sec-CH-UA` brand list Chromium
-computes for that major, and the nine hints a Windows Chrome sends, in its order.
-`Sec-CH-UA-Platform` says `"Windows"`, the arch is `x86`, the bitness `64` and the
-platform version is a Windows 11 one, so nothing contradicts the string.
-`Accept-Language` is `en-US,en;q=0.9`. Chrome's TLS and HTTP/2 handshake has been
-identical across 152 to 154, so the profile only has to be a Chrome one and the version
-travels where it is read: a server can tell 154 from a later major by the strings alone, not
-by the handshake. When `--user-agent` moves the string away from the profile, the
-header says so. `--impersonate` takes any profile the build ships; `none` switches
-to the stdlib client and leaves Python's TLS fingerprint behind.
+The tool adds only `Referer` and `Cookie` — the two fields JA4H excludes from the hash.
+Re-sending the rest in our own order is what makes the signature hybrid, so the profile
+keeps it. An explicit `--user-agent` or `--language` replaces the profile's value and the
+header notes the gap.
 
-The fake brand and its order are computed from the major, not typed, so a version
-bump cannot leave behind a brand list no real Chrome sends. When the installed
-`curl_cffi` ships no Chrome profile at all, the transport falls back to `chrome`
-and the header records it.
+The string and the client hints are derived from the profile rather than copied out of
+it: its major, the Windows platform token, the `Sec-CH-UA` brand list Chromium computes
+for that major. `Sec-CH-UA-Platform` says `"Windows"`, the arch is `x86`, the bitness `64`
+and the platform version is a Windows 11 one, so nothing contradicts the string. Chrome's
+TLS and HTTP/2 handshake has been identical across 152 to 154, so the profile only has to
+be a Chrome one and the version travels where it is read: a server can tell 154 from a
+later major by the strings alone, not by the handshake. `--impersonate` takes any profile
+the build ships; `none` switches to the stdlib client and leaves Python's TLS fingerprint
+behind.
+
+The fake brand and its order are computed from the major, not typed, so a version bump
+cannot leave behind a brand list no real Chrome sends. When the installed `curl_cffi`
+ships no Chrome profile at all, the transport falls back to `chrome` and the header
+records it.
+
+Certificates are read from the established socket on the stdlib client. On the
+impersonated client the TLS probe is opt-in (`--tls-probe`): a second handshake from the
+same IP with a different JA3 is a tell, so it is off by default and the header says
+`cert SANs unavailable: TLS probe disabled`. With `--tls-probe` the report keeps the SAN
+evidence at the cost of that second handshake.
 
 | Flag | Effect |
 | --- | --- |
 | `--user-agent TEXT` | the User-Agent sent; a `Mozilla/` value keeps the browser header set, anything else sends the plain auditor headers |
 | `--referer URL` | a Referer on every request |
-| `--jitter WINDOW` | a random point in a window before each request: `S` means zero to `S`, `A-B` is an explicit window, `0` turns it off. On by default at 0.15-0.75 s directed and 0.02-0.15 s between assets |
+| `--language TEXT` | the Accept-Language sent; the profile decides by default |
+| `--jitter WINDOW` | pause before each directed request: `lognormal:M,S` (default `0.7,0.9`), `A-B` uniform, `S` zero to S, `0` off. Passive assets use 0.02-0.15 s |
 | `--impersonate BROWSER` | the curl_cffi profile for the handshake and HTTP/2; the newest Chrome one by default, `none` forces the stdlib client |
+| `--tls-probe` | read the peer certificate with a second handshake; off by default |
 | `--ca-bundle PATH` | a PEM file with the CA that signs the targets, for internal PKI |
 | `--insecure` | no certificate verification; the header says so |
 
-`EGRESS_USER_AGENT` sets the User-Agent without repeating the flag. Certificates
-are read once per host with a browser-shaped handshake (ALPN `h2`, Chrome cipher
-order), so the report keeps the SAN evidence without a Python-looking connection
-per request. Over plain HTTP there is no handshake to imitate; only the headers
-differ. The header names the client and the TLS policy, so the report never hides which
-footprint the run left behind.
+`EGRESS_USER_AGENT` sets the User-Agent without repeating the flag. The header names the
+client and the TLS policy, so the report never hides which footprint the run left behind.
 
 ## Budget
 
@@ -226,7 +264,8 @@ directed allowance. Budget zero at PROBE jumps to SELECT instead of aborting.
 The header publishes the footprint in graduated bands of every packet the target saw
 (passive, directed and port connects) against that ceiling: `<5%`, `<10%`, `<25%`,
 `<50%`, `<75%`, `<100%` or `100%`. It answers one question: how much of a trace the
-run leaves for a forensic analyst to reconstruct.
+run leaves for a forensic analyst to reconstruct. It also publishes `spent` (packets
+actually sent) and `blocked` (`yes` when the target pushed back).
 
 The numbers are a starting point chosen for a quiet assessment, not a
 measurement. They live in `egress/data/opsec.yaml` and are meant to be edited per
@@ -234,11 +273,11 @@ engagement.
 
 ## Scope and the crossing proof
 
-`--scope` declares what the engagement allows: a comma-separated list of hosts, dot-suffixes and CIDRs. Anything outside it is not touched: routes, posture checks and gambles are degraded as `out of scope` without spending a packet, and a redirect that lands outside is named. No scope means everything is in scope.
+`--scope` declares what the engagement allows: a comma-separated list of hosts, dot-suffixes and CIDRs. Anything outside it is not touched: routes, posture checks and gambles are degraded as `out of scope` without spending a packet. A redirect to a local host (private, unqualified or a private suffix) is followed and analyzed with its own source; a redirect to a public host is named and not probed. No scope means everything is in scope.
 
-`--listen ADDR:PORT` opens a listener on the audit host. The `ssrf_param` check then hands the target `http://ADDR:PORT/<token>` instead of a dead marker, and confirms only when that token comes back. That is a request the target itself made: the difference between a reflection and a crossing. Without `--listen` the check stays a heuristic and the report says so.
+`--listen ADDR:PORT` opens a listener on the audit host. The `ssrf_param` check then hands the target `http://ADDR:PORT/<token>` instead of a dead marker, and confirms only when that token comes back. That is a request the target itself made: the difference between a reflection and a crossing. `--listen-public HOST` sets the host the target should call back; it defaults to the bind address, which is wrong when you bind `0.0.0.0`. Without `--listen` the check stays a heuristic and the report says so.
 
-`--internal ADDR:PORT` adds two timed fetches through the same parameter, one to the internal address and one to `192.0.2.1` (TEST-NET-1). Both times go to the header as a `timing:` line. Nothing is confirmed from them: a wide difference is evidence that the internal host answered from the target, and the auditor decides.
+`--internal ADDR:PORT` adds two timed fetches through the same parameter, one to the internal address and one to `10.255.255.1` (a private address that does not answer). Both times go to the header as a `timing:` line. Nothing is confirmed from them: a wide difference is evidence that the internal host answered from the target, and the auditor decides.
 
 ## Exit codes
 
@@ -279,3 +318,8 @@ engagement.
 - The version is the profile's, not the latest Chrome: the handshake has not moved
   since 152, so a version-keyed JA3 database reads the profile's major. Forcing
   `--user-agent` newer only widens that gap.
+- The TLS probe is off by default on the impersonated client; `cert_san_on_ip` is only
+  available with `--tls-probe` or on the stdlib client.
+- The exposure verdict uses five signals: `cert_san_on_ip`, `non_cdn_ports`,
+  `aaaa_unproxied`, `cdn_asn` (curated range table) and `cf_ray_header`. A CDN range
+  missing from the table is a false negative, never a false positive.
