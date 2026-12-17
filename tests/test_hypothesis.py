@@ -26,8 +26,8 @@ def test_bad_kind_not_in_Kind_literal():
     assert set(args) == set(KINDS)
 
 
-def test_kind_has_eighteen_members():
-    assert len(KINDS) == 36
+def test_kind_count_matches_the_retired_set():
+    assert len(KINDS) == 30
 
 
 def test_hypothesis_is_a_plain_dict_at_runtime():

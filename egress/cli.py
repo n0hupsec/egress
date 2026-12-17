@@ -15,12 +15,9 @@ from egress.state import Machine
 
 EXIT_CODES = {
     "E_GENERIC": 1,
-    "E_NOT_ROOT": 3,
-    "E_NO_ROUTE": 4,
     "E_SELECT_EMPTY": 5,
     "E_NO_REPORT": 6,
     "E_PARTITION": 7,
-    "E_OBSERVE_WINDOW": 8,
     "E_PANIC": 1,
 }
 
@@ -89,8 +86,6 @@ def _parser():
         help="quiet leaves the run passive: no PROBE at all",
     )
     parser.add_argument("--force", action="store_true", help="allow empty SELECT")
-    parser.add_argument("--all", action="store_true", help="rank every subdomain, not only 20")
-    parser.add_argument("--syn", action="store_true", help="label the plan as SYN; no raw packet is emitted")
     parser.add_argument(
         "--proxy", default="", help="http(s) proxy URL; empty means direct"
     )

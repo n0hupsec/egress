@@ -35,8 +35,6 @@ class Machine:
         self.budget = budget
         self.spent = 0
         self.admitted = 0
-        self.syn = syn
-        self.all_ports = all_ports
         self.open_ports = ()
         self.packets = 0
         self.port_packets = 0
