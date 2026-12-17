@@ -179,7 +179,9 @@ thirty undefended ones.
 
 The command below is reproducible: it points at the author's own page, which carries a
 few deliberate positives, and it needs no lab.
+```
 py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
+```
 
 The full report of a run like this is in [`reports/`](reports). It
 opens with a one-line-per-finding table, then the reasoning and the command behind each

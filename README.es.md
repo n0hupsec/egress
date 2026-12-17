@@ -112,7 +112,9 @@ Un MAIN fino con candidatas presentes emite `main list thin, review candidates` 
 ## Una ejecución real
 
 El comando de abajo es reproducible: apunta a la propia página del autor, que lleva unos cuantos positivos deliberados, y no necesita laboratorio.
+```
 py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
+```
 
 El informe completo de una ejecución así está en [`reports/`](reports). Se abre con una tabla de una línea por hallazgo, luego el razonamiento y el comando detrás de cada fila.
 
