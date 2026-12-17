@@ -143,8 +143,10 @@ class ImpersonatedTransport:
         self.chromium = self.profile.startswith(("chrome", "edge", "chromium"))
         self.major = identity.major_of_profile(self.profile) or identity.CHROME_MAJOR
         self.user_agent = user_agent or (identity.user_agent(self.major) if self.chromium else "")
+        self._user_agent_explicit = bool(user_agent)
         self.referer = referer or ""
         self.language = language or identity.LANGUAGE
+        self._language_explicit = bool(language)
         self.timeout = float(timeout)
         self.tls_probe = bool(tls_probe)
         self._sans = {}
@@ -176,16 +178,21 @@ class ImpersonatedTransport:
             self._kwargs["interface"] = bound
 
     def _headers(self, url=""):
-        """The identity, plus the Referer a browser would send for this URL."""
+        """Only what the profile does not already put on the wire.
+
+        curl_cffi's impersonate sets User-Agent, Accept, Accept-Language,
+        Accept-Encoding, Connection and the low-entropy client hints from the
+        profile. Re-sending them in our own order is what makes the signature
+        hybrid. Referer and Cookie are the two fields JA4H excludes from the
+        hash, so they are the only ones we add; an explicit override still wins.
+        """
         headers = {}
-        if self.user_agent:
-            headers["User-Agent"] = self.user_agent
-        if self.chromium:
-            headers.update(identity.hints(identity.major_of(self.user_agent) or self.major))
         referer = self.referer or identity.referer_for(url)
         if referer:
             headers["Referer"] = referer
-        if self.language:
+        if self._user_agent_explicit and self.user_agent:
+            headers["User-Agent"] = self.user_agent
+        if self._language_explicit and self.language:
             headers["Accept-Language"] = self.language
         return headers or None
 

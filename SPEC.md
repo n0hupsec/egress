@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: 16e7e13e31abe4cebab14905254f2e27733e99a3b5cd42c211dab87f4ac92d7d
+hash: 6b4e3dd90fbb227e2689569cecf991c9acb2a47f422d41bbeaec9ae3e6efbefd
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -258,9 +258,10 @@ only with the spec-change label and a hash update.
 
 ## §28 Client identity
 One identity, derived, never typed. The newest Chrome profile the installed curl_cffi
-carries supplies the handshake; that profile major supplies the User-Agent, the full build,
-the Sec-CH-UA brand list Chromium computes for that major, and the nine client hints a
-Windows Chrome sends, in its order. Accept-Language is en-US,en;q=0.9. A route refers to
-its own origin; the root URL sends no Referer. Without a Chrome profile in the build the
-transport falls back to chrome and the header records it. An explicit --user-agent replaces
-the string and the header notes the gap.
+carries supplies the handshake and the headers that go with it: User-Agent, Accept,
+Accept-Language, Accept-Encoding, Connection and the low-entropy client hints. The tool
+adds only Referer and Cookie, the two fields JA4H excludes from the hash; re-sending the
+rest in our own order is what makes the signature hybrid. A route refers to its own
+origin; the root URL sends no Referer. Without a Chrome profile in the build the transport
+falls back to chrome and the header records it. An explicit --user-agent or --language
+replaces the profile's value and the header notes the gap.
