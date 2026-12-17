@@ -1,269 +1,281 @@
-# egress
 
-[English](README.md) | **Español**
+**English** | [Español](README.es.md)
 
-Un asesor de caja negra para rutas de salida desde una DMZ. Le das una URL en el
-borde del DMZ. Lee lo que el borde expone, lo convierte en hipótesis falsables
-sobre lo que hay detrás, y escribe dos listas ordenadas: lo que sostiene la
-evidencia y lo que sigue siendo una suposición. Aconseja; nunca explota.
+A black-box advisor for DMZ egress paths. You give it one URL at the DMZ edge.
+It reads what the edge exposes, turns that into falsifiable hypotheses about
+what is reachable behind it, and prints two ordered lists: what the evidence
+supports, and what is still a guess. It advises; it never exploits.
 
 
-## Dónde se ejecuta
+## Where you run it
 
-Desde cualquier sitio que resuelva el objetivo: normalmente internet, una URL, sin credenciales.
+From anywhere that resolves the target: normally the internet, one URL, no credentials.
 
-Esa posición es el producto. La herramienta solo ve el borde, así que toda hipótesis sale de lo que el borde publica. No exige root y no hace ninguna lectura local, de modo que la red del propio auditor nunca puede confundirse con la del objetivo.
+That position is the point. The tool only ever sees the edge, so every hypothesis
+comes from what the edge itself publishes. No root is required and no local read
+happens, which also means your own network can never be mistaken for the
+target.
 
-No necesita sensor, ni agente, ni cuenta en la nube, ni credenciales.
+It does not need a sensor, an agent, a cloud account or credentials.
 
-## Lo que no hace
+## What it does not do
 
-- No explota y no intenta autenticarse.
-- No explota el XSS; la comprobación estática se queda en «indicado».
-- No captura tráfico ni lee el host; cada lectura es una petición que hizo.
-- No afirma alcanzabilidad que no haya observado. Todo lo no probado va a
-  CANDIDATAS con su motivo.
+- No exploitation and no authentication attempts.
+- No exploitation of XSS; the static check stops at "indicated".
+- No packet capture and no local read; every reading is a request it made.
+- No claim of reachability it did not observe. Everything unproven goes to
+  CANDIDATES with the reason.
 
-## Lo que lee sin llamar
+## What it reads without knocking
 
-Casi todo lo que una DMZ cuenta está en lo que ya mandó. El visitante descarga la
-página y los recursos que la página declara, y de ahí el analizador saca los
-orígenes que confía en su Content-Security-Policy, su política CORS, el dominio de
-sus cookies, los nombres de backend de sus cabeceras de proxy, sus pistas
-preconnect y los formularios que envían a otro sitio. Los certificados sueltan sus
-SAN, las redirecciones dicen dónde entrega el borde, y el marcado suelta sus
-comentarios, sourcemaps y bases de API.
+Most of what a DMZ tells you is in what it already sent. The visitor pulls the
+page and the resources the page declares, and from those the analyzer reads the
+`Content-Security-Policy` origins it trusts, its CORS policy, the domain on its
+cookies, the backend names in its proxy headers, its `preconnect` hints and the
+forms that post elsewhere. Certificates give up their SANs, redirects give up
+where the edge hands over, and the markup gives up its comments, sourcemaps and
+API bases.
 
-También se descargan los estáticos que pediría un rastreador, y ninguno es una sonda:
-`robots.txt`, `sitemap.xml`, `security.txt` y `humans.txt`. Sus rutas `Disallow`, sus
-entradas `loc` y las URL de security.txt se leen como lo que el sitio declara de sí.
+The statics a crawler would ask for are fetched too, and none is a probe: `robots.txt`,
+`sitemap.xml`, `security.txt` and `humans.txt`. Their `Disallow` routes, their `loc`
+entries and the security.txt URLs are read as what the site declares about itself.
 
-Un `sitemapindex` se sigue un nivel, y el sitemap hijo ocupa una de las cuatro plazas de
-estático, así que el techo pasivo no se mueve. Pasadas 200 entradas `loc` en un sitemap la
-lista se corta y el informe lo dice. Una ruta declarada se etiqueta con el estático que la
-declaró y ordena por debajo de una ruta que la página llama de verdad.
+A `sitemapindex` is followed one level, and the child sitemap takes one of the four static
+slots, so the passive ceiling does not move. Past 200 `loc` entries in one sitemap the
+list is cut and the report says so. A declared route is labelled with the static that
+declared it and ranks below a route the page actually calls.
 
-Sobre la misma página en caché también puntúa la postura: qué cabeceras de
-seguridad faltan, si sigue instalada la página por defecto, si un error vuelca una
-traza, si las cookies llevan Secure y HttpOnly, si un script externo tiene hash de
-integridad, si una página https sigue tirando de recursos http, y qué pide
-WWW-Authenticate. Una versión revelada se cruza con `egress/data/cves.json`, curado, fechado
-y offline, así que ninguna consulta sale de la máquina.
+On the same cached page it also grades posture: which security headers are
+missing, whether the shipped default page is still installed, whether an error
+dumps a stack trace, whether cookies carry `Secure` and `HttpOnly`, whether an
+external script has an integrity hash, whether an https page still pulls http
+resources, and what `WWW-Authenticate` asks for. A disclosed version is matched
+against `egress/data/cves.json`, curated, dated and offline, so no lookup leaves the box.
 
-Las rutas de administración y los candidatos a inyección salen de esa misma página en caché: una lista curada de paneles (`/admin`, `/phpmyadmin`, `/manager`, `/console`) se publica como endpoint en el origen del objetivo, y cualquier formulario con un campo con nombre o cualquier URL literal con parámetros se lista como candidato a prueba manual. No se envía ningún payload.
+Administration paths and injection candidates come from that same cached page: a
+curated list of panel routes (`/admin`, `/phpmyadmin`, `/manager`, `/console`) is
+reported as an endpoint on the target origin, and any form with a named input or any
+URL literal carrying a query parameter is listed as a candidate for manual testing.
+No payload is ever sent.
 
-Dos comprobaciones sí llaman, una vez cada una y solo si aplican: si la URL http
-redirige a https, y si un parámetro hace que el servidor busque una URL que se le
-entrega.
+Two checks do knock, once each and only when they apply: whether the http URL
+redirects to https, and whether a parameter makes the server fetch a URL handed
+to it.
 
-## Ruido
+## Noise
 
-La fuerza bruta de rutas no es el trabajo; ffuf y gobuster lo hacen mejor. Lo que
-importa aquí es la huella, así que se publica en la cabecera y se topa dos veces:
-la fase pasiva son un puñado de peticiones y la dirigida pasa por el presupuesto.
+Path brute force is not the job; ffuf and gobuster do it better. What matters
+here is the footprint, so it is published in the header and capped twice: the
+passive phase is a handful of requests, and the directed phase goes through the
+budget.
 
-`--noise quiet` se salta la fase dirigida entera. No se toca ni un puerto ni una
-ruta, todo se queda en candidata y la cabecera dice `noise: quiet` para que el
-informe declare con qué contrato se produjo. Por defecto, `normal`.
+`--noise quiet` skips the directed phase entirely. No port and no route is
+touched, everything stays a candidate, and the header says `noise: quiet` so the
+report states which contract produced it. The default is `normal`.
 
-`--scanports` es la única bandera que añade tráfico a propósito: recorre la lista
-curada de puertos de DMZ (176 entradas, un comentario por servicio) con su propio
-presupuesto, su propia concurrencia y un timeout que informa `filtered` y nunca
-`closed`. Está desactivada por defecto porque es lo más ruidoso que hace la
-herramienta.
+`--scanports` is the one flag that adds traffic on purpose: it sweeps the curated DMZ
+port list (176 entries, one comment per service) with its own budget, its own
+concurrency and a timeout that reports `filtered` rather than `closed`. It is off by
+default because it is the loudest thing the tool can do.
 
-![registro de accesos de nginx del laboratorio: una sesión de navegador y un lanzamiento de egress](docs/docker-log.png)
+![nginx access log of the lab: one browser session and one egress run](docs/docker-log.png)
 
 ```
 172.19.0.1 - - [16/Dec/2026:14:03:27 +0000] "GET /create-offer HTTP/1.1" 200 1010 "http://localhost:4200/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36" "-"
 ```
 
-## Instalación
+## Install
 
-Python 3.11 o superior, y un solo comando:
+Python 3.11 or newer, and one command:
 
     pipx install .
 
-`curl_cffi` y `cryptography` vienen con el paquete, así que el cliente de navegador, su
-handshake TLS y el lector de certificados están ahí en la primera ejecución. En un Python
-de sistema que rechaza `pip install` fuera de un entorno virtual, que es el caso de
-Debian y Kali, `pipx` es el camino corto; un `python -m venv` y `pip install .` dentro
-funcionan igual.
+`curl_cffi` and `cryptography` come with the package, so the browser client, its TLS
+handshake and the certificate reader are there on the first run. On a system Python that
+refuses `pip install` outside a virtual environment, which is the case on Debian and
+Kali, `pipx` is the short path; a `python -m venv` plus `pip install .` inside it works
+the same.
 
-Ejecutar desde el árbol sin instalar también funciona, pero el cliente cae al stdlib, que
-deja la huella TLS de Python, y lo avisa por stderr.
+Running from the source tree without installing also works, but the client falls back
+to the stdlib, which leaves Python's TLS fingerprint behind, and says so on stderr.
 
     git clone https://github.com/n0hupsec/egress
     cd egress
     python3 -m egress --help
 
-`--transport` vale `real` por defecto. `--transport fake` cambia a un doble de
-fixture para tests y demos, que no necesita red.
+`--transport` defaults to `real`. `--transport fake` swaps in a fixture double for
+tests and demos, which needs no network.
 
-## El modelo de confianza
+## The trust model
 
-Esta es la parte que merece leerse. egress no es un escáner que imprime todo lo
-que vio; es un modelo de decisión sobre evidencia, y la mayor parte del código
-existe para mantener lo no probado fuera de la cabecera del informe.
+This is the part worth reading. egress is not a scanner that prints everything
+it saw; it is a decision model over evidence, and most of the code exists to
+keep unproven things out of the top of the report.
 
-Toda hipótesis lleva una nota de veracidad:
+Every hypothesis carries a veracity grade:
 
-| Nota | Significado |
+| Grade | Meaning |
 | --- | --- |
-| V0 | Refutada por una observación decisiva |
-| V1 | Una única fuente débil, o solo inferencia |
-| V2 | Dos o tres fuentes, o un requisito sin confirmar |
-| V3 | Cuatro o cinco fuentes |
-| V4 | Seis o más; la herramienta nunca la asigna |
+| V0 | Refuted by a decisive observation |
+| V1 | One weak source, or inference only |
+| V2 | Two to three sources, or an unconfirmed requirement |
+| V3 | Four or five sources |
+| V4 | Six or more; never assigned by the tool itself |
 
-Las notas se topan, no se promedian, y solo se registra el tope que ata. Se
-distinguen dos ausencias a propósito: `none` es una comprobación decisiva que se
-ejecutó y no encontró nada, `unknown` es una comprobación que nunca se ejecutó.
-Colapsarlas es como los escáneres acaban mintiendo.
-El informe se separa por lo que puede defender:
+Grades are capped, not averaged, and only the binding cap is recorded. Two
+absences are distinguished on purpose: `none` is a decisive check that ran and
+found nothing, `unknown` is a check that never ran. Collapsing them is how
+scanners end up lying.
 
-- **MAIN** exige una observación directa, cero alternativas sin resolver y nada
-  de evidencia solo heurística. Un elemento MAIN se marca en verde `[+]` solo si
-  además no tiene honeypot alto y presenta una señal preauth o un interés de al menos 70.
-- **CANDIDATAS** es todo lo demás, y toda candidata debe llevar
-  `why_unverified` y `promote_if`, la comprobación exacta que la subiría.
+The report is split by what it can defend:
 
-Un MAIN corto con candidatas presentes emite `main list thin, review candidates`
-en vez de rellenar. La herramienta prefiere tres hallazgos defendidos a treinta
-sin defender.
+- **MAIN** requires a direct observation, zero unresolved alternatives and no
+  purely heuristic evidence. A MAIN item is green-marked `[+]` only when it
+  also has no high honeypot and either a preauth signal or an interest of at
+  least 70.
+- **CANDIDATES** is everything else, and every candidate has to carry
+  `why_unverified` and `promote_if`, the exact check that would move it up.
 
-## Una ejecución real
+A thin MAIN with candidates present emits `main list thin, review candidates`
+rather than padding. The tool would rather show three defended findings than
+thirty undefended ones.
 
-El comando de abajo es reproducible: apunta a la página del propio autor, que lleva
-unos positivos a propósito, y no necesita laboratorio.
+## A real run
 
+The command below is reproducible: it points at the author's own page, which carries a
+few deliberate positives, and it needs no lab.
 ```
 py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
 ```
 
-El informe completo de una ejecución así está en
-[`reports/`](reports/). Cada informe abre con una tabla de una línea por hallazgo
-y después el razonamiento y el comando de cada fila.
+The full report of a run like this is in [`reports/`](reports/). It
+opens with a one-line-per-finding table, then the reasoning and the command behind each
+row.
 
-Una fila lleva `[+]` cuando está defendida: observación directa, sin honeypot alto y con
-señal de preauth o un interés de 70 o más. Cuando nada llega a ese listón, el informe lo
-dice, y ese es el resultado honesto: una página que responde no prueba un cruce.
+A row is marked `[+]` when it is defended: a direct observation, no high honeypot and
+either a preauth signal or an interest of at least 70. When nothing reaches that bar the
+report says so, and that is the honest result: a page that answers does not prove a
+crossing.
 
 ![Salida de egress contra el host de laboratorio](docs/egress-result.png)
 
 *Lanzamiento real contra el host de laboratorio.*
 
-## Firma del cliente
+## Client signature
 
-Cada petición se identifica como un navegador, no como la herramienta: un User-Agent de
-Chrome, sus cabeceras `Accept`, `Accept-Language` y `Sec-Fetch-*`, y un ClientHello que
-ofrece `h2`. El cliente por defecto es `curl_cffi`, y su perfil lleva la identidad completa
-como un conjunto: User-Agent, orden de cabeceras, client hints y handshake. El perfil por
-defecto es el Chrome más nuevo que traiga el `curl_cffi` instalado, que es Windows: en una
-DMZ la plataforma que canta es la que no está, y un parque de oficina es Windows.
+Every request identifies itself as a browser, not as the tool: a Chrome
+User-Agent, its `Accept`, `Accept-Language` and `Sec-Fetch-*` headers, and a
+ClientHello that offers `h2`. The default client is `curl_cffi`, and its profile
+carries the whole identity as one set: User-Agent, header order, client hints and
+handshake. The default is the newest Chrome profile the installed `curl_cffi`
+carries, which is Windows: in a DMZ the platform that stands out is the one that is
+not there, and an office fleet is Windows.
 
-La cadena y las client hints se derivan de ese perfil en vez de copiarse de él: su mayor,
-el testigo de plataforma de Windows, la lista de marcas `Sec-CH-UA` que Chromium calcula para ese mayor y
-las nueve pistas que manda un Chrome en Windows, en su orden. `Sec-CH-UA-Platform` dice
-`"Windows"`, la arquitectura `x86`, la bitness `64` y la versión de plataforma es de
-Windows 11, así que nada contradice la cadena. `Accept-Language` es `en-US,en;q=0.9`. El
-handshake TLS y HTTP/2 de Chrome es idéntico desde la 152, así que el perfil solo tiene que
-ser de Chrome y la versión viaja donde se lee: un servidor distingue la 154 de un mayor posterior por
-las cadenas, no por el handshake. Si `--user-agent` separa la cadena del perfil, la cabecera
-lo dice. `--impersonate` acepta cualquier perfil que traiga el build; `none` cambia al
-cliente stdlib y deja la huella TLS de Python.
+The string and the client hints are derived from that profile rather than copied
+out of it: its major, the Windows platform token, the `Sec-CH-UA` brand list Chromium
+computes for that major, and the nine hints a Windows Chrome sends, in its order.
+`Sec-CH-UA-Platform` says `"Windows"`, the arch is `x86`, the bitness `64` and the
+platform version is a Windows 11 one, so nothing contradicts the string.
+`Accept-Language` is `en-US,en;q=0.9`. Chrome's TLS and HTTP/2 handshake has been
+identical across 152 to 154, so the profile only has to be a Chrome one and the version
+travels where it is read: a server can tell 154 from a later major by the strings alone, not
+by the handshake. When `--user-agent` moves the string away from the profile, the
+header says so. `--impersonate` takes any profile the build ships; `none` switches
+to the stdlib client and leaves Python's TLS fingerprint behind.
 
-La marca falsa y su orden se calculan desde el mayor, no se escriben, así que subir la
-versión no puede dejar una lista de marcas que ningún Chrome real manda. Cuando el
-`curl_cffi` instalado no trae ningún perfil de Chrome, el transporte cae a `chrome` y la
-cabecera lo registra.
+The fake brand and its order are computed from the major, not typed, so a version
+bump cannot leave behind a brand list no real Chrome sends. When the installed
+`curl_cffi` ships no Chrome profile at all, the transport falls back to `chrome`
+and the header records it.
 
-| Banderas | Efecto |
+| Flag | Effect |
 | --- | --- |
-| `--user-agent TEXT` | el User-Agent enviado; un valor `Mozilla/` mantiene el juego de cabeceras de navegador, cualquier otro envía las planas de auditor |
-| `--referer URL` | un Referer en cada petición |
-| `--jitter VENTANA` | un punto aleatorio en una ventana antes de cada petición: `S` es de cero a `S`, `A-B` es una ventana explícita, `0` la apaga. Activa por defecto: 0,15-0,75 s dirigidas y 0,02-0,15 s entre assets |
-| `--impersonate BROWSER` | el perfil de curl_cffi para el handshake y el HTTP/2; el Chrome más nuevo por defecto, `none` fuerza el cliente stdlib |
-| `--ca-bundle RUTA` | un fichero PEM con la CA que firma los objetivos, para PKI interna |
-| `--insecure` | sin verificación de certificado; la cabecera lo dice |
+| `--user-agent TEXT` | the User-Agent sent; a `Mozilla/` value keeps the browser header set, anything else sends the plain auditor headers |
+| `--referer URL` | a Referer on every request |
+| `--jitter WINDOW` | a random point in a window before each request: `S` means zero to `S`, `A-B` is an explicit window, `0` turns it off. On by default at 0.15-0.75 s directed and 0.02-0.15 s between assets |
+| `--impersonate BROWSER` | the curl_cffi profile for the handshake and HTTP/2; the newest Chrome one by default, `none` forces the stdlib client |
+| `--ca-bundle PATH` | a PEM file with the CA that signs the targets, for internal PKI |
+| `--insecure` | no certificate verification; the header says so |
 
-`EGRESS_USER_AGENT` fija el User-Agent sin repetir la bandera. Los certificados se leen
-una vez por host con un handshake de forma de navegador (ALPN `h2`, orden de cifrados de
-Chrome), así que el informe conserva la evidencia de los SAN sin una conexión que parezca
-Python por petición. Sobre HTTP plano no hay handshake que imitar; solo cambian las
-cabeceras. La cabecera nombra el cliente y la política TLS, así que el informe nunca
-esconde la huella que dejó la ejecución.
+`EGRESS_USER_AGENT` sets the User-Agent without repeating the flag. Certificates
+are read once per host with a browser-shaped handshake (ALPN `h2`, Chrome cipher
+order), so the report keeps the SAN evidence without a Python-looking connection
+per request. Over plain HTTP there is no handshake to imitate; only the headers
+differ. The header names the client and the TLS policy, so the report never hides which
+footprint the run left behind.
 
-## Presupuesto
+## Budget
 
-El sondeo es lo único que toca el objetivo, así que está topado dos veces.
+Probing is the only thing that touches the target, so it is capped twice.
 
-| Límite | Por defecto | Con `--confirm` |
+| Limit | Default | With `--confirm` |
 | --- | --- | --- |
-| Paquetes por ejecución | 10 | 30 |
-| Paquetes, rol desconocido | 6 | 6 |
-| Paquetes por ráfaga | 3 | 3 |
-| Segundos entre ráfagas | 20 | 20 |
-| Negativas por ventana | 8 | 8 |
-| Ventana | 60 s | 60 s |
+| Packets per run | 10 | 30 |
+| Packets, role unknown | 6 | 6 |
+| Packets per burst | 3 | 3 |
+| Seconds between bursts | 20 | 20 |
+| Negatives per window | 8 | 8 |
+| Window | 60 s | 60 s |
 
-Una señal alta de honeypot multiplica el presupuesto por 0,6 y topa el cruce en
-V2. `--budget N` es un techo duro sobre cada paquete dirigido: rutas, postura y
-gambas cuentan contra él, y al motor se le pasa lo que queda, no el total. La
-fase pasiva lleva su propio contador y nunca se come el margen dirigido. Presupuesto
-cero en PROBE salta a SELECT en vez de abortar.
+A high honeypot signal multiplies the packet budget by 0.6 and caps the
+crossing at V2. `--budget N` is a hard ceiling over every directed packet: routes,
+posture checks and gambles all count against it, and the engine is handed what is
+left, not the total. The passive phase keeps its own counter and never eats the
+directed allowance. Budget zero at PROBE jumps to SELECT instead of aborting.
 
-La cabecera publica la huella en escalones de todos los paquetes que vio el objetivo
-(pasivos, dirigidos y conexiones de puerto) contra ese techo: `<5%`, `<10%`, `<25%`,
-`<50%`, `<75%`, `<100%` o `100%`. Responde a una pregunta: cuánto rastro deja la
-ejecución para que un forense la reconstruya.
+The header publishes the footprint in graduated bands of every packet the target saw
+(passive, directed and port connects) against that ceiling: `<5%`, `<10%`, `<25%`,
+`<50%`, `<75%`, `<100%` or `100%`. It answers one question: how much of a trace the
+run leaves for a forensic analyst to reconstruct.
 
-Las cifras son un punto de partida elegido para una evaluación silenciosa, no
-una medición. Viven en `egress/data/opsec.yaml` y están para editarlas por encargo.
-## Alcance y prueba del cruce
+The numbers are a starting point chosen for a quiet assessment, not a
+measurement. They live in `egress/data/opsec.yaml` and are meant to be edited per
+engagement.
 
-`--scope` declara lo que permite el encargo: una lista separada por comas de hosts, sufijos con punto y CIDR. Lo que queda fuera no se toca: rutas, postura y gambas se degradan como `out of scope` sin gastar un paquete, y un redirect que aterriza fuera se nombra. Sin `--scope`, todo está en alcance.
+## Scope and the crossing proof
 
-`--listen ADDR:PORT` abre un listener en el host de auditoría. El chequeo `ssrf_param` entrega al objetivo `http://ADDR:PORT/<token>` en lugar de un marcador muerto, y solo confirma si ese token vuelve. Es una petición que hizo el propio objetivo: la diferencia entre una reflexión y un cruce. Sin `--listen` el chequeo sigue siendo heurístico y el informe lo dice.
+`--scope` declares what the engagement allows: a comma-separated list of hosts, dot-suffixes and CIDRs. Anything outside it is not touched: routes, posture checks and gambles are degraded as `out of scope` without spending a packet, and a redirect that lands outside is named. No scope means everything is in scope.
 
-`--internal ADDR:PORT` añade dos peticiones cronometradas por el mismo parámetro, una a la dirección interna y otra a `192.0.2.1` (TEST-NET-1). Los dos tiempos salen en la cabecera como línea `timing:`. No se confirma nada con ellos: una diferencia amplia es evidencia de que el host interno respondió desde el objetivo, y decide el auditor.
+`--listen ADDR:PORT` opens a listener on the audit host. The `ssrf_param` check then hands the target `http://ADDR:PORT/<token>` instead of a dead marker, and confirms only when that token comes back. That is a request the target itself made: the difference between a reflection and a crossing. Without `--listen` the check stays a heuristic and the report says so.
 
-## Códigos de salida
+`--internal ADDR:PORT` adds two timed fetches through the same parameter, one to the internal address and one to `192.0.2.1` (TEST-NET-1). Both times go to the header as a `timing:` line. Nothing is confirmed from them: a wide difference is evidence that the internal host answered from the target, and the auditor decides.
 
-| Código | Significado |
+## Exit codes
+
+| Code | Meaning |
 | --- | --- |
-| 0 | Informe emitido |
-| 1 | Fallo no clasificado |
-| 2 | Error de uso |
-| 3 | Retirado: root no es necesario |
-| 4 | Retirado: no se necesita ruta local |
-| 5 | Nada viable en SELECT y sin `--force` |
-| 6 | EXIT sin informe |
-| 7 | Fallo de partición |
-| 8 | Retirado: no hay ventana de observación |
+| 0 | Report produced |
+| 1 | Unclassified failure |
+| 2 | Usage error |
+| 3 | Retired: root is never required |
+| 4 | Retired: no local route is needed |
+| 5 | Nothing viable at SELECT and no `--force` |
+| 6 | EXIT reached without a report |
+| 7 | Partition failure |
+| 8 | Retired: there is no observe window |
 
-## Arquitectura
+## Architecture
 
-| Módulo | Responsabilidad |
+| Module | Responsibility |
 | --- | --- |
-| `collect/` | Obtención: transporte, visitante de recon, fuentes externas, lecturas locales |
-| `collect/probes/` | Ejecutar un sondeo sobre la red |
-| `analyze/` | Extracción offline de HTML y JS en caché |
-| `infer/` | Señales de honeypot, origen contra borde |
-| `model/` | Observación, hipótesis, veracidad, interés |
-| `plan/` | Puertos, apuestas, orden, presupuesto, validación |
-| `report/` | Partición, cabecera, render |
-| `app.py`, `pipeline.py`, `state.py` | Orquestación, etapas, máquina de estados |
+| `collect/` | Fetching: transport, recon visitor, external sources, local reads |
+| `collect/probes/` | Executing a probe over the wire |
+| `analyze/` | Offline extraction from cached HTML and JS |
+| `infer/` | Honeypot signals, origin against edge |
+| `model/` | Observation, hypothesis, veracity, interest |
+| `plan/` | Ports, gambles, ordering, budget, validation |
+| `report/` | Partition, header, render |
+| `app.py`, `pipeline.py`, `state.py` | Orchestration, stages, state machine |
 
-## Límites conocidos
+## Known limits
 
-- Las bandas de honeypot son aritmética sobre señales locales. No se han
-  validado contra un NGFW real.
-- El laboratorio prueba el camino de decisión de punta a punta en una máquina;
-  no prueba el comportamiento a través de un cortafuegos real.
-- El handshake es de Chrome solo mientras el cliente sea `curl_cffi`. En el respaldo stdlib
-  (`--impersonate none`, o ejecutar desde el árbol sin instalar) la huella JA3 es de Python,
-  diga lo que diga el User-Agent.
-- La versión es la del perfil, no la última de Chrome: el handshake no se mueve desde la
-  152, así que una base de datos JA3 indexada por versión lee el mayor del perfil. Forzar
-  `--user-agent` a algo más nuevo solo abre esa brecha.
+- Honeypot bands are arithmetic over local signals. They have not been
+  validated against a live NGFW.
+- The lab proves the decision path end to end on one machine; it does not
+  prove behaviour across a real firewall.
+- The handshake is Chrome's only while `curl_cffi` is the client. On the stdlib fallback
+  (`--impersonate none`, or running from the tree without installing) a JA3 fingerprint is
+  Python's, whatever the User-Agent says.
+- The version is the profile's, not the latest Chrome: the handshake has not moved
+  since 152, so a version-keyed JA3 database reads the profile's major. Forcing
+  `--user-agent` newer only widens that gap.
