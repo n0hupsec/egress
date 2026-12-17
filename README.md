@@ -238,8 +238,7 @@ evidence at the cost of that second handshake.
 | `--ca-bundle PATH` | a PEM file with the CA that signs the targets, for internal PKI |
 | `--insecure` | no certificate verification; the header says so |
 
-`EGRESS_USER_AGENT` sets the User-Agent without repeating the flag. The header names the
-client and the TLS policy, so the report never hides which footprint the run left behind.
+The header names the client and the TLS policy, so the report never hides which footprint the run left behind.
 
 ## Budget
 
