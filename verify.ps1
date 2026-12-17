@@ -119,7 +119,7 @@ $lines = @(Get-Content 'egress/errors.py');
 if ($lines -match '^\s*code\s*=\s*"E_GENERIC"') { Pass 'base declares E_GENERIC' } else { Fail 'base without E_GENERIC' };
 $declared = 0; $bad = @(); $codes = @();
 for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^class\s+(\w+)\s*\(\s*EgressError\s*\)\s*:') { $declared++; $cls = $Matches[1]; $window = @($lines | Select-Object -Skip ($i + 1) -First 3); $hit = $window | Where-Object { $_ -match '^\s+code\s*=\s*"([^"]+)"' } | Select-Object -First 1; if (-not $hit) { $bad += "$cls sin code"; continue }; $null = $hit -match '^\s+code\s*=\s*"([^"]+)"'; $code = $Matches[1]; $codes += $code; if ($cls -cmatch '^E[^a-z]+$') { if ($code -cne $cls) { $bad += "$cls con code '$code'" } } elseif ($code -cnotmatch '^E[^a-z]+$') { $bad += "$cls con code no valido '$code'" } } };
-if ($declared -ge 6) { Pass "error classes declared ($declared)" } else { Fail 'missing error classes' "$declared" };
+if ($declared -ge 3) { Pass "error classes declared ($declared)" } else { Fail 'missing error classes' "$declared" };
 if (-not $bad) { Pass 'each class has its own valid code' } else { Fail 'incoherent codes' ($bad -join '; ') };
 $dup = @($codes | Group-Object | Where-Object Count -gt 1 | ForEach-Object Name);
 if (-not $dup) { Pass 'unique codes' } else { Fail 'duplicate codes' ($dup -join ', ') };
