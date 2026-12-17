@@ -6,6 +6,8 @@ per-fix commits were folded into it when the history was flattened.
 Ledger between SPEC/tickets and code. Every open row carries direction, file and PR.
 A row leaves this file only with its test green.
 
+A closed row added after the squash must link its test: `- <text> - `<commit>` - tests: <file>::<test>`. Rows closed in `55117e8` are grandfathered.
+
 ## Open
 
 | # | Deviation | Source | Dir | PR |
