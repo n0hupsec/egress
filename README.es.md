@@ -1,5 +1,4 @@
-
-**English** | [Español](README.es.md)
+[English](README.md) | **Español**
 
 A black-box advisor for DMZ egress paths. You give it one URL at the DMZ edge.
 It reads what the edge exposes, turns that into falsifiable hypotheses about
