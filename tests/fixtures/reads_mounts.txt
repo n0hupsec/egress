@@ -1,2 +1,0 @@
-/dev/sda1 / ext4 rw,relatime 0 0
-tmpfs /tmp tmpfs rw,nosuid 0 0

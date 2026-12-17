@@ -1,1 +1,0 @@
-uid=1000(auditor) gid=1000(auditor) groups=1000(auditor),27(sudo)

@@ -27,7 +27,6 @@ FORBIDDEN = {"SPEC.md", "SPEC.sha256", "verify.ps1"}
 FORBIDDEN_DIRS = ()
 
 PRELOAD = [
-+
     "TRACE.md",
     "egress/errors.py",
     "egress/state.py",
