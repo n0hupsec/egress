@@ -930,7 +930,7 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
             if not hasattr(machine, "hosts"):
                 machine.hosts = set()
             _note_host(machine, urljoin(origin, action["path"]))
-            if _offscope(urljoin(origin, action["path"]), response, action["path"], degraded):
+            if _offscope(urljoin(origin, action["path"]), response, action["path"], degraded, getattr(machine, "scope", ())):
                 continue
         except Exception as exc:  # noqa: BLE001 - a dead gamble is not a run failure
             degraded.append(f"{action['path']}: {type(exc).__name__}")
