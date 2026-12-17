@@ -19,7 +19,6 @@ import sys
 import importlib
 import hashlib
 import secrets
-import time
 from dataclasses import asdict, replace
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -750,15 +749,15 @@ def _timing_note(machine, transport, url, degraded):
     times = {}
     for label, target in (
         ("internal", f"http://{internal}/"),
-        ("dead", "http://192.0.2.1:9/"),
+        ("dead", "http://10.255.255.1:9/"),
     ):
-        start = time.monotonic()
+        start = machine.clock()
         try:
             _fetch(transport, f"{base}?next={target}")
         except Exception:  # noqa: BLE001 - a slow or dead target is the point
             pass
         machine.requests_directed = getattr(machine, "requests_directed", 0) + 1
-        times[label] = time.monotonic() - start
+        times[label] = machine.clock() - start
     degraded.append(
         f"timing: {internal} answered in {times['internal'] * 1000:.0f} ms, "
         f"a dead address in {times['dead'] * 1000:.0f} ms"
