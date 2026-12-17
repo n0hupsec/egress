@@ -176,16 +176,41 @@ def _retime(response, seconds):
 
 
 def _peer_sans(response):
-    """DNS names in the peer certificate; empty when there is no TLS."""
+    """DNS names in the peer certificate; empty when there is no TLS.
+
+    With --insecure the dict form is empty, so the DER form is parsed instead.
+    """
     try:
-        cert = response.fp.raw._sock.getpeercert() or {}
-    except (AttributeError, ValueError):
+        sock = response.fp.raw._sock
+    except AttributeError:
         return ()
-    return tuple(
+    try:
+        cert = sock.getpeercert() or {}
+    except (AttributeError, ValueError):
+        cert = {}
+    names = tuple(
         value.lower()
         for kind, value in cert.get("subjectAltName", ())
         if kind == "DNS"
     )
+    if names:
+        return names
+    try:
+        der = sock.getpeercert(binary_form=True)
+    except (AttributeError, ValueError):
+        return ()
+    if not der:
+        return ()
+    try:
+        from cryptography import x509
+    except ImportError:
+        return ()
+    try:
+        parsed = x509.load_der_x509_certificate(der)
+        ext = parsed.extensions.get_extension_for_class(x509.SubjectAlternativeName)
+        return tuple(v.lower() for v in ext.value.get_values_for_type(x509.DNSName))
+    except Exception:  # noqa: BLE001 - a broken certificate is not a crash
+        return ()
 
 
 def _decode(raw, encoding):
