@@ -61,8 +61,12 @@ def _budget(value):
 
 
 def _jitter(text):
-    """A number means zero to that; A-B is an explicit window."""
+    """lognormal:M,S is the default model; A-B is an explicit window; S is zero to S."""
     raw = str(text).strip()
+    if raw.lower().startswith("lognormal:"):
+        body = raw.split(":", 1)[1]
+        median, _, sigma = body.partition(",")
+        return ("lognormal", float(median), float(sigma or 0.9))
     if "-" in raw:
         low, _, high = raw.partition("-")
         return (float(low or 0), float(high))
@@ -141,8 +145,8 @@ def _parser():
         help="do not verify certificates; the report says so",
     )
     parser.add_argument(
-        "--jitter", type=_jitter, default=(0.15, 0.75),
-        help="seconds of random pause before each directed request",
+        "--jitter", type=_jitter, default=("lognormal", 0.7, 0.9),
+        help="pause before each directed request: lognormal:M,S (default), A-B, or S",
     )
     parser.add_argument(
         "--profile", choices=("cloud", "onprem_ngfw"), default="onprem_ngfw"

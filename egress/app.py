@@ -382,10 +382,8 @@ def run(url, *, machine, transport, fmt, color, brief=False, engagement=None,
         b_signals = [str(r.get("id")) for r in raws if str(r.get("class")) == "B"]
         exposure = "unknown"
     else:
-        window = getattr(machine, "jitter", 0)
-        high = window[1] if isinstance(window, (tuple, list)) else window
         pacing = None
-        if high and float(high) > 0:
+        if pace.is_enabled(getattr(machine, "jitter", 0)):
             pacing = lambda: pace.wait(PASSIVE_WINDOW)
         stages = pipeline.collect(
             url,
@@ -791,11 +789,9 @@ def _scan_ports(machine, ip, degraded, honeypot, budget=None):
         )
     rate = float(getattr(machine, "scan_rate", 4.0) or 4.0)
     gap = 1.0 / rate if rate > 0 else 0.0
-    window = getattr(machine, "jitter", 0)
-    high = window[1] if isinstance(window, (tuple, list)) else window
     pace_fn = (
         (lambda: pace.wait((gap * 0.5, gap * 1.5)))
-        if (high and float(high) > 0 and gap > 0)
+        if (pace.is_enabled(getattr(machine, "jitter", 0)) and gap > 0)
         else None
     )
     results, _ = probe_connect.scan(
