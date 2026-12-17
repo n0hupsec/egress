@@ -16,6 +16,7 @@ EXPECTED_FIELDS = (
     "noise",
     "client",
     "packets",
+    "budget",
     "forensic",
     "requests_passive",
     "requests_directed",
