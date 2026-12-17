@@ -117,6 +117,10 @@ def _parser():
     )
     parser.add_argument("--referer", default="", help="Referer to send with each request")
     parser.add_argument(
+        "--language", default="",
+        help="Accept-Language to send; the profile decides by default",
+    )
+    parser.add_argument(
         "--impersonate", default="",
         help="browser wire signature via curl_cffi; the newest Chrome profile is the default",
     )
@@ -214,6 +218,7 @@ def main(argv=None):
             impersonate=args.impersonate,
             ca_bundle=args.ca_bundle,
             insecure=args.insecure,
+            language=args.language,
         )
         result = app.run(
             args.url,

@@ -114,7 +114,7 @@ DEFAULT_PROFILE = ""  # empty means the newest Chrome profile the build ships
 
 
 def load_transport(name, iface=None, proxy="", user_agent="", referer="", impersonate="",
-                   ca_bundle="", insecure=False):
+                   ca_bundle="", insecure=False, language=""):
     """Return the transport named by --transport.
 
     The fake is a test double living in egress/fixtures; it is loaded lazily so
@@ -142,6 +142,7 @@ def load_transport(name, iface=None, proxy="", user_agent="", referer="", impers
                     iface=iface,
                     ca_bundle=ca_bundle,
                     insecure=insecure,
+                    language=language,
                 )
             except transport.TransportError:
                 if impersonate:
@@ -158,6 +159,7 @@ def load_transport(name, iface=None, proxy="", user_agent="", referer="", impers
             referer=referer,
             ca_bundle=ca_bundle,
             insecure=insecure,
+            language=language,
         )
     raise RuntimeError(f"unknown transport {name!r}")
 
