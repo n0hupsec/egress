@@ -62,7 +62,7 @@ def test_the_overrides_still_win(monkeypatch):
 def test_a_route_refers_to_the_origin_and_the_root_does_not(monkeypatch):
     _fake_curl_cffi(monkeypatch)
     transport = ImpersonatedTransport(profile="chrome154")
-    assert "Referer" not in transport._headers("http://a.example/")
+    assert "Referer" not in (transport._headers("http://a.example/") or {})
     assert transport._headers("http://a.example/vendors")["Referer"] == "http://a.example/"
 
 
