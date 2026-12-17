@@ -105,7 +105,7 @@ def test_cf_ray_is_an_edge_signal():
 
 # --- acceptance 5: plan carries ports and gambles --------------------------
 def test_actions_carry_affects_and_gambles():
-    machine = SimpleNamespace(confirm=False, profile="onprem_ngfw")
+    machine = SimpleNamespace(confirm=False, profile="onprem_ngfw", gambles=True)
     actions = app._actions([{"id": "h1", "role": "web", "kind": "api_base"}], machine)
     assert any(action["id"].startswith("probe-") for action in actions)
     assert any(action["id"].startswith("gamble-") for action in actions)

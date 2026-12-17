@@ -14,6 +14,7 @@ def _machine(**overrides):
     machine = Machine(
         confirm=True, budget=10, iface="eth0")
     machine.profile = "onprem_ngfw"
+    machine.gambles = True
     for key, value in overrides.items():
         setattr(machine, key, value)
     return machine

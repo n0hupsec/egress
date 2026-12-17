@@ -553,10 +553,11 @@ def _actions(hypotheses, machine):
         }
         action["affects"] = _affects(action, hypotheses, ids)
         actions.append(action)
-    for gamble in gambles.gambles(getattr(machine, "profile", "cloud")):
-        action = {"id": f"gamble-{gamble.kind}", "path": gamble.path}
-        action["affects"] = _affects(action, hypotheses, ids)
-        actions.append(action)
+    if getattr(machine, "gambles", False):
+        for gamble in gambles.gambles(getattr(machine, "profile", "cloud")):
+            action = {"id": f"gamble-{gamble.kind}", "path": gamble.path}
+            action["affects"] = _affects(action, hypotheses, ids)
+            actions.append(action)
     return actions
 
 

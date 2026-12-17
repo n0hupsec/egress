@@ -35,7 +35,7 @@ def test_transport_receives_the_static_paths_in_order():
     fake = Fake({BASE + "/robots.txt": _response(), BASE + "/sitemap.xml": _response(),
                    BASE + "/security.txt": _response()})
     recon.visitor(fake, BASE)
-    assert [call for call in fake.calls if "/.well-known/" not in call] == [
+    assert fake.calls[:-1] == [
         BASE, BASE + "/robots.txt", BASE + "/sitemap.xml",
         BASE + "/security.txt", BASE + "/humans.txt",
     ]
@@ -44,7 +44,7 @@ def test_transport_receives_the_static_paths_in_order():
 def test_max_pages_is_respected():
     fake = Fake({BASE + path: _response() for path in recon.STATIC_PATHS})
     recon.visitor(fake, BASE, max_pages=2)
-    assert len([call for call in fake.calls if call != BASE and "/.well-known/" not in call]) == 2
+    assert len([call for call in fake.calls[:-1] if call != BASE]) == 2
 
 
 # --- acceptance 2: external redirects ---------------------------------------
@@ -57,7 +57,7 @@ def test_external_redirect_is_reported_and_not_probed():
     result = recon.visitor(fake, BASE)
     assert result.out_of_scope == ["https://otro.example/robots.txt"]
     assert all("otro.example" not in page.url for page in result.pages)
-    assert [call for call in fake.calls if "/.well-known/" not in call] == [
+    assert fake.calls[:-1] == [
         BASE, BASE + "/robots.txt", BASE + "/sitemap.xml",
         BASE + "/security.txt", BASE + "/humans.txt",
     ]
@@ -135,7 +135,7 @@ def test_a_root_landing_on_robots_is_still_read():
     })
     result = recon.visitor(fake, BASE, max_pages=2)
     assert result.disallow == ["/admin"]
-    assert [call for call in fake.calls if "/.well-known/" not in call] == [BASE, BASE + "/sitemap.xml", BASE + "/security.txt"]
+    assert fake.calls[:-1] == [BASE, BASE + "/sitemap.xml", BASE + "/security.txt"]
 
 
 def test_the_favicon_is_hashed_from_bytes():
@@ -172,7 +172,8 @@ def test_the_baseline_is_fetched_and_kept_apart():
     fake = Fake({BASE: _response("<html>home</html>")})
     result = recon.visitor(fake, BASE, max_pages=0)
     assert len(result.not_found) == 1
-    assert result.not_found[0].url.startswith(BASE + "/.well-known/")
+    assert result.not_found[0].url.startswith(BASE + "/")
+    assert result.not_found[0].url != BASE
     assert all(page.url != result.not_found[0].url for page in result.pages)
 
 
@@ -180,7 +181,7 @@ def test_identical_home_and_baseline_raise_catch_all():
     from egress.infer import honeypot_signals
 
     def fake(url):
-        status = 404 if "/.well-known/" in url else 200
+        status = 200 if url == BASE else 404
         return _response("same body", url=url, status=status)
     result = recon.visitor(fake, BASE, max_pages=0)
     signal = honeypot_signals.catch_all(list(result.pages) + list(result.not_found))

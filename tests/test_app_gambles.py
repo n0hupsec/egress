@@ -29,6 +29,7 @@ def _machine():
     machine.iface = "eth0"
     machine.has_route = True
     machine.profile = "onprem_ngfw"
+    machine.gambles = True
     return machine
 
 

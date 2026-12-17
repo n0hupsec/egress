@@ -77,6 +77,10 @@ def _parser():
     parser.add_argument("url", type=_http_url, help="target URL")
     parser.add_argument("--confirm", action="store_true", help="enable PROBE")
     parser.add_argument(
+        "--gambles", action="store_true",
+        help="run the SPEC 14 betting set (/.git/HEAD, /.env, ...); off by default",
+    )
+    parser.add_argument(
         "--noise", choices=("quiet", "normal"), default="normal",
         help="quiet leaves the run passive: no PROBE at all",
     )
@@ -211,6 +215,7 @@ def main(argv=None):
         machine.scanports = args.scanports
         machine.scan_timeout = args.scan_timeout
         machine.scan_rate = args.scan_rate
+        machine.gambles = args.gambles
         machine.jitter = args.jitter if args.transport == "real" else (0.0, 0.0)
         machine.engagement_ref = args.ref
         transport = app.load_transport(

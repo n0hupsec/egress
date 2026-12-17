@@ -20,8 +20,12 @@ STATIC_PATHS = (
     "/favicon.ico",
 )
 def baseline_path():
-    """A fresh path per run: a constant path is a signature."""
-    return "/.well-known/" + secrets.token_hex(8)
+    """A fresh path per run: a constant path is a signature.
+
+    A random top-level path looks like a broken link; /.well-known/ with a
+    random name is a scanner signature.
+    """
+    return "/" + secrets.token_hex(8)
 
 VOLATILE_HEADERS = frozenset({
     "date", "set-cookie", "expires", "age", "x-cache", "cf-ray", "via",
