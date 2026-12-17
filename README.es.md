@@ -18,7 +18,7 @@ La herramienta nunca explota, nunca se autentica, nunca hace fuerza bruta. Acons
 ## Palabras que verás
 
 - **DMZ**: la red expuesta entre internet y la red interna.
-- **Borde**: la cara pública de la DMZ — el host y el puerto a los que apuntas la herramienta.
+- **Borde**: la cara pública de la DMZ, el host y el puerto a los que apuntas la herramienta.
 - **Hipótesis**: una afirmación falsable sobre qué podría ser alcanzable detrás del borde.
 - **Veracidad**: cuánta evidencia respalda una hipótesis (V0 a V4).
 - **Honeypot**: una señal de que el objetivo es un señuelo o una trampa.

@@ -29,7 +29,7 @@ human confirms from an isolated lab.
 ## Words you will see
 
 - **DMZ**: the exposed network between the internet and the internal network.
-- **Edge**: the public face of the DMZ — the host and port you point the tool at.
+- **Edge**: the public face of the DMZ, the host and port you point the tool at.
 - **Hypothesis**: a falsifiable statement about what might be reachable behind
   the edge.
 - **Veracity**: how much evidence backs a hypothesis (V0 to V4).
