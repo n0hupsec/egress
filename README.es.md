@@ -5,13 +5,16 @@ en el borde de la DMZ. Lee lo que el borde expone, lo convierte en hipótesis
 falsables sobre qué es alcanzable detrás, e imprime dos listas ordenadas: lo que
 la evidencia sostiene y lo que sigue siendo una suposición. Aconseja; nunca
 explota.
+
+```
 pipx install .
 egress https://dmz.example/ --no-sources --noise quiet
+```
 
 La cabecera declara el cliente, los paquetes gastados y el veredicto de
 exposición. MAIN guarda lo que se observó directamente; CANDIDATES el resto,
 cada fila con why_unverified y la comprobación exacta que la subiría. Cuatro
-ejecuciones completas en [`reports/`](reports).
+ejecuciones completas en [reports/](reports).
 
 ## De un vistazo
 
@@ -49,8 +52,7 @@ cacheada:
   nombres de backend en cabeceras de proxy, pistas preconnect, formularios que
   envían fuera.
 - Comentarios, sourcemaps y bases de API en el marcado.
-- Certificados (SAN): en el cliente stdlib, o con --tls-probe en el
-  impersonado.
+- Certificados (SAN): en el cliente stdlib, o con --tls-probe en el inmediato.
 - Redirecciones: un destino local se sigue y se analiza, uno público se nombra.
 - Los estáticos que pide un crawler (robots.txt, sitemap.xml, security.txt,
   humans.txt) y las rutas que declaran.
@@ -68,30 +70,38 @@ redirección a https y el parámetro SSRF.
 La fuerza bruta de rutas no es el trabajo; la huella se limita dos veces y se
 publica en la cabecera.
 
-- `--noise quiet` salta la fase dirigida: ni puerto ni ruta, todo queda candidato.
-  El defecto es `normal`.
-- `--scanports` barre la lista curada de puertos DMZ dentro del mismo
-  presupuesto, exige --confirm, marca el ritmo a --scan-rate sondas por
-  segundo (4 por defecto).
-- `--gambles` ejecuta el conjunto de apuestas de SPEC 14 (/.git/HEAD, /.env,
+- --noise quiet salta la fase dirigida: ni puerto ni ruta, todo queda candidato.
+  El defecto es normal.
+- --scanports barre la lista curada de puertos DMZ dentro del mismo presupuesto,
+  exige --confirm, marca el ritmo a --scan-rate sondas por segundo (4 por
+  defecto).
+- --gambles ejecuta el conjunto de apuestas de SPEC 14 (/.git/HEAD, /.env,
   ...). Apagado por defecto.
 - Dos 403, 429 o 503 seguidos paran la fase dirigida y la cabecera dice
-  `blocked: yes`. Un Retry-After numérico se respeta, con tope de 30 segundos.
+  blocked: yes. Un Retry-After numérico se respeta, con tope de 30 segundos.
 
 [![Log de acceso de nginx del laboratorio: una petición dirigida de la ejecución de egress](docs/docker-log.png)](docs/docker-log.png)
+
+```
 172.19.0.1 - - [17/Dec/2026:23:56:38 +0000] "GET /articles HTTP/1.1" 200 1010 "http://localhost:4200/" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36" "-"
+```
 
 ## Instalación
+
+```
 pipx install .
+```
 
 Ejecutar desde el árbol de fuentes también funciona, pero el cliente cae al
 stdlib y deja la huella TLS de Python detrás; lo dice en stderr.
+
+```
 git clone https://github.com/n0hupsec/egress
 cd egress
 python3 -m egress --help
+```
 
---transport es real por defecto; fake es un doble de fixture para tests y
-demos.
+--transport es real por defecto; fake es un doble de fixture para tests y demos.
 
 ## El modelo de confianza
 
@@ -116,15 +126,18 @@ nunca corrió.
   menos 70.
 - CANDIDATES es todo lo demás; cada fila lleva why_unverified y promote_if.
 
-Un MAIN fino con candidatas presentes emite `main list thin, review candidates`.
+Un MAIN fino con candidatas presentes emite "main list thin, review candidates".
 
 ## Una ejecución real
 
 La captura de abajo es la pasada pasiva contra la página del autor; los comandos
 dirigidos necesitan presupuesto y permiso.
+
+```
 py -3 -m egress --transport real --format md --no-sources --noise quiet https://n0hupsec.github.io/
 py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 https://n0hupsec.github.io/
 py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 http://localhost:4200/
+```
 
 [![Salida de egress contra n0hupsec.github.io](docs/egress-result.png)](docs/egress-result.png)
 
@@ -143,20 +156,20 @@ huella TLS de Python detrás.
 
 | Bandera | Efecto |
 | --- | --- |
-| `--user-agent TEXT` | User-Agent enviado; un valor Mozilla/ mantiene las cabeceras de navegador |
-| `--referer URL` | Referer en cada petición |
-| `--language TEXT` | Accept-Language; el perfil decide por defecto |
-| `--jitter WINDOW` | lognormal:M,S (defecto 0.7,0.9), A-B uniforme, S de 0 a S, 0 lo apaga |
-| `--impersonate BROWSER` | perfil de curl_cffi para handshake y HTTP/2 |
-| `--tls-probe` | lee el certificado con un segundo handshake; apagado por defecto |
-| `--ca-bundle PATH` | PEM con la CA que firma los objetivos |
-| `--insecure` | sin verificación de certificados; la cabecera lo dice |
+| --user-agent TEXT | User-Agent enviado; un valor Mozilla/ mantiene las cabeceras de navegador |
+| --referer URL | Referer en cada petición |
+| --language TEXT | Accept-Language; el perfil decide por defecto |
+| --jitter WINDOW | lognormal:M,S (defecto 0.7,0.9), A-B uniforme, S de 0 a S, 0 lo apaga |
+| --impersonate BROWSER | perfil de curl_cffi para handshake y HTTP/2 |
+| --tls-probe | lee el certificado con un segundo handshake; apagado por defecto |
+| --ca-bundle PATH | PEM con la CA que firma los objetivos |
+| --insecure | sin verificación de certificados; la cabecera lo dice |
 
 La cabecera nombra el cliente y la política TLS.
 
 ## Presupuesto
 
-| Límite | Defecto | Con `--confirm` |
+| Límite | Defecto | Con --confirm |
 | --- | --- | --- |
 | Paquetes por ejecución | 10 | 30 |
 | Paquetes, rol desconocido | 6 | 6 |
@@ -174,7 +187,7 @@ viven en egress/data/opsec.yaml.
 
 - --scope declara hosts, sufijos con punto y CIDRs. Lo de fuera se degrada como
   out of scope sin gastar un paquete.
-- --listen ADDR:PORT le da al objetivo http://ADDR:PORT/<token> para la
+- --listen ADDR:PORT le da al objetivo http://ADDR:PORT/token para la
   comprobación SSRF; confirma solo cuando el token vuelve. --listen-public HOST
   fija el host al que el objetivo debe llamar.
 - --internal ADDR:PORT añade dos fetches cronometrados, uno a la dirección
