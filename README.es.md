@@ -221,11 +221,18 @@ viven en egress/data/opsec.yaml.
 | report/ | Partición, cabecera, render |
 | app.py, pipeline.py, state.py | Orquestación, etapas, máquina de estados |
 
+## Veredicto de exposición
+
+Desde la IP resuelta la cabecera dice edge, origin o unknown. Señales de origin:
+SAN del certificado en la IP, puertos no CDN abiertos, AAAA sin proxificar, DNS
+inverso de datacenter. Señales de edge: ASN de CDN en una tabla curada, DNS
+inverso de CDN, cabecera de caché. Sin ninguna, unknown.
+
 ## Límites conocidos
 
-- Las bandas de honeypot son aritmética sobre señales locales; no se han validado contra un NGFW real.
-- El laboratorio prueba el camino de decisión en una máquina, no a través de un firewall real.
-- El handshake es de Chrome solo mientras curl_cffi es el cliente.
-- La versión es la del perfil, no la última de Chrome.
-- El probe TLS está apagado por defecto en el cliente impersonado.
-- El veredicto de exposición usa siete señales (cert_san_on_ip, non_cdn_ports, aaaa_unproxied, a_direct_datacenter, cdn_asn, cdn_ptr, cf_ray_header); un rango de CDN ausente es un falso negativo, nunca un positivo.
+- Detrás de un CDN grande el veredicto es edge; el origin no aparece.
+- Las señales de honeypot son heurísticas; no se han validado contra un NGFW real.
+- El lab prueba el camino de decisión en una máquina, no a través de un firewall real.
+- Con el fallback stdlib la huella TLS es de Python.
+- El probe TLS está apagado por defecto: cert_san_on_ip solo sale con --tls-probe
+  o en el cliente stdlib.

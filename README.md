@@ -214,11 +214,18 @@ Numbers live in egress/data/opsec.yaml.
 | report/ | Partition, header, render |
 | app.py, pipeline.py, state.py | Orchestration, stages, state machine |
 
+## Exposure verdict
+
+From the resolved IP the header says edge, origin or unknown. Origin signals:
+certificate SAN on the IP, open non-CDN ports, unproxied AAAA, a datacenter
+reverse DNS. Edge signals: CDN ASN from a curated range table, a CDN reverse
+DNS, a cache header. With neither, unknown.
+
 ## Known limits
 
-- Honeypot bands are arithmetic over local signals; not validated against a live NGFW.
-- The lab proves the decision path end to end on one machine, not across a real firewall.
-- The handshake is Chrome's only while curl_cffi is the client.
-- The version is the profile's, not the latest Chrome.
-- The TLS probe is off by default on the impersonated client.
-- The exposure verdict uses seven signals (cert_san_on_ip, non_cdn_ports, aaaa_unproxied, a_direct_datacenter, cdn_asn, cdn_ptr, cf_ray_header); a CDN range missing from the table is a false negative, never a positive.
+- Behind a large CDN the verdict is edge; the origin does not show.
+- The honeypot signals are heuristic; not validated against a live NGFW.
+- The lab proves the decision path on one machine, not across a real firewall.
+- With the stdlib fallback the TLS fingerprint is Python's.
+- The TLS probe is off by default: cert_san_on_ip only appears with --tls-probe
+  or on the stdlib client.
