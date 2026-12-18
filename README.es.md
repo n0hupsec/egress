@@ -107,6 +107,10 @@ El paquete también instala `egress-gui`, una ventana pequeña en tema oscuro
 (Tkinter) sobre la misma CLI: mismas banderas, previsualización del comando y
 botón Guardar. Desde el árbol: `py -3 -m egress.gui`.
 
+[![GUI de egress](docs/gui.png)](docs/gui.png)
+
+_GUI de egress_
+
 ## El modelo de confianza
 
 egress es un modelo de decisión sobre evidencia, no un escáner que imprime lo

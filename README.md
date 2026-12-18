@@ -105,6 +105,10 @@ The package also ships `egress-gui`, a small dark-themed Tkinter window over
 the same CLI: same flags, a live command preview and a Save button. From the
 tree: `py -3 -m egress.gui`.
 
+[![egress GUI](docs/gui.png)](docs/gui.png)
+
+_egress GUI_
+
 ## The trust model
 
 egress is a decision model over evidence, not a scanner that prints what it saw.
