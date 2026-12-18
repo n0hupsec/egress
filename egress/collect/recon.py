@@ -126,10 +126,13 @@ def _absorb(requested, page, result):
                 result.nested_sitemaps.append(nested)
 
 
+DECLARED_RE = re.compile(r"""(?:src|href)\s*=\s*["']([^"'<>]+)["']""")
+
+
 def _declared(html, base_url, base_host, limit):
     """Same-host resources the page itself loads, in document order (SPEC 7)."""
     out = []
-    for match in SRC_RE.finditer(html):
+    for match in DECLARED_RE.finditer(html):
         url = urljoin(base_url, match.group(1))
         if _host(url) != base_host:
             continue
