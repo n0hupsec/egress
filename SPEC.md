@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: 0e1bbe7bfae68ac8b2c03a86a87ebf7e68c64f1e135809df0d8a1e25b904d5a4
+hash: 60e99206a282bc8d2cd03d11a0479f459700301359b8fab9c657a7e4b640b62b
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -122,7 +122,7 @@ name_hint or rDNS alone never promote. Banner or version alone never promote wit
 configuration signature.
 ## §10 RESOLVE
 Scores origin signals (certificate SAN on the IP, open non-CDN ports, unproxied AAAA, a direct datacenter PTR)
-against edge signals (CDN ASN from a curated range table, cf-ray/x-akamai/x-cache).
+against edge signals (CDN ASN from a curated range table, cf-ray/x-akamai/x-cache, a CDN PTR).
 Probability with evidence per signal. Edge only => it is declared and the search for the
 origin becomes its own set of hypotheses.
 

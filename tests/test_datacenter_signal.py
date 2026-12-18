@@ -46,3 +46,14 @@ def test_collect_reads_the_pointer(monkeypatch):
     monkeypatch.setattr(pipeline, "_ptr_of", lambda ip: "ec2-1-2-3-4.compute.amazonaws.com")
     stages = pipeline.collect("https://dmz.example/", _Fake())
     assert stages.resolution.verdict == "origin"
+
+
+def test_a_cdn_ptr_is_an_edge_signal():
+    sig = pipeline.signals(_recon(), "185.199.108.153", pointer="cdn-185-199-108-153.github.com")
+    assert "cdn_ptr" in sig
+    assert "a_direct_datacenter" not in sig
+
+
+def test_a_datacenter_ptr_is_not_a_cdn_ptr():
+    sig = pipeline.signals(_recon(), "203.0.113.9", pointer="ec2-1-2-3-4.compute.amazonaws.com")
+    assert "a_direct_datacenter" in sig and "cdn_ptr" not in sig

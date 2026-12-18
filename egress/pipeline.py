@@ -126,6 +126,11 @@ DATACENTER_PTR = (
     "contabo.com", "leaseweb.com",
 )
 
+CDN_PTR = (
+    "cdn-", "cdn.", "cloudfront.net", "akamai", "edgekey", "edgesuite",
+    "fastly", "cloudflare", "incapdns", "azureedge", "azurefd", "b-cdn", "cdn77",
+)
+
 
 def _ptr_of(ip):
     """Reverse DNS of the resolved address; a datacenter PTR is an origin signal."""
@@ -149,6 +154,8 @@ def signals(recon, ip, open_ports=(), has_aaaa=False, pointer=""):
         out.append("cdn_asn")
     elif pointer and any(token in pointer for token in DATACENTER_PTR):
         out.append("a_direct_datacenter")
+    if pointer and any(token in pointer for token in CDN_PTR):
+        out.append("cdn_ptr")
     if has_aaaa and "cf_ray_header" in out:
         out.append("aaaa_unproxied")
     if any(port not in (80, 443, 8080, 8443) for port in open_ports):

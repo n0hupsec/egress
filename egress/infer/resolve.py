@@ -9,6 +9,7 @@ ORIGIN_SIGNALS = {
 }
 EDGE_SIGNALS = {
     "cdn_asn": ("CDN ASN", 0.8),
+    "cdn_ptr": ("CDN PTR", 0.7),
     "cf_ray_header": ("cf-ray header or equivalent", 0.7),
 }
 ORIGIN_FLOOR = 0.6
