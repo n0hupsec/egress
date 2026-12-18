@@ -100,7 +100,7 @@ TXT_TOKEN_RE = re.compile(
 IPV4_RE = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3})\b")
 IPV6_RE = re.compile(r"\[([0-9a-f:]{2,39})\](?::\d+)?")
 HOST_CONTEXT_RE = re.compile(
-    r"""(?i)(?<![a-z])(?:host|hostname|server)\s*[:=]\s*["']?$"""
+    r"""(?i)(?<![a-z])(?:host|hostname|server|upstream|backend)["']?\s*[:=]\s*["']?$"""
     r"""|(?<![a-z])h[:=]\s*["']?$""",
 )
 AFTER_SLASH_RE = re.compile(r"//$")

@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: 69144fb2faebebe9e44299e5e59d88ec907a6ec79eaae5360d66a47ff0083968
+hash: 0e1bbe7bfae68ac8b2c03a86a87ebf7e68c64f1e135809df0d8a1e25b904d5a4
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -113,7 +113,7 @@ is scanned with the anchor elements blanked, so a menu link is never a js_endpoi
 A path on the target's own origin (host and port) is an endpoint only when it is API-shaped,
 a single-segment route, or a file that is not a page; deeper navigation paths are not endpoints.
 internal_hostname: no dot, or .local/.corp/.lan, or RFC1918, or a discovered sibling
-domain. A reserved suffix (.test, .example, .invalid) counts only with host context: a URL, host:/server:, a slash or a port; re.test() and form.invalid are not hosts. An api_base segment must end at a slash, so /api-fetch is not an API base.
+domain. A reserved suffix (.test, .example, .invalid) counts only with host context: a URL, host:/server:, a slash or a port; re.test() and form.invalid are not hosts. A quoted JSON key (host, hostname, server, upstream, backend) before a bare name counts as host context; a bare name is not. An api_base segment must end at a slash, so /api-fetch is not an API base.
 admin_panel: a curated administration path (admin, administrator, manager, phpmyadmin,
 adminer, pma, console, wp-admin), reported as an absolute URL on the target origin.
 injectable_param: a form action with at least one named input, or a URL literal carrying

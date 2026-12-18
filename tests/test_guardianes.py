@@ -118,3 +118,7 @@ def test_extract_endpoint_shaped():
 
 def test_pipeline_ptr_of():
     assert "_ptr_of" in _src("egress/pipeline.py")
+
+
+def test_extract_host_context_json_keys():
+    assert "upstream|backend" in _src("egress/analyze/extract.py")
