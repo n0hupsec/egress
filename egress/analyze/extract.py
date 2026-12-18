@@ -171,6 +171,20 @@ def _looks_like_file(host):
     return host.rsplit(".", 1)[-1] in FILE_EXT
 
 
+RESERVED_SUFFIXES = frozenset({"test", "invalid", "example", "localhost"})
+
+
+def _host_context(text, match):
+    """A reserved TLD only counts with host context (URL, host:, // or a port)."""
+    before = text[max(0, match.start() - 24):match.start()]
+    after = text[match.end():match.end() + 2]
+    if HOST_CONTEXT_RE.search(before) or AFTER_SLASH_RE.search(before):
+        return True
+    if "://" in before or "//" in before:
+        return True
+    return after.startswith(("/", ":"))
+
+
 def internal_hostnames(text, siblings=()):
     out = []
     lowered = text.lower()
@@ -182,6 +196,11 @@ def internal_hostnames(text, siblings=()):
         kind = _host_kind(host, siblings)
         if kind is None:
             continue
+        tail = host.rsplit(".", 1)[-1]
+        if tail in RESERVED_SUFFIXES:
+            sibling_hit = any(host.endswith("." + sibling) for sibling in siblings)
+            if not sibling_hit and not _host_context(lowered, match):
+                continue
         out.append((kind, host))
     for match in IPV6_RE.finditer(lowered):
         address = match.group(1)

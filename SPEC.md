@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: 69ba6fb312ef3cfa2295cea0d02c613d23ff0bab6c16d41f4775984e2f428412
+hash: 5120ca1fbf36529e26c9854e959aa898e1bbacaf5e21a41f93b74a43df9a44c6
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -113,7 +113,7 @@ is scanned with the anchor elements blanked, so a menu link is never a js_endpoi
 A path on the target's own origin (host and port) is an endpoint only when it is API-shaped,
 a single-segment route, or a file that is not a page; deeper navigation paths are not endpoints.
 internal_hostname: no dot, or .local/.corp/.lan, or RFC1918, or a discovered sibling
-domain.
+domain. A reserved suffix (.test, .example, .invalid) counts only with host context: a URL, host:/server:, a slash or a port; re.test() and form.invalid are not hosts.
 admin_panel: a curated administration path (admin, administrator, manager, phpmyadmin,
 adminer, pma, console, wp-admin), reported as an absolute URL on the target origin.
 injectable_param: a form action with at least one named input, or a URL literal carrying
