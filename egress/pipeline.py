@@ -1,6 +1,5 @@
 """Stage orchestration from real sources (SPEC §6, §7, §8, §10; ticket 13)."""
 from egress.plan import commands
-import ipaddress
 import re
 import socket
 from dataclasses import dataclass

@@ -3,7 +3,7 @@ import ipaddress
 from pathlib import Path
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "cdn_ranges.yaml"
-_RANGES = None
+_RANGES = {}
 
 
 def _load(path):
@@ -24,11 +24,13 @@ def _load(path):
 
 def is_cdn(ip, path=None):
     """True when the IP is in the curated CDN table."""
-    global _RANGES
-    if _RANGES is None:
-        _RANGES = _load(path or _DATA)
+    resolved = Path(path) if path else _DATA
+    ranges = _RANGES.get(resolved)
+    if ranges is None:
+        ranges = _load(resolved)
+        _RANGES[resolved] = ranges
     try:
         address = ipaddress.ip_address(ip)
     except ValueError:
         return False
-    return any(address in network for network in _RANGES)
+    return any(address in network for network in ranges)

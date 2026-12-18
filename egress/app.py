@@ -1,7 +1,7 @@
 """Application wiring for ticket 07a (SPEC §6, §11, §16, §18, §19, §20, §21, §23, §24).
 
-run(url, *, machine, transport, fmt, color, brief, engagement) walks the state
-machine end to end:
+run(url, *, machine, transport, fmt, color, brief, engagement, sources_transport,
+    executor, noise) walks the state machine end to end:
 
     INIT -> RECON_EXT -> RESOLVE -> CLASSIFY -> OBSERVE_HOST -> ANALYZE ->
     PLAN -> PROBE -> SELECT -> REPORT -> EXIT
@@ -50,9 +50,6 @@ _VERACITY_RANK = {"V0": 0, "V1": 1, "V2": 2, "V3": 3, "V4": 4}
 _PATH_KINDS = frozenset({"disallowed_path", "api_base", "sourcemap", "html_comment"})
 _HOST_KINDS = frozenset({"dns_record", "rdns", "internal_hostname", "staging_hostname"})
 ROUTE_KINDS = frozenset({"js_endpoint", "static_asset", "api_base", "disallowed_path", "sourcemap", "html_comment", "xss_indicated", "admin_panel"})
-POSTURE_BUDGET = 2
-SCAN_WORKERS = 4
-SCAN_WINDOW = (0.02, 0.08)
 _DATA_DIRS = (
     Path(__file__).resolve().parent / "data",
     Path(__file__).resolve().parent.parent / "data",
@@ -265,7 +262,7 @@ def _interest_inputs(raw, honeypot=None, target=""):
 
 
 def _interest(raw, honeypot, target=""):
-    return compute_interest(_interest_inputs(raw, honeypot))
+    return compute_interest(_interest_inputs(raw, honeypot, target))
 
 
 def _why_unverified(raw, observation):
@@ -711,9 +708,11 @@ def _posture(hypotheses, machine, budget, transport, observations, honeypot, deg
             continue
         token = ""
         listener = getattr(machine, "listener", None)
-        if kind == "ssrf_param" and listener is not None:
+        if kind == "ssrf_param" and listener is not None and not getattr(listener, "note", ""):
             token = secrets.token_hex(8)
             url = url.replace(f"https://{posture.SSRF_MARKER}/x", listener.url(token))
+        elif kind == "ssrf_param" and listener is not None and getattr(listener, "note", ""):
+            degraded.append(f"{hypothesis['id']}: listener degraded, reflection check only")
         try:
             baseline = ""
             if kind == "ssrf_param":
@@ -800,7 +799,8 @@ def _scan_ports(machine, ip, degraded, honeypot, budget=None):
         ports.PortEntry(port=port, cost=1, klass=ports.klass(port), proto=ports.proto(port))
         for port in role_ports
     ]
-    random.shuffle(entries)
+    rng = getattr(machine, "rng", None) or random
+    rng.shuffle(entries)
     timeout = float(getattr(machine, "scan_timeout", 2.0))
     if budget is None:
         profile = load_profile(_data("opsec.yaml"), getattr(machine, "profile", "cloud"))
