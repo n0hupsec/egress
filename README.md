@@ -200,47 +200,33 @@ _Lanzamiento real contra el host de laboratorio._
 Every request identifies itself as a browser, not as the tool. The default client is
 `curl_cffi`, and its profile carries the whole identity as one set: User-Agent, header
 order, client hints and handshake. The default is the newest Chrome profile the installed
-`curl_cffi` carries, which is Windows: in a DMZ the platform that stands out is the one
-that is not there, and an office fleet is Windows.
+`curl_cffi` carries. That profile decides the platform too: the `chrome154` profile in
+`curl_cffi` is macOS, so the User-Agent says Macintosh and the client hints say macOS.
+The tool does not override it.
 
 The tool adds only `Referer` and `Cookie`, the two fields JA4H excludes from the hash.
 Re-sending the rest in our own order is what makes the signature hybrid, so the profile
 keeps it. An explicit `--user-agent` or `--language` replaces the profile's value and the
 header notes the gap.
 
-The string and the client hints are derived from the profile rather than copied out of
-it: its major, the Windows platform token, the `Sec-CH-UA` brand list Chromium computes
-for that major. `Sec-CH-UA-Platform` says `"Windows"`, the arch is `x86`, the bitness `64`
-and the platform version is a Windows 11 one, so nothing contradicts the string. Chrome's
-TLS and HTTP/2 handshake has been identical across 152 to 154, so the profile only has to
-be a Chrome one and the version travels where it is read: a server can tell 154 from a
-later major by the strings alone, not by the handshake. `--impersonate` takes any profile
-the build ships; `none` switches to the stdlib client and leaves Python's TLS fingerprint
-behind.
+Chrome's TLS and HTTP/2 handshake has been identical across 152 to 154, so the profile
+only has to be a Chrome one and the version travels where it is read: a server can tell
+154 from a later major by the strings alone, not by the handshake. `--impersonate` takes
+any profile the build ships; `none` switches to the stdlib client and leaves Python's TLS
+fingerprint behind.
 
-The fake brand and its order are computed from the major, not typed, so a version bump
-cannot leave behind a brand list no real Chrome sends. When the installed `curl_cffi`
-ships no Chrome profile at all, the transport falls back to `chrome` and the header
-records it.
+The stdlib client is the fallback and the one place the tool builds its own identity: a
+Windows User-Agent, the `Sec-CH-UA` brand list Chromium computes for that major, the nine
+client hints a Windows Chrome sends in its order, and Chrome's header order. The fake
+brand and its order are computed from the major, not typed, so a version bump cannot
+leave behind a brand list no real Chrome sends. When the installed `curl_cffi` ships no
+Chrome profile at all, the transport falls back to `chrome` and the header records it.
 
 Certificates are read from the established socket on the stdlib client. On the
 impersonated client the TLS probe is opt-in (`--tls-probe`): a second handshake from the
 same IP with a different JA3 is a tell, so it is off by default and the header says
 `cert SANs unavailable: TLS probe disabled`. With `--tls-probe` the report keeps the SAN
 evidence at the cost of that second handshake.
-
-| Flag | Effect |
-| --- | --- |
-| `--user-agent TEXT` | the User-Agent sent; a `Mozilla/` value keeps the browser header set, anything else sends the plain auditor headers |
-| `--referer URL` | a Referer on every request |
-| `--language TEXT` | the Accept-Language sent; the profile decides by default |
-| `--jitter WINDOW` | pause before each directed request: `lognormal:M,S` (default `0.7,0.9`), `A-B` uniform, `S` zero to S, `0` off. Passive assets use 0.02-0.15 s |
-| `--impersonate BROWSER` | the curl_cffi profile for the handshake and HTTP/2; the newest Chrome one by default, `none` forces the stdlib client |
-| `--tls-probe` | read the peer certificate with a second handshake; off by default |
-| `--ca-bundle PATH` | a PEM file with the CA that signs the targets, for internal PKI |
-| `--insecure` | no certificate verification; the header says so |
-
-The header names the client and the TLS policy, so the report never hides which footprint the run left behind.
 
 ## Budget
 

@@ -126,28 +126,15 @@ _Lanzamiento real contra el host de laboratorio._
 
 ## Firma del cliente
 
-Cada petición se identifica como un navegador, no como la herramienta. El cliente por defecto es `curl_cffi`, y su perfil lleva toda la identidad como un conjunto: User-Agent, orden de cabeceras, client hints y handshake. El defecto es el perfil de Chrome más nuevo que trae el `curl_cffi` instalado, que es Windows: en una DMZ la plataforma que destaca es la que no está, y una flota de oficina es Windows.
+Cada petición se identifica como un navegador, no como la herramienta. El cliente por defecto es `curl_cffi`, y su perfil lleva toda la identidad como un conjunto: User-Agent, orden de cabeceras, client hints y handshake. El defecto es el perfil de Chrome más nuevo que trae el `curl_cffi` instalado. Ese perfil decide también la plataforma: el perfil `chrome154` de `curl_cffi` es macOS, así que el User-Agent dice Macintosh y los client hints dicen macOS. La herramienta no lo sobrescribe.
 
 La herramienta añade solo `Referer` y `Cookie`, los dos campos que JA4H excluye del hash. Reenviar el resto en nuestro orden es lo que hace la firma híbrida, así que el perfil se encarga. Un `--user-agent` o `--language` explícito reemplaza el valor del perfil y la cabecera anota la brecha.
 
-La cadena y los client hints se derivan del perfil en vez de copiarse de él: su major, el token de plataforma Windows, la lista de marcas `Sec-CH-UA` que Chromium calcula para ese major. `Sec-CH-UA-Platform` dice `"Windows"`, el arch es `x86`, la bitness `64` y la versión de plataforma es una de Windows 11, así que nada contradice la cadena. El handshake TLS y HTTP/2 de Chrome ha sido idéntico entre 152 y 154, así que el perfil solo tiene que ser de Chrome y la versión viaja donde se lee: un servidor puede distinguir 154 de un major posterior por las cadenas solas, no por el handshake. `--impersonate` acepta cualquier perfil que traiga la build; `none` cambia al cliente stdlib y deja la huella TLS de Python detrás.
+El handshake TLS y HTTP/2 de Chrome ha sido idéntico entre 152 y 154, así que el perfil solo tiene que ser de Chrome y la versión viaja donde se lee: un servidor puede distinguir 154 de un major posterior por las cadenas solas, no por el handshake. `--impersonate` acepta cualquier perfil que traiga la build; `none` cambia al cliente stdlib y deja la huella TLS de Python detrás.
 
-La marca falsa y su orden se calculan del major, no se teclean, así que un salto de versión no puede dejar detrás una lista de marcas que ningún Chrome real envía. Cuando el `curl_cffi` instalado no trae ningún perfil de Chrome, el transporte cae a `chrome` y la cabecera lo registra.
+El cliente stdlib es el fallback y el único sitio donde la herramienta construye su propia identidad: un User-Agent de Windows, la lista de marcas `Sec-CH-UA` que Chromium calcula para ese major, los nueve client hints que manda un Chrome de Windows en su orden, y el orden de cabeceras de Chrome. La marca falsa y su orden se calculan del major, no se teclean, así que un salto de versión no puede dejar detrás una lista de marcas que ningún Chrome real envía. Cuando el `curl_cffi` instalado no trae ningún perfil de Chrome, el transporte cae a `chrome` y la cabecera lo registra.
 
 Los certificados se leen del socket ya establecido en el cliente stdlib. En el cliente impersonado el probe TLS es opt-in (`--tls-probe`): un segundo handshake desde la misma IP con un JA3 distinto es un tell, así que está apagado por defecto y la cabecera dice `cert SANs unavailable: TLS probe disabled`. Con `--tls-probe` el informe conserva la evidencia de SAN a cambio de ese segundo handshake.
-
-| Bandera | Efecto |
-| --- | --- |
-| `--user-agent TEXT` | el User-Agent enviado; un valor `Mozilla/` mantiene el juego de cabeceras de navegador, cualquier otro envía las cabeceras planas de auditor |
-| `--referer URL` | un Referer en cada petición |
-| `--language TEXT` | el Accept-Language enviado; el perfil decide por defecto |
-| `--jitter WINDOW` | pausa antes de cada petición dirigida: `lognormal:M,S` (defecto `0.7,0.9`), `A-B` uniforme, `S` de cero a S, `0` lo apaga. Los assets pasivos usan 0.02-0.15 s |
-| `--impersonate BROWSER` | el perfil de curl_cffi para el handshake y HTTP/2; el Chrome más nuevo por defecto, `none` fuerza el cliente stdlib |
-| `--tls-probe` | lee el certificado del par con un segundo handshake; apagado por defecto |
-| `--ca-bundle PATH` | un fichero PEM con la CA que firma los objetivos, para PKI interna |
-| `--insecure` | sin verificación de certificados; la cabecera lo dice |
-
-La cabecera nombra el cliente y la política TLS, así que el informe nunca esconde qué huella dejó la ejecución.
 
 ## Presupuesto
 
