@@ -344,7 +344,7 @@ def js_endpoints(text, source=""):
         out.append(path)
     for match in re.finditer(r"https?://[^\s\"'<>]+", text):
         for url in re.split(r"(?=https?://)", match.group(0)):
-            url = re.split(r"[)`}#,;]", url, maxsplit=1)[0].rstrip(".")
+            url = re.split(r"[)`}#,;]", url, maxsplit=1)[0].rstrip("&.")
             host = urlsplit(url).hostname or ""
             if "." not in host and host != "localhost":
                 continue
@@ -387,8 +387,18 @@ def js_endpoints(text, source=""):
     return list(dict.fromkeys(out))
 
 
+STATIC_API_TAILS = (".js", ".css", ".map", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".ttf")
+
+
 def api_bases(text):
-    return [match.group(0) for match in API_RE.finditer(text)]
+    out = []
+    for match in API_RE.finditer(text):
+        value = match.group(0)
+        tail = value.split("?", 1)[0].rsplit("/", 1)[-1].lower()
+        if tail.endswith(STATIC_API_TAILS):
+            continue
+        out.append(value)
+    return out
 
 
 def sourcemaps(text):
