@@ -69,3 +69,16 @@ def test_build_argv_parses_with_the_real_parser():
     assert args.confirm is True
     assert args.budget == 5
     assert args.noise == "quiet"
+
+
+def test_every_key_has_a_label_and_a_tooltip():
+    keys = (
+        {"url"}
+        | {k for k, _ in gui._CHECKS}
+        | {k for k, _ in gui._VALUES}
+        | {k for k, _, _ in gui._CHOICES}
+    )
+    assert keys <= set(gui._LABELS)
+    assert keys <= set(gui._HELP)
+    for key in keys:
+        assert gui._HELP[key].strip()
