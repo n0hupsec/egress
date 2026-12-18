@@ -66,7 +66,9 @@ La fuerza bruta de rutas no es el trabajo; ffuf y gobuster lo hacen mejor. Lo qu
 Cuando el objetivo empuja hacia atrás (dos respuestas 403, 429 o 503 seguidas), la fase dirigida se para y la cabecera dice `blocked: yes`. Un `Retry-After` numérico en 429 o 503 se respeta, con tope de 30 segundos.
 
 [![Log de acceso de nginx del laboratorio: una sesión de navegador y una ejecución de egress](docs/docker-log.png)](docs/docker-log.png)
+```
 172.19.0.1 - - [17/Dec/2026:23:56:38 +0000] "GET /articles HTTP/1.1" 200 1010 "http://localhost:4200/" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36" "-"
+```
 
 ## Instalación
 

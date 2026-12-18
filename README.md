@@ -115,7 +115,9 @@ When the target pushes back (two consecutive 403, 429 or 503 responses), the dir
 honoured, capped at 30 seconds.
 
 [![nginx access log of the lab: one browser session and one egress run](docs/docker-log.png)](docs/docker-log.png)
+```
 172.19.0.1 - - [17/Dec/2026:23:56:38 +0000] "GET /articles HTTP/1.1" 200 1010 "http://localhost:4200/" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36" "-"
+```
 
 ## Install
 
