@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: 5120ca1fbf36529e26c9854e959aa898e1bbacaf5e21a41f93b74a43df9a44c6
+hash: 361827450b65a4a96ed3f922c5c88cba57c4aaa4e447b3fec17e4c2105369188
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -106,14 +106,14 @@ fetched: they cost zero packets.
 
 ## §9 Source hardening
 secret_candidate: known prefix (AKIA, sk_, ghp_, AIza) OR high entropy, AND a context token
-(api|token|key|secret), AND not a placeholder (xxx, your_key, changeme, example).
+(api|token|key|secret), AND not a placeholder (xxx, your_key, changeme, example). Public keys (Turnstile 0x4AAAAA, Stripe pk_live_/pk_test_) are never candidates.
 js_endpoint: well-formed route/host AND not a library route (node_modules, polyfill,
 cdn.jsdelivr, webpack). HTML anchors (<a href>) are navigation, not endpoints: the body
 is scanned with the anchor elements blanked, so a menu link is never a js_endpoint.
 A path on the target's own origin (host and port) is an endpoint only when it is API-shaped,
 a single-segment route, or a file that is not a page; deeper navigation paths are not endpoints.
 internal_hostname: no dot, or .local/.corp/.lan, or RFC1918, or a discovered sibling
-domain. A reserved suffix (.test, .example, .invalid) counts only with host context: a URL, host:/server:, a slash or a port; re.test() and form.invalid are not hosts.
+domain. A reserved suffix (.test, .example, .invalid) counts only with host context: a URL, host:/server:, a slash or a port; re.test() and form.invalid are not hosts. An api_base segment must end at a slash, so /api-fetch is not an API base.
 admin_panel: a curated administration path (admin, administrator, manager, phpmyadmin,
 adminer, pma, console, wp-admin), reported as an absolute URL on the target origin.
 injectable_param: a form action with at least one named input, or a URL literal carrying

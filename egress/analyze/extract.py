@@ -80,8 +80,8 @@ PATH_LITERAL_RE = re.compile(
     r"""(?:^|(?<=["`'`\s(]))(/(?:[A-Za-z0-9._~%-]+/)*[A-Za-z0-9._~%-]+)"""
 )
 API_RE = re.compile(
-    r"""https?://[^\s"'<>]+/(?:api|rest|graphql|v\d+)(?:/[^\s"'<>]*)?|"""
-    r"""/(?:api|rest|graphql|v\d+)/[A-Za-z0-9._/-]+"""
+    r"""https?://[^\s"'<>]+/(?:api|rest|graphql|v\d+)(?![\w-])(?:/[^\s"'<>]*)?|"""
+    r"""/(?:api|rest|graphql|v\d+)(?![\w-])/[A-Za-z0-9._/-]+"""
 )
 SOURCEMAP_RE = re.compile(r"sourceMappingURL=([^\s*\"']+)")
 DISALLOW_RE = re.compile(r"(?im)^\s*Disallow:\s*(\S+)")
@@ -238,11 +238,16 @@ def internal_hostnames(text, siblings=()):
     return out
 
 
+PUBLIC_KEY_PREFIXES = ("0x4aaaaa", "pk_live_", "pk_test_")
+
+
 def secret_candidates(text):
     out = []
     for regex in (PREFIX_RE, TOKEN_RE):
         for match in regex.finditer(text):
             value = match.group(1) if match.groups() else match.group(0)
+            if value.lower().startswith(PUBLIC_KEY_PREFIXES):
+                continue
             if _placeholder(value):
                 continue
             if not _context_ok(text, match.start(), match.end()):
