@@ -1,4 +1,4 @@
-"""Guardianes de la sesion de auditoria: fijan lo que se rompio una vez."""
+﻿"""Guardianes de la sesion de auditoria: fijan lo que se rompio una vez."""
 import hashlib
 import re
 from pathlib import Path
@@ -44,7 +44,8 @@ def test_discovery_presente():
 
 def test_spec_hash_cuadra():
     spec = (ROOT / "SPEC.md").read_text(encoding="utf-8-sig")
-    norm = re.sub(r"(?m)^hash:.*\$", "hash:", spec.replace("\r", "").replace("\ufeff", ""))
+    lines = spec.replace("\r", "").replace("\ufeff", "").split("\n")
+    norm = "\n".join("hash:" if line.startswith("hash:") else line for line in lines)
     got = hashlib.sha256(norm.encode("utf-8")).hexdigest()
     want = (ROOT / "SPEC.sha256").read_text(encoding="utf-8").strip().split()[0]
     assert got == want
@@ -69,11 +70,13 @@ def test_readme_sin_em_dash(name):
 
 def test_dev_driver_preload_existe():
     driver = _src("dev/driver.py")
-    m = re.search(r"PRELOAD\s*=\s*\$$(.*?)\$$", driver, re.S)
-    if not m:
+    i = driver.find("PRELOAD")
+    if i < 0:
         pytest.skip("PRELOAD no encontrado")
-    for lit in re.findall(r'"([^"]+)"', m.group(1)):
-        assert (ROOT / lit).exists(), f"PRELOAD apunta a {lit}, que no existe"
+    j = driver.find("]", i)
+    block = driver[i:j]
+    for lit in re.findall(r'"([^"]+)"', block):
+        assert (ROOT / lit).exists(), lit
 
 
 def test_flags_retiradas_no_vuelven():
