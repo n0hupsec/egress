@@ -96,3 +96,11 @@ def test_reports_tiene_los_cuatro():
 
 def test_conftest_stubea_has_aaaa():
     assert "_has_aaaa" in _src("tests/conftest.py")
+
+
+def test_iconos_existen():
+    ico = ROOT / "egress" / "data" / "egress.ico"
+    png = ROOT / "egress" / "data" / "egress.png"
+    assert ico.is_file() and png.is_file()
+    assert ico.read_bytes()[:4] == b"\x00\x00\x01\x00"
+    assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"

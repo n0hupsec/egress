@@ -21,6 +21,9 @@ dev = ["openai"]
 [project.scripts]
 egress = "egress.cli:main"
 
+[project.gui-scripts]
+egress-gui = "egress.gui:main"
+
 [tool.setuptools.package-data]
 egress = ["data/*", "fixtures/*.json"]
 
