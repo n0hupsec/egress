@@ -12,11 +12,11 @@ requests_passive: 6
 requests_directed: 29
 hosts_contacted: 1
 footprint: 6 passive, 29 directed, 1 host
-version: 50669ff
+version: b43c96e
 schema: egress-report/3.14
 exposure: unknown
 honeypot: low
-timestamp: 2026-12-18T14:12:44Z
+timestamp: 2026-12-18T15:24:55Z
 engagement: -
 commands: 'curl -s -o /dev/null -w %{http_code}' prints only the status code (200 exists, 401 exists behind auth, 404 missing, 000 no response and -sS says why: DNS, refused or timeout); 'curl -s' prints the body; 'curl -sI' prints the headers.
 
@@ -36,9 +36,9 @@ MAIN
 | 9  | https_redirect_absent | http://localhost:4200/                               | V2    | 25       | confirmed | no https    |
 | 10 | static_asset          | http://localhost:4200/assets/icons_app-main/eye.svg  | V2    | 22       | confirmed | asset       |
 
-[1] [+] h-api_base-6  V2  interest=69
+[1] [+] h-api_base-2  V2  interest=69
     api base may front an internal service: http://localhost:8080/api/ofertas
-    observed: api_base = http://localhost:8080/api/ofertas [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: api_base = http://localhost:8080/api/ofertas [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the api_base seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -46,9 +46,9 @@ MAIN
     open: confirm api_base from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:8080/api/ofertas'
-[2] [+] h-api_base-5  V2  interest=69
+[2] [+] h-api_base-1  V2  interest=69
     api base may front an internal service: http://localhost:8080/api/articulos
-    observed: api_base = http://localhost:8080/api/articulos [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: api_base = http://localhost:8080/api/articulos [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the api_base seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -56,9 +56,9 @@ MAIN
     open: confirm api_base from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:8080/api/articulos'
-[3] [+] h-api_base-7  V2  interest=69
+[3] [+] h-api_base-3  V2  interest=69
     api base may front an internal service: http://localhost:8080/api/proveedores
-    observed: api_base = http://localhost:8080/api/proveedores [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: api_base = http://localhost:8080/api/proveedores [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the api_base seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -66,9 +66,9 @@ MAIN
     open: confirm api_base from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:8080/api/proveedores'
-[4] h-js_endpoint-25  V2  interest=41
+[4] h-js_endpoint-21  V2  interest=41
     endpoint may reach the internal network: http://localhost:8080/api/ofertas/articulo
-    observed: js_endpoint = http://localhost:8080/api/ofertas/articulo [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:8080/api/ofertas/articulo [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -76,9 +76,9 @@ MAIN
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:8080/api/ofertas/articulo'
-[5] h-js_endpoint-29  V2  interest=41
+[5] h-js_endpoint-25  V2  interest=41
     endpoint may reach the internal network: http://localhost:8080/api/proveedores/page
-    observed: js_endpoint = http://localhost:8080/api/proveedores/page [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:8080/api/proveedores/page [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -86,9 +86,9 @@ MAIN
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:8080/api/proveedores/page'
-[6] h-js_endpoint-27  V2  interest=41
+[6] h-js_endpoint-23  V2  interest=41
     endpoint may reach the internal network: http://localhost:8080/api/ofertas/proveedor
-    observed: js_endpoint = http://localhost:8080/api/ofertas/proveedor [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:8080/api/ofertas/proveedor [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -96,9 +96,9 @@ MAIN
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:8080/api/ofertas/proveedor'
-[7] h-js_endpoint-30  V2  interest=41
+[7] h-js_endpoint-26  V2  interest=41
     endpoint may reach the internal network: http://localhost:8080/api/proveedores/search
-    observed: js_endpoint = http://localhost:8080/api/proveedores/search [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:8080/api/proveedores/search [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -106,9 +106,9 @@ MAIN
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:8080/api/proveedores/search'
-[8] h-js_endpoint-26  V2  interest=41
+[8] h-js_endpoint-22  V2  interest=41
     endpoint may reach the internal network: http://localhost:8080/api/ofertas/articulo-proveedor
-    observed: js_endpoint = http://localhost:8080/api/ofertas/articulo-proveedor [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:8080/api/ofertas/articulo-proveedor [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -116,9 +116,9 @@ MAIN
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:8080/api/ofertas/articulo-proveedor'
-[9] h-https_redirect_absent-35  V2  interest=25
+[9] h-https_redirect_absent-31  V2  interest=25
     the edge does not force https: http://localhost:4200/
-    observed: https_redirect_absent = http://localhost:4200/ [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: https_redirect_absent = http://localhost:4200/ [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the https_redirect_absent seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the http URL now redirects to https
@@ -126,9 +126,9 @@ MAIN
     open: confirm https_redirect_absent from the lab
 
     $ curl.exe -sI 'http://localhost:4200/'
-[10] h-static_asset-32  V2  interest=22
+[10] h-static_asset-28  V2  interest=22
     static asset served under the edge: http://localhost:4200/assets/icons_app-main/eye.svg
-    observed: static_asset = http://localhost:4200/assets/icons_app-main/eye.svg [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: static_asset = http://localhost:4200/assets/icons_app-main/eye.svg [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the static_asset seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the asset answers 404 from the lab
@@ -140,54 +140,28 @@ MAIN
 CANDIDATES
 | #  | kind                   | value                                                        | grade   | interest | why           | description     |
 | -- | ---------------------- | ------------------------------------------------------------ | ------- | -------- | ------------- | --------------- |
-| 1  | dns_record             | p7.test                                                      | unknown | 52       | never checked | dns             |
-| 2  | dns_record             | t.test                                                       | unknown | 52       | never checked | dns             |
-| 3  | js_endpoint            | http://localhost:4200/session                                | unknown | 33       | never checked | endpoint        |
-| 4  | dns_record             | n.invalid                                                    | unknown | 30       | never checked | dns             |
-| 5  | ssrf_param             | next                                                         | unknown | 30       | never checked | url parameter   |
-| 6  | dns_record             | o.form.invalid                                               | unknown | 30       | never checked | dns             |
-| 7  | js_endpoint            | http://localhost:3000/users/check                            | unknown | 26       | never checked | endpoint        |
-| 8  | dns_record             | this.control.invalid                                         | unknown | 30       | never checked | dns             |
-| 9  | js_endpoint            | http://localhost:4200/home                                   | unknown | 22       | never checked | endpoint        |
-| 10 | js_endpoint            | http://localhost:4200/offers                                 | unknown | 22       | never checked | endpoint        |
-| 11 | js_endpoint            | http://localhost:4200/signup                                 | unknown | 22       | never checked | endpoint        |
-| 12 | js_endpoint            | http://localhost:4200/vendors                                | unknown | 22       | never checked | endpoint        |
-| 13 | js_endpoint            | http://localhost:4200/articles                               | unknown | 22       | never checked | endpoint        |
-| 14 | js_endpoint            | http://localhost:4200/create-offer                           | unknown | 22       | never checked | endpoint        |
-| 15 | js_endpoint            | http://localhost:4200/create-vendor                          | unknown | 22       | never checked | endpoint        |
-| 16 | js_endpoint            | http://localhost:4200/update-vendor                          | unknown | 22       | never checked | endpoint        |
-| 17 | js_endpoint            | http://localhost:4200/create-article                         | unknown | 22       | never checked | endpoint        |
-| 18 | js_endpoint            | http://localhost:4200/update-article                         | unknown | 22       | never checked | endpoint        |
-| 19 | security_header_absent | content-security-policy, permissions-policy, referrer-policy | unknown | 20       | never checked | missing headers |
-| 20 | api_base               | https://dog.ceo/api/breeds/image/random                      | unknown | 14       | never checked | api base        |
-| 21 | version_disclosure     | server: nginx/1.31.11                                        | unknown | 10       | never checked | version         |
+| 1  | js_endpoint            | http://localhost:4200/session                                | unknown | 33       | never checked | endpoint        |
+| 2  | dns_record             | this.control.invalid                                         | unknown | 30       | never checked | dns             |
+| 3  | ssrf_param             | next                                                         | unknown | 30       | never checked | url parameter   |
+| 4  | js_endpoint            | http://localhost:3000/users/check                            | unknown | 26       | never checked | endpoint        |
+| 5  | js_endpoint            | http://localhost:4200/home                                   | unknown | 22       | never checked | endpoint        |
+| 6  | js_endpoint            | http://localhost:4200/offers                                 | unknown | 22       | never checked | endpoint        |
+| 7  | js_endpoint            | http://localhost:4200/signup                                 | unknown | 22       | never checked | endpoint        |
+| 8  | js_endpoint            | http://localhost:4200/vendors                                | unknown | 22       | never checked | endpoint        |
+| 9  | js_endpoint            | http://localhost:4200/articles                               | unknown | 22       | never checked | endpoint        |
+| 10 | js_endpoint            | http://localhost:4200/create-offer                           | unknown | 22       | never checked | endpoint        |
+| 11 | js_endpoint            | http://localhost:4200/create-vendor                          | unknown | 22       | never checked | endpoint        |
+| 12 | js_endpoint            | http://localhost:4200/update-vendor                          | unknown | 22       | never checked | endpoint        |
+| 13 | js_endpoint            | http://localhost:4200/create-article                         | unknown | 22       | never checked | endpoint        |
+| 14 | js_endpoint            | http://localhost:4200/update-article                         | unknown | 22       | never checked | endpoint        |
+| 15 | security_header_absent | content-security-policy, permissions-policy, referrer-policy | unknown | 20       | never checked | missing headers |
+| 16 | api_base               | https://dog.ceo/api/breeds/image/random                      | unknown | 14       | never checked | api base        |
+| 17 | version_disclosure     | server: nginx/1.31.11                                        | unknown | 10       | never checked | version         |
 
-[11] h-internal_hostname-2  unknown  interest=52
-    why_unverified: heuristic only, never checked from the lab: internal_hostname = p7.test
-    internal hostname reachable from the DMZ: p7.test
-    observed: internal_hostname = p7.test [http://localhost:4200/ 2026-12-18T14:12:06Z]
-    inference: the internal_hostname seen at the edge may repeat behind the DMZ
-    bridge: the DMZ service shares its deployment with the internal one
-    downgrade: the name does not resolve from the lab
-    upgrade: the name resolves to a private address from the lab
-    open: confirm internal_hostname from the lab
-
-    $ Resolve-DnsName -Name 'p7.test' -Type A -ErrorAction SilentlyContinue; curl.exe -s -o NUL -w "%{http_code}" http://'p7.test'
-[12] h-internal_hostname-3  unknown  interest=52
-    why_unverified: heuristic only, never checked from the lab: internal_hostname = t.test
-    internal hostname reachable from the DMZ: t.test
-    observed: internal_hostname = t.test [http://localhost:4200/ 2026-12-18T14:12:06Z]
-    inference: the internal_hostname seen at the edge may repeat behind the DMZ
-    bridge: the DMZ service shares its deployment with the internal one
-    downgrade: the name does not resolve from the lab
-    upgrade: the name resolves to a private address from the lab
-    open: confirm internal_hostname from the lab
-
-    $ Resolve-DnsName -Name 't.test' -Type A -ErrorAction SilentlyContinue; curl.exe -s -o NUL -w "%{http_code}" http://'t.test'
-[13] h-js_endpoint-18  unknown  interest=33
+[11] h-js_endpoint-14  unknown  interest=33
     why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:4200/session
     endpoint may reach the internal network: http://localhost:4200/session
-    observed: js_endpoint = http://localhost:4200/session [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:4200/session [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -195,54 +169,10 @@ CANDIDATES
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:4200/session'
-[14] h-internal_hostname-0  unknown  interest=30
-    why_unverified: heuristic only, never checked from the lab: internal_hostname = n.invalid
-    internal hostname reachable from the DMZ: n.invalid
-    observed: internal_hostname = n.invalid [http://localhost:4200/ 2026-12-18T14:12:06Z]
-    inference: the internal_hostname seen at the edge may repeat behind the DMZ
-    bridge: the DMZ service shares its deployment with the internal one
-    downgrade: the name does not resolve from the lab
-    upgrade: the name resolves to a private address from the lab
-    open: confirm internal_hostname from the lab
-
-    $ Resolve-DnsName -Name 'n.invalid' -Type A -ErrorAction SilentlyContinue; curl.exe -s -o NUL -w "%{http_code}" http://'n.invalid'
-[15] h-ssrf_param-36  unknown  interest=30
-    why_unverified: heuristic only, never checked from the lab: ssrf_param = next
-    a parameter takes a URL: next
-    observed: ssrf_param = next [http://localhost:4200/?next=https://egress.invalid/x 2026-12-18T14:12:06Z]
-    inference: the ssrf_param seen at the edge may repeat behind the DMZ
-    bridge: the DMZ service shares its deployment with the internal one
-    downgrade: the parameter no longer reflects the URL
-    upgrade: the server still fetches the URL we hand it
-    open: confirm ssrf_param from the lab
-
-    $ curl.exe -s 'http://localhost:4200/?next=https://egress.invalid/x'
-[16] h-internal_hostname-1  unknown  interest=30
-    why_unverified: heuristic only, never checked from the lab: internal_hostname = o.form.invalid
-    internal hostname reachable from the DMZ: o.form.invalid
-    observed: internal_hostname = o.form.invalid [http://localhost:4200/ 2026-12-18T14:12:06Z]
-    inference: the internal_hostname seen at the edge may repeat behind the DMZ
-    bridge: the DMZ service shares its deployment with the internal one
-    downgrade: the name does not resolve from the lab
-    upgrade: the name resolves to a private address from the lab
-    open: confirm internal_hostname from the lab
-
-    $ Resolve-DnsName -Name 'o.form.invalid' -Type A -ErrorAction SilentlyContinue; curl.exe -s -o NUL -w "%{http_code}" http://'o.form.invalid'
-[17] h-js_endpoint-10  unknown  interest=26
-    why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:3000/users/check
-    endpoint may reach the internal network: http://localhost:3000/users/check
-    observed: js_endpoint = http://localhost:3000/users/check [http://localhost:4200/ 2026-12-18T14:12:06Z]
-    inference: the js_endpoint seen at the edge may repeat behind the DMZ
-    bridge: the DMZ service shares its deployment with the internal one
-    downgrade: the path answers 404 from the lab
-    upgrade: the path answers 200 from the lab
-    open: confirm js_endpoint from the lab
-
-    $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:3000/users/check'
-[18] h-internal_hostname-4  unknown  interest=30
+[12] h-internal_hostname-0  unknown  interest=30
     why_unverified: heuristic only, never checked from the lab: internal_hostname = this.control.invalid
     internal hostname reachable from the DMZ: this.control.invalid
-    observed: internal_hostname = this.control.invalid [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: internal_hostname = this.control.invalid [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the internal_hostname seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the name does not resolve from the lab
@@ -250,10 +180,32 @@ CANDIDATES
     open: confirm internal_hostname from the lab
 
     $ Resolve-DnsName -Name 'this.control.invalid' -Type A -ErrorAction SilentlyContinue; curl.exe -s -o NUL -w "%{http_code}" http://'this.control.invalid'
-[19] h-js_endpoint-16  unknown  interest=22
+[13] h-ssrf_param-32  unknown  interest=30
+    why_unverified: heuristic only, never checked from the lab: ssrf_param = next
+    a parameter takes a URL: next
+    observed: ssrf_param = next [http://localhost:4200/?next=https://egress.invalid/x 2026-12-18T15:24:26Z]
+    inference: the ssrf_param seen at the edge may repeat behind the DMZ
+    bridge: the DMZ service shares its deployment with the internal one
+    downgrade: the parameter no longer reflects the URL
+    upgrade: the server still fetches the URL we hand it
+    open: confirm ssrf_param from the lab
+
+    $ curl.exe -s 'http://localhost:4200/?next=https://egress.invalid/x'
+[14] h-js_endpoint-6  unknown  interest=26
+    why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:3000/users/check
+    endpoint may reach the internal network: http://localhost:3000/users/check
+    observed: js_endpoint = http://localhost:3000/users/check [http://localhost:4200/ 2026-12-18T15:24:26Z]
+    inference: the js_endpoint seen at the edge may repeat behind the DMZ
+    bridge: the DMZ service shares its deployment with the internal one
+    downgrade: the path answers 404 from the lab
+    upgrade: the path answers 200 from the lab
+    open: confirm js_endpoint from the lab
+
+    $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:3000/users/check'
+[15] h-js_endpoint-12  unknown  interest=22
     why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:4200/home
     endpoint may reach the internal network: http://localhost:4200/home
-    observed: js_endpoint = http://localhost:4200/home [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:4200/home [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -261,10 +213,10 @@ CANDIDATES
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:4200/home'
-[20] h-js_endpoint-17  unknown  interest=22
+[16] h-js_endpoint-13  unknown  interest=22
     why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:4200/offers
     endpoint may reach the internal network: http://localhost:4200/offers
-    observed: js_endpoint = http://localhost:4200/offers [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:4200/offers [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -272,10 +224,10 @@ CANDIDATES
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:4200/offers'
-[21] h-js_endpoint-19  unknown  interest=22
+[17] h-js_endpoint-15  unknown  interest=22
     why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:4200/signup
     endpoint may reach the internal network: http://localhost:4200/signup
-    observed: js_endpoint = http://localhost:4200/signup [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:4200/signup [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -283,10 +235,10 @@ CANDIDATES
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:4200/signup'
-[22] h-js_endpoint-22  unknown  interest=22
+[18] h-js_endpoint-18  unknown  interest=22
     why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:4200/vendors
     endpoint may reach the internal network: http://localhost:4200/vendors
-    observed: js_endpoint = http://localhost:4200/vendors [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:4200/vendors [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -294,10 +246,10 @@ CANDIDATES
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:4200/vendors'
-[23] h-js_endpoint-12  unknown  interest=22
+[19] h-js_endpoint-8  unknown  interest=22
     why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:4200/articles
     endpoint may reach the internal network: http://localhost:4200/articles
-    observed: js_endpoint = http://localhost:4200/articles [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:4200/articles [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -305,10 +257,10 @@ CANDIDATES
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:4200/articles'
-[24] h-js_endpoint-14  unknown  interest=22
+[20] h-js_endpoint-10  unknown  interest=22
     why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:4200/create-offer
     endpoint may reach the internal network: http://localhost:4200/create-offer
-    observed: js_endpoint = http://localhost:4200/create-offer [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:4200/create-offer [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -316,10 +268,10 @@ CANDIDATES
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:4200/create-offer'
-[25] h-js_endpoint-15  unknown  interest=22
+[21] h-js_endpoint-11  unknown  interest=22
     why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:4200/create-vendor
     endpoint may reach the internal network: http://localhost:4200/create-vendor
-    observed: js_endpoint = http://localhost:4200/create-vendor [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:4200/create-vendor [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -327,10 +279,10 @@ CANDIDATES
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:4200/create-vendor'
-[26] h-js_endpoint-21  unknown  interest=22
+[22] h-js_endpoint-17  unknown  interest=22
     why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:4200/update-vendor
     endpoint may reach the internal network: http://localhost:4200/update-vendor
-    observed: js_endpoint = http://localhost:4200/update-vendor [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:4200/update-vendor [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -338,10 +290,10 @@ CANDIDATES
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:4200/update-vendor'
-[27] h-js_endpoint-13  unknown  interest=22
+[23] h-js_endpoint-9  unknown  interest=22
     why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:4200/create-article
     endpoint may reach the internal network: http://localhost:4200/create-article
-    observed: js_endpoint = http://localhost:4200/create-article [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:4200/create-article [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -349,10 +301,10 @@ CANDIDATES
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:4200/create-article'
-[28] h-js_endpoint-20  unknown  interest=22
+[24] h-js_endpoint-16  unknown  interest=22
     why_unverified: heuristic only, never checked from the lab: js_endpoint = http://localhost:4200/update-article
     endpoint may reach the internal network: http://localhost:4200/update-article
-    observed: js_endpoint = http://localhost:4200/update-article [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: js_endpoint = http://localhost:4200/update-article [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the js_endpoint seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -360,10 +312,10 @@ CANDIDATES
     open: confirm js_endpoint from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:4200/update-article'
-[29] h-security_header_absent-33  unknown  interest=20
+[25] h-security_header_absent-29  unknown  interest=20
     why_unverified: heuristic only, never checked from the lab: security_header_absent = content-security-policy, permissions-policy, referrer-policy, strict-transport-security, x-content-type-options, x-frame-options
     a security header is missing: content-security-policy, permissions-policy, referrer-policy, strict-transport-security, x-content-type-options, x-frame-options
-    observed: security_header_absent = content-security-policy, permissions-policy, referrer-policy, strict-transport-security, x-content-type-options, x-frame-options [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: security_header_absent = content-security-policy, permissions-policy, referrer-policy, strict-transport-security, x-content-type-options, x-frame-options [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the security_header_absent seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the header appears on a second fetch
@@ -371,10 +323,10 @@ CANDIDATES
     open: confirm security_header_absent from the lab
 
     $ curl.exe -sI 'http://localhost:4200/'
-[30] h-api_base-8  unknown  interest=14
+[26] h-api_base-4  unknown  interest=14
     why_unverified: heuristic only, never checked from the lab: api_base = https://dog.ceo/api/breeds/image/random [external, not behind the DMZ]
     api base may front an internal service: https://dog.ceo/api/breeds/image/random
-    observed: api_base = https://dog.ceo/api/breeds/image/random [external, not behind the DMZ] [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: api_base = https://dog.ceo/api/breeds/image/random [external, not behind the DMZ] [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the api_base seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the path answers 404 from the lab
@@ -382,10 +334,10 @@ CANDIDATES
     open: confirm api_base from the lab
 
     $ curl.exe -s -o NUL -w '%{http_code}' 'https://dog.ceo/api/breeds/image/random'
-[31] h-version_disclosure-34  unknown  interest=10
+[27] h-version_disclosure-30  unknown  interest=10
     why_unverified: heuristic only, never checked from the lab: version_disclosure = server: nginx/1.31.11
     the response discloses a version: server: nginx/1.31.11
-    observed: version_disclosure = server: nginx/1.31.11 [http://localhost:4200/ 2026-12-18T14:12:06Z]
+    observed: version_disclosure = server: nginx/1.31.11 [http://localhost:4200/ 2026-12-18T15:24:26Z]
     inference: the version_disclosure seen at the edge may repeat behind the DMZ
     bridge: the DMZ service shares its deployment with the internal one
     downgrade: the banner is stripped on a second fetch
@@ -396,14 +348,18 @@ CANDIDATES
 
 DEGRADED (25)
   [!] cert SANs unavailable: TLS probe disabled (use --tls-probe)
-  [!] h-ssrf_param-36: the check did not hold
-  [!] h-api_base-5: status 401, exists behind auth
-  [!] h-api_base-6: status 401, exists behind auth
-  [!] h-api_base-7: status 401, exists behind auth
-  [!] h-api_base-8: external host, not probed
-  [!] h-js_endpoint-9: status 404
-  [!] h-js_endpoint-10: status 403, may be a WAF or an ACL
-  [!] h-js_endpoint-11: status 404
+  [!] h-ssrf_param-32: the check did not hold
+  [!] h-api_base-1: status 401, exists behind auth
+  [!] h-api_base-2: status 401, exists behind auth
+  [!] h-api_base-3: status 401, exists behind auth
+  [!] h-api_base-4: external host, not probed
+  [!] h-js_endpoint-5: status 404
+  [!] h-js_endpoint-6: status 403, may be a WAF or an ACL
+  [!] h-js_endpoint-7: status 404
+  [!] h-js_endpoint-8: catch-all 200, same body as the baseline
+  [!] h-js_endpoint-9: catch-all 200, same body as the baseline
+  [!] h-js_endpoint-10: catch-all 200, same body as the baseline
+  [!] h-js_endpoint-11: catch-all 200, same body as the baseline
   [!] h-js_endpoint-12: catch-all 200, same body as the baseline
   [!] h-js_endpoint-13: catch-all 200, same body as the baseline
   [!] h-js_endpoint-14: catch-all 200, same body as the baseline
@@ -411,12 +367,8 @@ DEGRADED (25)
   [!] h-js_endpoint-16: catch-all 200, same body as the baseline
   [!] h-js_endpoint-17: catch-all 200, same body as the baseline
   [!] h-js_endpoint-18: catch-all 200, same body as the baseline
-  [!] h-js_endpoint-19: catch-all 200, same body as the baseline
-  [!] h-js_endpoint-20: catch-all 200, same body as the baseline
-  [!] h-js_endpoint-21: catch-all 200, same body as the baseline
-  [!] h-js_endpoint-22: catch-all 200, same body as the baseline
+  [!] h-js_endpoint-21: status 401, exists behind auth
+  [!] h-js_endpoint-22: status 401, exists behind auth
+  [!] h-js_endpoint-23: status 401, exists behind auth
   [!] h-js_endpoint-25: status 401, exists behind auth
   [!] h-js_endpoint-26: status 401, exists behind auth
-  [!] h-js_endpoint-27: status 401, exists behind auth
-  [!] h-js_endpoint-29: status 401, exists behind auth
-  [!] h-js_endpoint-30: status 401, exists behind auth
