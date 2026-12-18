@@ -312,10 +312,25 @@ def _mask_anchors(text):
     return ANCHOR_RE.sub(lambda m: " " * len(m.group(0)), text)
 
 
+API_SHAPE_RE = re.compile(r"/(?:api|rest|graphql|v\d+)(?:/|$)")
+
+
+def _endpoint_shaped(path):
+    """Same-host path is an endpoint only if API-shaped, a route, or a non-page file."""
+    low = (path or "/").lower()
+    if API_SHAPE_RE.search(low) or _route(low):
+        return True
+    tail = low.rsplit("/", 1)[-1]
+    if "." not in tail:
+        return False
+    return tail.rsplit(".", 1)[-1] not in PAGE_EXT
+
+
 def js_endpoints(text, source=""):
     out = []
     split = urlsplit(source)
     own = split.hostname or ""
+    own_netloc = (split.netloc or "").lower()
     origin = f"{split.scheme}://{split.netloc}" if split.netloc else ""
     scan = _mask_anchors(text)
     bases = _bases(scan)
@@ -333,7 +348,7 @@ def js_endpoints(text, source=""):
             continue
         if re.match(r"^/[A-Za-z0-9_]/", low):
             continue
-        if _page_path(low) and not _route(low):
+        if not _endpoint_shaped(low):
             continue
         parent = ""
         before = text[max(0, match.start() - 200):match.start()]
@@ -362,9 +377,9 @@ def js_endpoints(text, source=""):
                     continue
             # Same host and shaped like a page: the site's own page, not an endpoint.
             # Without a source there is no own host, so a bare list keeps every URL.
-            if own and host == own:
+            if own and (urlsplit(url).netloc or "").lower() == own_netloc:
                 path = urlsplit(url).path or "/"
-                if _page_path(path.lower()) and not _route(path.lower()):
+                if not _endpoint_shaped(path):
                     continue
             if not url:
                 continue

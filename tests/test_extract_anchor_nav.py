@@ -3,15 +3,15 @@ from egress.analyze import extract
 
 
 def test_an_absolute_anchor_href_is_not_a_js_endpoint():
-    html = '<a href="https://www.renfe.com/es/es/viajar/el-viaje">viajar</a>'
-    values = extract.js_endpoints(html, "https://www.renfe.com/es/es")
-    assert "https://www.renfe.com/es/es/viajar/el-viaje" not in values
+    html = '<a href="https://portal.example/es/es/travel/trip">travel</a>'
+    values = extract.js_endpoints(html, "https://portal.example/es/es")
+    assert "https://portal.example/es/es/travel/trip" not in values
 
 
 def test_a_relative_anchor_href_is_not_a_js_endpoint():
-    html = '<a href="/es/es/viajar/el-viaje">viajar</a>'
-    values = extract.js_endpoints(html, "https://www.renfe.com/es/es")
-    assert "https://www.renfe.com/es/es/viajar/el-viaje" not in values
+    html = '<a href="/es/es/travel/trip">travel</a>'
+    values = extract.js_endpoints(html, "https://portal.example/es/es")
+    assert "https://portal.example/es/es/travel/trip" not in values
 
 
 def test_a_js_literal_in_a_script_tag_is_still_a_js_endpoint():
@@ -21,9 +21,9 @@ def test_a_js_literal_in_a_script_tag_is_still_a_js_endpoint():
 
 
 def test_an_anchor_inside_a_script_string_is_also_masked():
-    html = """<script>const l = '<a href="/es/es/viajar">v</a>';</script>"""
-    values = extract.js_endpoints(html, "https://www.renfe.com/es/es")
-    assert "https://www.renfe.com/es/es/viajar" not in values
+    html = """<script>const l = '<a href="/es/es/travel">v</a>';</script>"""
+    values = extract.js_endpoints(html, "https://portal.example/es/es")
+    assert "https://portal.example/es/es/travel" not in values
 
 
 def test_a_script_src_is_still_extracted():

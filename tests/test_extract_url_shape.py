@@ -3,17 +3,17 @@ from egress.analyze import extract
 
 
 def test_a_trailing_ampersand_is_stripped_from_an_absolute_url():
-    text = "see https://www.renfe.com/es/es/inspirate/rutas& here"
-    values = extract.js_endpoints(text, "https://www.renfe.com/es/es")
-    assert "https://www.renfe.com/es/es/inspirate/rutas" in values
+    text = "see https://portal.example/api/v2/catalog/list& here"
+    values = extract.js_endpoints(text, "https://portal.example/es/es")
+    assert "https://portal.example/api/v2/catalog/list" in values
     assert all(not value.endswith("&") for value in values)
 
 
 def test_the_same_url_with_and_without_ampersand_collapses():
-    text = ("https://www.renfe.com/es/es/inspirate/rutas "
-            "https://www.renfe.com/es/es/inspirate/rutas&")
-    values = extract.js_endpoints(text, "https://www.renfe.com/es/es")
-    assert values.count("https://www.renfe.com/es/es/inspirate/rutas") == 1
+    text = ("https://portal.example/api/v2/catalog/list "
+            "https://portal.example/api/v2/catalog/list&")
+    values = extract.js_endpoints(text, "https://portal.example/es/es")
+    assert values.count("https://portal.example/api/v2/catalog/list") == 1
 
 
 def test_an_aem_clientlib_is_not_an_api_base():

@@ -110,3 +110,7 @@ def test_extract_masks_anchors():
     src = _src("egress/analyze/extract.py")
     assert "ANCHOR_RE" in src
     assert "_mask_anchors" in src
+
+
+def test_extract_endpoint_shaped():
+    assert "_endpoint_shaped" in _src("egress/analyze/extract.py")
