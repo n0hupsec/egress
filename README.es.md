@@ -51,7 +51,7 @@ Sobre la misma página cacheada también puntúa la postura: qué cabeceras de s
 
 Las rutas de administración y los candidatos de inyección salen de esa misma página cacheada: una lista curada de rutas de panel (`/admin`, `/phpmyadmin`, `/manager`, `/console`) se reporta como endpoint en el origen objetivo, y cualquier formulario con un input con nombre o cualquier literal de URL con un parámetro de query se lista como candidato para prueba manual. Nunca se envía un payload.
 
-Dos comprobaciones sí llaman, una vez cada una y solo cuando aplican: si la URL http redirige a https, y si un parámetro hace que el servidor pida una URL que se le entrega.
+Dos comprobaciones sí llaman, una vez cada una y solo cuando aplican: si la URL http redirige a https, y si un parámetro hace que el servidor pida una URL que se le entrega. En la fase dirigida el cuerpo de una ruta confirmada (200 distinto del baseline, o 401) se analiza también offline; lo que declara entra en CANDIDATES sin gastar un paquete más.
 
 ## Ruido
 

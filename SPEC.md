@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: ad19aed18621da72b121707358c7ebec3144a8dbf4fd81fa9d89e5190e66c97f
+hash: a4664ee67011277f46d40198579c6d4efc6a1f4c93786e8ba0dd2afbba92992b
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -84,7 +84,7 @@ A same-host absolute URL is an entry only when it looks like a route; a page pat
 A declared route carries the static that declared it and weighs below a called route.
 
 ## §8 ANALYZE (offline, zero packets)
-Only over cached HTML/JS, robots.txt, sitemap.xml and security.txt: internal and staging hostnames, API bases, endpoint routes,
+Only over cached content (HTML/JS, robots.txt, sitemap.xml, security.txt, and the bodies of routes confirmed during PROBE: 200 unlike the baseline, or 401): internal and staging hostnames, API bases, endpoint routes,
 sourceMappingURL and source maps, HTML comments and pending markers with routes, candidate
 secrets, TXT verification tokens, SPF includes, Disallow routes, sitemap loc entries and the RFC 9116 URL fields (Canonical, Policy, Encryption, Acknowledgments, Hiring).
 A sitemap index is followed one level. Both bodies are read only from their own page and

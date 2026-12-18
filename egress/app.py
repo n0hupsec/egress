@@ -596,7 +596,63 @@ def _offscope(url, response, label, degraded, scope=()):
     return False
 
 
-def _routes(hypotheses, machine, budget, transport, observations, honeypot, degraded, recon=None, target=""):
+BODY_ANALYSIS_MAX = 256 * 1024
+
+
+def _value_key(value):
+    text = str(value or "").strip()
+    if "://" in text:
+        return (urlsplit(text).path or text).lower()
+    return text.lower()
+
+
+def _append_discovered(hypotheses, body, source, ip, honeypot, stamp="", target=""):
+    """Analyze a confirmed response body and append the hypotheses it declares.
+
+    The body was already fetched and confirmed, so this costs no packet. The new
+    rows are candidates, with their reason, like any heuristic finding.
+    """
+    if not body:
+        return 0
+    host = urlsplit(target).hostname or ""
+    siblings = (host,) if host else ()
+    try:
+        findings = pipeline.analyze(body[:BODY_ANALYSIS_MAX], source=source, siblings=siblings)
+        raws = pipeline.raw_hypotheses(findings, ip)
+    except Exception:  # noqa: BLE001 - a weird body is not a run failure
+        return 0
+    known = {
+        (str(item.get("kind") or ""), _value_key(item.get("value")))
+        for item in hypotheses
+    }
+    taken = {str(item.get("id") or "") for item in hypotheses}
+    added = 0
+    for raw in raws:
+        key = (str(raw.get("kind") or ""), _value_key(raw.get("value")))
+        if key in known:
+            continue
+        try:
+            observation = _observation(raw, len(hypotheses), stamp)
+            hypothesis = _hypothesis(
+                raw, observation, ip, len(hypotheses), stamp, honeypot, target
+            )
+        except Exception:  # noqa: BLE001 - one bad row must not kill the discovery
+            continue
+        base = str(hypothesis.get("id") or "h-discovered")
+        candidate = base
+        suffix = 2
+        while candidate in taken:
+            candidate = f"{base}-{suffix}"
+            suffix += 1
+        hypothesis["id"] = candidate
+        taken.add(candidate)
+        known.add(key)
+        hypotheses.append(hypothesis)
+        added += 1
+    return added
+
+
+def _routes(hypotheses, machine, budget, transport, observations, honeypot, degraded, recon=None, target="", discovered=None):
     """Execute the path hypotheses: a 200 unlike the baseline confirms (SPEC 14)."""
     if transport is None:
         return 0
@@ -647,6 +703,8 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
             hits += 1
             _confirm({"affects": [hypothesis["id"]]}, machine, hypotheses, observations, honeypot)
             degraded.append(f"{hypothesis['id']}: status 401, exists behind auth")
+            if discovered is not None and response.body:
+                discovered.append((url, response.body))
             continue
         if response.status in (403, 429, 503):
             machine.rejections = getattr(machine, "rejections", 0) + 1
@@ -667,6 +725,8 @@ def _routes(hypotheses, machine, budget, transport, observations, honeypot, degr
             continue
         hits += 1
         _confirm({"affects": [hypothesis["id"]]}, machine, hypotheses, observations, honeypot)
+        if discovered is not None and response.body:
+            discovered.append((url, response.body))
     return hits
 
 
@@ -869,9 +929,11 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
     _posture(
         hypotheses, machine, budget, transport, observations, honeypot, degraded, target=url
     )
+    discovered = []
     if not getattr(machine, "blocked", False):
         _routes(
-            hypotheses, machine, budget, transport, observations, honeypot, degraded, recon, target=url
+            hypotheses, machine, budget, transport, observations, honeypot, degraded, recon, target=url,
+            discovered=discovered,
         )
     results = ()
     if not getattr(machine, "blocked", False):
@@ -879,7 +941,13 @@ def _probe(actions, machine, ip, hypotheses, honeypot, url="", transport=None, o
             entries, ip, budget, clock=machine.clock, confirm=machine.confirm, role=role
         )
     if not getattr(machine, "blocked", False):
-        _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon, budget=budget)
+        _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon, budget=budget, discovered=discovered)
+    stamp = iso_z(machine.clock())
+    discovered_count = 0
+    for source_url, body in discovered:
+        discovered_count += _append_discovered(hypotheses, body, source_url, ip, honeypot, stamp, url)
+    if discovered_count and degraded is not None:
+        degraded.append(f"discovered: {discovered_count} hypotheses from confirmed bodies")
     machine.spent = budget.used
     machine.admitted = budget.used
     executed = [result for result in results if result.status != "skipped"]
@@ -898,7 +966,7 @@ def _digest(text):
     return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
 
 
-def _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon=None, budget=None):
+def _gambles(actions, machine, url, transport, hypotheses, observations, honeypot, degraded, recon=None, budget=None, discovered=None):
     """The SPEC 14 betting set: paths that cost no budget and answer a lot."""
     if getattr(machine, "blocked", False):
         degraded.append("gambles: skipped, target is blocking")
@@ -964,6 +1032,8 @@ def _gambles(actions, machine, url, transport, hypotheses, observations, honeypo
             continue
         hits += 1
         _confirm(action, machine, hypotheses, observations, honeypot)
+        if discovered is not None and response.body:
+            discovered.append((urljoin(origin, action["path"]), response.body))
     return hits
 
 

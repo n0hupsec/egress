@@ -89,7 +89,7 @@ No payload is ever sent.
 
 Two checks do knock, once each and only when they apply: whether the http URL
 redirects to https, and whether a parameter makes the server fetch a URL handed
-to it.
+to it. In the directed phase a confirmed route body (200 unlike the baseline, or 401) is analyzed offline too; what it declares joins CANDIDATES at no extra packet.
 ## Noise
 
 Path brute force is not the job; ffuf and gobuster do it better. What matters
