@@ -185,18 +185,21 @@ few deliberate positives, and it needs no lab.
 py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
 ```
 
-The full report of a run like this is in [`reports/`](reports). It
-opens with a one-line-per-finding table, then the reasoning and the command behind each
-row.
+The full reports of the lab runs against the docker marketplace stack are in [`reports/`](reports). Each opens with a one-line-per-finding table, then the reasoning and the command behind each row.
 
 A row is marked `[+]` when it is defended: a direct observation, no high honeypot and
 either a preauth signal or an interest of at least 70. When nothing reaches that bar the
 report says so, and that is the honest result: a page that answers does not prove a
 crossing.
 
-[![Salida de egress contra el host de laboratorio](docs/egress-result.png)](docs/egress-result.png)
+[![egress output against the lab host](docs/egress-result.png)](docs/egress-result.png)
 
-_Lanzamiento real contra el host de laboratorio._
+_A real run against the lab host. To reproduce the capture, with the marketplace stack on the loopback:_
+
+```
+py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 http://localhost:4200/
+```
+
 ## Client signature
 
 Every request identifies itself as a browser, not as the tool. The default client is

@@ -118,13 +118,17 @@ El comando de abajo es reproducible: apunta a la propia página del autor, que l
 py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
 ```
 
-El informe completo de una ejecución así está en [`reports/`](reports). Se abre con una tabla de una línea por hallazgo, luego el razonamiento y el comando detrás de cada fila.
+Los informes completos de las ejecuciones de laboratorio contra el stack de marketplace en docker están en [`reports/`](reports). Cada uno se abre con una tabla de una línea por hallazgo, luego el razonamiento y el comando detrás de cada fila.
 
 Una fila se marca `[+]` cuando está defendida: una observación directa, sin honeypot alto y o bien una señal preauth o bien un interés de al menos 70. Cuando nada llega a ese listón el informe lo dice, y ese es el resultado honesto: una página que responde no prueba un cruce.
 
 [![Salida de egress contra el host de laboratorio](docs/egress-result.png)](docs/egress-result.png)
 
-_Lanzamiento real contra el host de laboratorio._
+_Lanzamiento real contra el host de laboratorio. Para reproducir la captura, con el stack de marketplace en loopback:_
+
+```
+py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 http://localhost:4200/
+```
 
 ## Firma del cliente
 
