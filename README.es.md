@@ -113,22 +113,20 @@ Un MAIN fino con candidatas presentes emite `main list thin, review candidates` 
 
 ## Una ejecución real
 
-El comando de abajo es reproducible: apunta a la propia página del autor, que lleva unos cuantos positivos deliberados, y no necesita laboratorio.
-```
-py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
-```
+La captura reproducible de abajo es la pasada pasiva contra la página del autor, n0hupsec.github.io. Solo lee lo que el borde publica, así que la fase dirigida no corre: todas las filas son candidatas, con su motivo y el comando que las subiría. Lo interesante no son solo rutas: nombres DNS, secretos, comentarios y cabeceras de proxy salen de la misma página cacheada.
+py -3 -m egress --transport real --format md --no-sources --noise quiet https://n0hupsec.github.io/
 
-Los informes completos de las ejecuciones de laboratorio contra el stack de marketplace en docker están en [`reports/`](reports). Cada uno se abre con una tabla de una línea por hallazgo, luego el razonamiento y el comando detrás de cada fila.
+Dos ejecuciones dirigidas también son reproducibles cuando aceptas el presupuesto: el origen público y el stack de marketplace en loopback (con el stack levantado).
+py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 https://n0hupsec.github.io/
+py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 http://localhost:4200/
+
+[![Salida de egress contra n0hupsec.github.io](docs/egress-result.png)](docs/egress-result.png)
+
+_Lista de candidatas de la pasada pasiva contra n0hupsec.github.io: nombres DNS, secretos, comentarios y cabeceras de proxy, no solo rutas._
+
+Los informes completos de cuatro ejecuciones (lab y web, pasiva y dirigida) están en [`reports/`](reports). Cada uno se abre con una tabla de una línea por hallazgo, luego el razonamiento y el comando detrás de cada fila.
 
 Una fila se marca `[+]` cuando está defendida: una observación directa, sin honeypot alto y o bien una señal preauth o bien un interés de al menos 70. Cuando nada llega a ese listón el informe lo dice, y ese es el resultado honesto: una página que responde no prueba un cruce.
-
-[![Salida de egress contra el host de laboratorio](docs/egress-result.png)](docs/egress-result.png)
-
-_Lanzamiento real contra el host de laboratorio. Para reproducir la captura, con el stack de marketplace en loopback:_
-
-```
-py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 http://localhost:4200/
-```
 
 ## Firma del cliente
 

@@ -179,26 +179,20 @@ thirty undefended ones.
 
 ## A real run
 
-The command below is reproducible: it points at the author's own page, which carries a
-few deliberate positives, and it needs no lab.
-```
-py -3.13 -m egress --transport real --format md --brief --no-sources --confirm --force --budget 30 --scope n0hupsec.github.io http://n0hupsec.github.io
-```
+The reproducible capture below is the passive run against the author's own page, n0hupsec.github.io. It reads only what the edge publishes, so the directed phase does not run: every row is a candidate, with its reason and the command that would promote it. The points of interest are not only routes: DNS names, secrets, comments and proxy headers come from the same cached page.
+py -3 -m egress --transport real --format md --no-sources --noise quiet https://n0hupsec.github.io/
 
-The full reports of the lab runs against the docker marketplace stack are in [`reports/`](reports). Each opens with a one-line-per-finding table, then the reasoning and the command behind each row.
-
-A row is marked `[+]` when it is defended: a direct observation, no high honeypot and
-either a preauth signal or an interest of at least 70. When nothing reaches that bar the
-report says so, and that is the honest result: a page that answers does not prove a
-crossing.
-
-[![egress output against the lab host](docs/egress-result.png)](docs/egress-result.png)
-
-_A real run against the lab host. To reproduce the capture, with the marketplace stack on the loopback:_
-
-```
+Two directed runs are also reproducible when you accept the budget: the public origin and the docker marketplace stack on the loopback (with the stack running).
+py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 https://n0hupsec.github.io/
 py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 http://localhost:4200/
-```
+
+[![egress output against n0hupsec.github.io](docs/egress-result.png)](docs/egress-result.png)
+
+_Candidate list of the passive run against n0hupsec.github.io: DNS names, secrets, comments and proxy headers, not only routes._
+
+The full reports of four runs (lab and web, passive and directed) are in [`reports/`](reports). Each opens with a one-line-per-finding table, then the reasoning and the command behind each row.
+
+A row is marked `[+]` when it is defended: a direct observation, no high honeypot and either a preauth signal or an interest of at least 70. When nothing reaches that bar the report says so, and that is the honest result: a page that answers does not prove a crossing.
 
 ## Client signature
 
