@@ -18,7 +18,7 @@ ejecuciones completas en [reports/](reports).
 
 ## De un vistazo
 
-| | |
+| Aspecto | Valor |
 | --- | --- |
 | Posición | desde cualquier sitio que resuelva el objetivo; una URL; sin credenciales |
 | Necesita | Python 3.11+; curl_cffi y cryptography vienen con el paquete |
@@ -102,6 +102,10 @@ python3 -m egress --help
 ```
 
 --transport es real por defecto; fake es un doble de fixture para tests y demos.
+
+El paquete también instala `egress-gui`, una ventana pequeña en tema oscuro
+(Tkinter) sobre la misma CLI: mismas banderas, previsualización del comando y
+botón Guardar. Desde el árbol: `py -3 -m egress.gui`.
 
 ## El modelo de confianza
 
@@ -187,7 +191,7 @@ viven en egress/data/opsec.yaml.
 
 - --scope declara hosts, sufijos con punto y CIDRs. Lo de fuera se degrada como
   out of scope sin gastar un paquete.
-- --listen ADDR:PORT le da al objetivo http://ADDR:PORT/token para la
+- --listen ADDR:PORT le da al objetivo `http://ADDR:PORT/token` para la
   comprobación SSRF; confirma solo cuando el token vuelve. --listen-public HOST
   fija el host al que el objetivo debe llamar.
 - --internal ADDR:PORT añade dos fetches cronometrados, uno a la dirección

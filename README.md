@@ -17,7 +17,7 @@ why_unverified and the exact check that would promote it. Four full runs are in
 
 ## At a glance
 
-| | |
+| Aspect | Value |
 | --- | --- |
 | Position | anywhere that resolves the target; one URL; no credentials |
 | Needs | Python 3.11+; curl_cffi and cryptography come with the package |
@@ -101,6 +101,10 @@ python3 -m egress --help
 
 --transport defaults to real; fake is a fixture double for tests and demos.
 
+The package also ships `egress-gui`, a small dark-themed Tkinter window over
+the same CLI: same flags, a live command preview and a Save button. From the
+tree: `py -3 -m egress.gui`.
+
 ## The trust model
 
 egress is a decision model over evidence, not a scanner that prints what it saw.
@@ -181,7 +185,7 @@ Numbers live in egress/data/opsec.yaml.
 
 - --scope declares hosts, dot-suffixes and CIDRs. Anything outside is degraded
   as "out of scope" without spending a packet.
-- --listen ADDR:PORT gives the target http://ADDR:PORT/token for the SSRF
+- --listen ADDR:PORT gives the target `http://ADDR:PORT/token` for the SSRF
   check; it confirms only when the token comes back. --listen-public HOST sets
   the host the target should call.
 - --internal ADDR:PORT adds two timed fetches, one to the internal address and
