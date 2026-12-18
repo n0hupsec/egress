@@ -82,3 +82,18 @@ def test_every_key_has_a_label_and_a_tooltip():
     assert keys <= set(gui._HELP)
     for key in keys:
         assert gui._HELP[key].strip()
+
+
+def test_available_profiles_lists_known_profiles():
+    import pytest
+    try:
+        from egress.collect.impersonate import _supported_profiles
+        known = _supported_profiles()
+    except Exception:
+        known = None
+    if not known:
+        pytest.skip("curl_cffi not installed")
+    profs = gui.available_profiles()
+    assert profs[0] == ""
+    assert "none" in profs
+    assert any(p.startswith("chrome") for p in profs)

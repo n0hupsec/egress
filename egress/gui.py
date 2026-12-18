@@ -1,9 +1,9 @@
-﻿"""Graphical front end for the CLI (Windows-friendly, stdlib only).
+"""Graphical front end for the CLI (Windows-friendly, stdlib only).
 
 The window builds an argv list and calls cli.main(argv) with stdout and
 stderr redirected into the text panel, so the GUI carries no parsing or
 reporting logic of its own. build_argv() is pure so it can be tested
-without a display. "ⓘ" next to each parameter shows what it does (es-ES).
+without a display. The (i) next to each parameter shows what it does (es-ES).
 """
 
 _CHECKS = (
@@ -97,7 +97,7 @@ _HELP = {
     "budget": "Techo duro de paquetes dirigidos. Vacío = decide el perfil (10, o 30 con --confirm).",
     "scope": "Hosts, sufijos con punto o CIDRs permitidos por el encargo, separados por comas. Lo de fuera se degrada sin gastar paquete.",
     "language": "Accept-Language a enviar. Vacío = lo decide el perfil de Chrome.",
-    "impersonate": "Perfil de curl_cffi para handshake y cabeceras (chrome154, chrome152, safari17_0...). none = cliente stdlib (huella TLS de Python).",
+    "impersonate": "Perfil de curl_cffi para handshake y cabeceras. El desplegable lista los perfiles de la instalación; vacío = el más nuevo; none = cliente stdlib (huella TLS de Python).",
     "referer": "Referer a enviar en cada petición. Vacío = se calcula por ruta (origen en rutas, nada en la raíz).",
     "user_agent": "User-Agent a enviar. Vacío = lo decide el perfil.",
     "proxy": "Proxy HTTP(S) por el que salir, por ejemplo http://127.0.0.1:3128. Vacío = conexión directa.",
@@ -133,8 +133,27 @@ def build_argv(values):
     return argv
 
 
+
+def available_profiles():
+    """Profiles the installed curl_cffi ships, plus "" and "none"."""
+    try:
+        from egress.collect.impersonate import _supported_profiles
+        known = _supported_profiles()
+    except Exception:
+        known = None
+    if not known:
+        return ("", "none")
+
+    def _key(name):
+        digits = "".join(ch for ch in name if ch.isdigit())
+        return int(digits) if digits else 0
+
+    chromes = sorted((n for n in known if n.startswith("chrome")), key=_key, reverse=True)
+    others = sorted(n for n in known if not n.startswith("chrome"))
+    return tuple([""] + chromes + others + ["none"])
+
 class _Tip:
-    """Hover tooltip: a small borderless window with the parameter help."""
+    """Tooltip: hover or click on the (i) label."""
 
     def __init__(self, widget, text):
         self.widget = widget
@@ -142,7 +161,13 @@ class _Tip:
         self.tip = None
         widget.bind("<Enter>", self._show, add="+")
         widget.bind("<Leave>", self._hide, add="+")
-        widget.bind("<ButtonPress>", self._hide, add="+")
+        widget.bind("<ButtonPress-1>", self._toggle, add="+")
+
+    def _toggle(self, _event=None):
+        if self.tip is not None:
+            self._hide()
+        else:
+            self._show()
 
     def _show(self, _event=None):
         if self.tip is not None or not self.text:
@@ -208,7 +233,6 @@ def _apply_icon(root):
 
 
 def _apply_dark(root, text=None):
-    import tkinter as tk
     from tkinter import ttk
     bg = "#0f151c"
     fg = "#dfe8f2"
@@ -229,9 +253,15 @@ def _apply_dark(root, text=None):
     style.configure("TLabel", background=bg, foreground=fg)
     style.configure("TCheckbutton", background=bg, foreground=fg)
     style.map("TCheckbutton", background=[("active", bg)], foreground=[("active", fg)])
-    style.configure("TButton", background="#1f2c3a", foreground=fg)
+    style.configure(
+        "TButton", background="#1f2c3a", foreground=fg,
+        bordercolor="#2b3d4f", lightcolor="#2b3d4f", darkcolor="#2b3d4f", borderwidth=1, relief="flat",
+    )
     style.map("TButton", background=[("active", "#2b3d4f")])
-    style.configure("TCombobox", fieldbackground=field, background="#1f2c3a", foreground=fg, arrowcolor=fg)
+    style.configure(
+        "TCombobox", fieldbackground=field, background="#1f2c3a", foreground=fg, arrowcolor=fg,
+        bordercolor="#2b3d4f", lightcolor="#2b3d4f", darkcolor="#2b3d4f", borderwidth=1, relief="flat",
+    )
     style.map(
         "TCombobox",
         fieldbackground=[("readonly", field)],
@@ -239,10 +269,30 @@ def _apply_dark(root, text=None):
         selectbackground=[("readonly", field)],
         selectforeground=[("readonly", fg)],
         background=[("active", "#2b3d4f")],
+        bordercolor=[("focus", accent), ("!focus", "#2b3d4f")],
+        lightcolor=[("readonly", "#2b3d4f")],
+        darkcolor=[("readonly", "#2b3d4f")],
     )
-    style.configure("TEntry", fieldbackground=field, foreground=fg, insertcolor=fg)
+    style.configure(
+        "TEntry", fieldbackground=field, foreground=fg, insertcolor=fg,
+        bordercolor="#2b3d4f", lightcolor="#2b3d4f", darkcolor="#2b3d4f", borderwidth=1, relief="flat",
+    )
     style.configure("TLabelframe", background=bg, foreground=fg)
     style.configure("TLabelframe.Label", background=bg, foreground=fg)
+    style.configure("TNotebook", background=bg, borderwidth=0, tabmargins=(4, 4, 4, 0))
+    style.configure(
+        "TNotebook.Tab", background="#1f2c3a", foreground=fg, padding=(14, 6),
+        borderwidth=0, relief="flat", lightcolor="#1f2c3a", darkcolor="#1f2c3a",
+        bordercolor="#1f2c3a",
+    )
+    style.map(
+        "TNotebook.Tab",
+        background=[("selected", "#2b3d4f")],
+        foreground=[("selected", accent)],
+        lightcolor=[("selected", "#2b3d4f"), ("!selected", "#1f2c3a")],
+        darkcolor=[("selected", "#2b3d4f"), ("!selected", "#1f2c3a")],
+        bordercolor=[("selected", accent), ("!selected", "#1f2c3a")],
+    )
     style.configure("TScrollbar", background="#1f2c3a", troughcolor=bg)
     if text is not None:
         text.configure(
@@ -264,45 +314,19 @@ def main(_argv=None):
 
     root = tk.Tk()
     root.title("egress · Asesor de rutas DMZ")
-    root.geometry("1160x840")
-    root.minsize(980, 640)
+    root.geometry("1120x820")
+    root.minsize(960, 640)
     _apply_icon(root)
     _apply_dark(root)
 
     pad = {"padx": 8, "pady": 4}
     vars_ = {}
     choices = {key: allowed for key, _flag, allowed in _CHOICES}
-
-    # --- barra superior: URL y botones ---
-    top = ttk.Frame(root)
-    top.pack(fill="x", **pad)
-    ttk.Label(top, text=_LABELS["url"]).grid(row=0, column=0, sticky="w", padx=(0, 4))
-    url_var = tk.StringVar()
-    url_entry = ttk.Entry(top, textvariable=url_var)
-    url_entry.grid(row=0, column=1, sticky="ew", padx=(0, 4))
-    top.columnconfigure(1, weight=1)
-    vars_["url"] = url_var
-    tip = tk.Label(
-        top, text="ⓘ", foreground="#2ee6a8", background="#0f151c",
-        cursor="hand2", font=("Segoe UI", 10),
-    )
-    tip.grid(row=0, column=2, sticky="w", padx=(0, 8))
-    _Tip(tip, _HELP["url"])
-
-    buttons = ttk.Frame(top)
-    buttons.grid(row=0, column=3)
-    run_button = ttk.Button(buttons, text="Ejecutar")
-    run_button.pack(side="left")
-    save_button = ttk.Button(buttons, text="Guardar")
-    save_button.pack(side="left", padx=4)
-    clear_button = ttk.Button(buttons, text="Limpiar")
-    clear_button.pack(side="left")
+    bg = "#0f151c"
 
     def info_label(parent, row, col, key):
-        w = tk.Label(
-            parent, text="ⓘ", foreground="#2ee6a8", background="#0f151c",
-            cursor="hand2", font=("Segoe UI", 10),
-        )
+        w = tk.Label(parent, text="ⓘ", foreground="#2ee6a8", background=bg,
+                     cursor="hand2", font=("Segoe UI", 10))
         w.grid(row=row, column=col, sticky="w", padx=(2, 10), pady=3)
         _Tip(w, _HELP[key])
         return w
@@ -332,59 +356,149 @@ def main(_argv=None):
         info_label(parent, row, block + 2, key)
         vars_[key] = var
 
-    # --- Ejecución ---
-    run_frame = ttk.LabelFrame(root, text="Ejecución")
-    run_frame.pack(fill="x", **pad)
-    add_check(run_frame, "confirm", 0, 0)
-    add_check(run_frame, "force", 0, 2)
-    add_check(run_frame, "brief", 0, 4)
-    add_combo(run_frame, "noise", 1, 0)
-    add_combo(run_frame, "profile", 1, 3)
-    add_combo(run_frame, "format", 2, 0)
-    add_combo(run_frame, "transport", 2, 3)
-    add_entry(run_frame, "budget", 3, 0)
-    add_entry(run_frame, "scope", 3, 3)
+    def add_impersonate(parent, row, block):
+        ttk.Label(parent, text=_LABELS["impersonate"]).grid(row=row, column=block, sticky="w", padx=(8, 4), pady=3)
+        var = tk.StringVar(value="por defecto (el más nuevo)")
+        values = ("por defecto (el más nuevo)",) + tuple(p for p in available_profiles() if p)
+        box = ttk.Combobox(parent, textvariable=var, values=values, state="readonly", width=22)
+        box.grid(row=row, column=block + 1, sticky="ew", padx=(0, 2), pady=3)
+        parent.columnconfigure(block + 1, weight=1)
+        info_label(parent, row, block + 2, "impersonate")
+        vars_["impersonate"] = var
 
-    # --- Red y firma ---
-    net_frame = ttk.LabelFrame(root, text="Red y firma del cliente")
-    net_frame.pack(fill="x", **pad)
-    add_entry(net_frame, "impersonate", 0, 0)
-    add_entry(net_frame, "language", 0, 3)
-    add_entry(net_frame, "user_agent", 1, 0)
-    add_entry(net_frame, "referer", 1, 3)
-    add_entry(net_frame, "proxy", 2, 0)
-    add_entry(net_frame, "ca_bundle", 2, 3)
-    add_check(net_frame, "insecure", 3, 0)
-    add_check(net_frame, "tls_probe", 3, 2)
-    add_entry(net_frame, "jitter", 4, 0)
+    # --- top bar ---
+    top = ttk.Frame(root)
+    top.pack(fill="x", **pad)
+    ttk.Label(top, text=_LABELS["url"]).grid(row=0, column=0, sticky="w", padx=(0, 4))
+    url_var = tk.StringVar()
+    url_entry = ttk.Entry(top, textvariable=url_var)
+    url_entry.grid(row=0, column=1, sticky="ew", padx=(0, 4))
+    top.columnconfigure(1, weight=1)
+    vars_["url"] = url_var
+    tip = tk.Label(top, text="ⓘ", foreground="#2ee6a8", background=bg,
+                   cursor="hand2", font=("Segoe UI", 10))
+    tip.grid(row=0, column=2, sticky="w", padx=(0, 8))
+    _Tip(tip, _HELP["url"])
 
-    # --- Avanzado ---
-    adv_frame = ttk.LabelFrame(root, text="Avanzado")
-    adv_frame.pack(fill="x", **pad)
-    add_check(adv_frame, "gambles", 0, 0)
-    add_check(adv_frame, "scanports", 0, 2)
-    add_check(adv_frame, "no_sources", 0, 4)
-    add_check(adv_frame, "no_color", 1, 0)
-    add_entry(adv_frame, "listen", 2, 0)
-    add_entry(adv_frame, "listen_public", 2, 3)
-    add_entry(adv_frame, "internal", 3, 0)
-    add_entry(adv_frame, "ref", 3, 3)
-    add_entry(adv_frame, "scan_timeout", 4, 0)
-    add_entry(adv_frame, "scan_rate", 4, 3)
+    buttons = ttk.Frame(top)
+    buttons.grid(row=0, column=3)
+    run_button = ttk.Button(buttons, text="Ejecutar")
+    run_button.pack(side="left")
+    save_button = ttk.Button(buttons, text="Guardar")
+    save_button.pack(side="left", padx=4)
+    copy_button = ttk.Button(buttons, text="Copiar")
+    copy_button.pack(side="left", padx=(0, 4))
+    clear_button = ttk.Button(buttons, text="Limpiar")
+    clear_button.pack(side="left")
 
-    # --- salida ---
+    cmd_var = tk.StringVar(value="egress <URL>")
+    cmd_frame = ttk.Frame(root)
+    cmd_frame.pack(fill="x", **pad)
+    ttk.Label(cmd_frame, text="Comando:").pack(side="left")
+    ttk.Entry(cmd_frame, textvariable=cmd_var, state="readonly").pack(side="left", fill="x", expand=True, padx=(6, 0))
+
+    nb = ttk.Notebook(root)
+    nb.pack(fill="x", **pad)
+
+    tab_basic = ttk.Frame(nb)
+    tab_net = ttk.Frame(nb)
+    tab_adv = ttk.Frame(nb)
+    nb.add(tab_basic, text="Básico")
+    nb.add(tab_net, text="Red y firma")
+    nb.add(tab_adv, text="Avanzado")
+
+    # Básico
+    add_check(tab_basic, "confirm", 0, 0)
+    add_check(tab_basic, "force", 0, 3)
+    add_check(tab_basic, "brief", 1, 0)
+    add_check(tab_basic, "no_sources", 1, 3)
+    add_check(tab_basic, "no_color", 2, 0)
+    add_combo(tab_basic, "noise", 3, 0)
+    add_combo(tab_basic, "profile", 3, 3)
+    add_combo(tab_basic, "format", 4, 0)
+    add_combo(tab_basic, "transport", 4, 3)
+    add_entry(tab_basic, "budget", 5, 0)
+    add_entry(tab_basic, "scope", 5, 3)
+
+    presets = ttk.Frame(tab_basic)
+    presets.grid(row=6, column=0, columnspan=6, sticky="w", padx=8, pady=(6, 2))
+
+    def preset_passive():
+        vars_["confirm"].set(False)
+        vars_["noise"].set("quiet")
+        vars_["budget"].set("")
+        vars_["no_sources"].set(True)
+
+    def preset_active():
+        vars_["confirm"].set(True)
+        vars_["noise"].set("normal")
+        vars_["budget"].set("30")
+        vars_["no_sources"].set(True)
+
+    ttk.Button(presets, text="Modo pasivo", command=preset_passive).pack(side="left", padx=(0, 6))
+    ttk.Button(presets, text="Modo activo (30)", command=preset_active).pack(side="left", padx=(0, 6))
+    ttk.Label(presets, text="(solo cambian ruido, confirm y presupuesto)").pack(side="left")
+
+    # Red y firma
+    add_impersonate(tab_net, 0, 0)
+    add_entry(tab_net, "language", 0, 3)
+    add_entry(tab_net, "user_agent", 1, 0)
+    add_entry(tab_net, "referer", 1, 3)
+    add_entry(tab_net, "proxy", 2, 0)
+    add_entry(tab_net, "ca_bundle", 2, 3)
+    add_entry(tab_net, "jitter", 3, 0)
+    add_check(tab_net, "insecure", 4, 0)
+    add_check(tab_net, "tls_probe", 4, 3)
+
+    # Avanzado
+    add_check(tab_adv, "gambles", 0, 0)
+    add_check(tab_adv, "scanports", 0, 3)
+    add_entry(tab_adv, "listen", 1, 0)
+    add_entry(tab_adv, "listen_public", 1, 3)
+    add_entry(tab_adv, "internal", 2, 0)
+    add_entry(tab_adv, "ref", 2, 3)
+    add_entry(tab_adv, "scan_timeout", 3, 0)
+    add_entry(tab_adv, "scan_rate", 3, 3)
+
+    # --- output ---
+    ttk.Label(root, text="Salida", foreground="#2ee6a8", background="#0f151c").pack(anchor="w", padx=8)
     out_frame = ttk.Frame(root)
     out_frame.pack(fill="both", expand=True, **pad)
     text = tk.Text(out_frame, wrap="word", font=("Consolas", 10), state="disabled")
+    text.insert("1.0", "El informe aparecerá aquí tras pulsar Ejecutar.")
+    text.tag_add("hint", "1.0", "end")
+    text.tag_configure("hint", foreground="#5c6b7a")
+    text.configure(state="disabled")
     scroll = ttk.Scrollbar(out_frame, command=text.yview)
     text.configure(yscrollcommand=scroll.set)
     text.pack(side="left", fill="both", expand=True)
     scroll.pack(side="right", fill="y")
     _apply_dark(root, text)
 
-    hint = "Listo. Pasa el ratón sobre ⓘ para ver qué hace cada parámetro."
+    hint = "Listo. Pasa el ratón o pulsa ⓘ para ver qué hace cada parámetro."
     status = tk.StringVar(value=hint)
     ttk.Label(root, textvariable=status, anchor="w").pack(fill="x", padx=8, pady=(0, 4))
+
+    def collect_values():
+        out = {}
+        for key, var in vars_.items():
+            value = var.get()
+            if key == "impersonate" and value == "por defecto (el más nuevo)":
+                value = ""
+            out[key] = value
+        return out
+
+    def update_cmd(*_event):
+        argv = build_argv(collect_values())
+        shown = " ".join("<URL>" if part == "" else part for part in argv).strip()
+        cmd_var.set(("egress " + shown).strip())
+
+    for var in vars_.values():
+        try:
+            var.trace_add("write", update_cmd)
+        except Exception:
+            var.trace("w", update_cmd)
+    update_cmd()
 
     def append(chunk):
         text.configure(state="normal")
@@ -409,8 +523,16 @@ def main(_argv=None):
                 handle.write(text.get("1.0", "end"))
             status.set("Informe guardado en " + path)
 
+    def copy_output():
+        try:
+            root.clipboard_clear()
+            root.clipboard_append(text.get("1.0", "end"))
+            status.set("Salida copiada al portapapeles")
+        except Exception:
+            pass
+
     def run():
-        values = {key: var.get() for key, var in vars_.items()}
+        values = collect_values()
         if not str(values.get("url") or "").strip():
             messagebox.showwarning("egress", "Falta la URL objetivo")
             return
@@ -474,6 +596,7 @@ def main(_argv=None):
 
     run_button.configure(command=run)
     save_button.configure(command=save_report)
+    copy_button.configure(command=copy_output)
     clear_button.configure(command=clear)
     url_entry.bind("<Return>", lambda _e: run())
     root.protocol("WM_DELETE_WINDOW", on_close)
