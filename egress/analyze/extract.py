@@ -304,13 +304,22 @@ def _route(low):
     )
 
 
+ANCHOR_RE = re.compile(r"(?is)<a\b[^>]*>.*?</a>")
+
+
+def _mask_anchors(text):
+    """HTML anchors are navigation, not endpoints: blank them for the JS pass."""
+    return ANCHOR_RE.sub(lambda m: " " * len(m.group(0)), text)
+
+
 def js_endpoints(text, source=""):
     out = []
     split = urlsplit(source)
     own = split.hostname or ""
     origin = f"{split.scheme}://{split.netloc}" if split.netloc else ""
-    bases = _bases(text)
-    for match in PATH_LITERAL_RE.finditer(text):
+    scan = _mask_anchors(text)
+    bases = _bases(scan)
+    for match in PATH_LITERAL_RE.finditer(scan):
         path = match.group(1)
         path = re.split(r"[)`}%#,;]", path, maxsplit=1)[0].rstrip(".")
         if not path or " " in path:
@@ -342,7 +351,7 @@ def js_endpoints(text, source=""):
             out.append(origin + path)
             continue
         out.append(path)
-    for match in re.finditer(r"https?://[^\s\"'<>]+", text):
+    for match in re.finditer(r"https?://[^\s\"'<>]+", scan):
         for url in re.split(r"(?=https?://)", match.group(0)):
             url = re.split(r"[)`}#,;]", url, maxsplit=1)[0].rstrip("&.")
             host = urlsplit(url).hostname or ""
@@ -363,7 +372,7 @@ def js_endpoints(text, source=""):
             if any(part in low for part in LIBRARY_PARTS + NOISE_PARTS):
                 continue
             out.append(url)
-    for match in SRC_RE.finditer(text):
+    for match in SRC_RE.finditer(scan):
         path = match.group(1)
         path = re.split(r"[)`}%#,;]", path, maxsplit=1)[0].rstrip(".")
         if not path or " " in path:

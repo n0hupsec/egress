@@ -104,3 +104,9 @@ def test_iconos_existen():
     assert ico.is_file() and png.is_file()
     assert ico.read_bytes()[:4] == b"\x00\x00\x01\x00"
     assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_extract_masks_anchors():
+    src = _src("egress/analyze/extract.py")
+    assert "ANCHOR_RE" in src
+    assert "_mask_anchors" in src

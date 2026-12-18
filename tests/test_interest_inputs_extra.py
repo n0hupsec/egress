@@ -27,7 +27,7 @@ def test_a_script_stays_a_js_endpoint():
 
 
 def test_occurrences_count_repetition():
-    findings = [f for f in analyze('<a href="/search/modelo"></a>' * 4) if f.kind == "js_endpoint"]
+    findings = [f for f in analyze('"/search/modelo" ' * 4) if f.kind == "js_endpoint"]
     assert findings and findings[0].count == 4
 
 

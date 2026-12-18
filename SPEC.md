@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: a4664ee67011277f46d40198579c6d4efc6a1f4c93786e8ba0dd2afbba92992b
+hash: 65accbf91d0a148189258878017ecd085a96e5eaf6c34756adaaa4b9b327eeff
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -108,7 +108,8 @@ fetched: they cost zero packets.
 secret_candidate: known prefix (AKIA, sk_, ghp_, AIza) OR high entropy, AND a context token
 (api|token|key|secret), AND not a placeholder (xxx, your_key, changeme, example).
 js_endpoint: well-formed route/host AND not a library route (node_modules, polyfill,
-cdn.jsdelivr, webpack).
+cdn.jsdelivr, webpack). HTML anchors (<a href>) are navigation, not endpoints: the body
+is scanned with the anchor elements blanked, so a menu link is never a js_endpoint.
 internal_hostname: no dot, or .local/.corp/.lan, or RFC1918, or a discovered sibling
 domain.
 admin_panel: a curated administration path (admin, administrator, manager, phpmyadmin,

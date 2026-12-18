@@ -146,18 +146,14 @@ def test_a_short_bare_host_with_context_is_kept():
     assert ("internal_hostname", "jump") in extract.internal_hostnames("host: jump")
 
 
-def test_a_first_level_route_is_kept_and_a_page_is_not():
+def test_an_anchor_route_or_page_is_not_a_js_endpoint():
     found = extract.js_endpoints('<a href="/public">x</a><a href="/about.html">y</a>')
-    assert "/public" in found
+    assert "/public" not in found
     assert "/about.html" not in found
-
-
-def test_an_asset_and_a_deep_route_are_endpoints():
+def test_a_script_src_is_an_endpoint_and_an_anchor_is_not():
     found = extract.js_endpoints('<script src="/app.js"></script><a href="/api/v1/users">x</a>')
     assert "/app.js" in found
-    assert "/api/v1/users" in found
-
-
+    assert "/api/v1/users" not in found
 def test_a_concatenated_sitemap_is_split_into_urls():
     text = "https://a.example/x.htmlhttps://a.example/y.htmlhttps://a.example/z"
     found = extract.js_endpoints(text)
@@ -224,8 +220,12 @@ def test_robots_txt_is_a_page_not_an_endpoint():
     assert extract.js_endpoints('<a href="robots.txt">') == []
 
 
-def test_a_json_spec_is_still_an_endpoint():
-    assert extract.js_endpoints('<a href="/spec.json">') == ["/spec.json"]
+def test_an_anchor_pointing_at_a_json_spec_is_not_a_js_endpoint():
+    assert extract.js_endpoints('<a href="/spec.json">x</a>') == []
+
+
+def test_a_json_spec_literal_in_js_is_still_an_endpoint():
+    assert "/spec.json" in extract.js_endpoints('fetch("/spec.json")')
 
 def test_a_js_fragment_is_cut_at_its_delimiters():
     values = extract.js_endpoints("a(/api/x)`)}return c(/%NS%/g) d(/api/v1/users)")

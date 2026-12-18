@@ -23,7 +23,7 @@ class Recorder:
 def _visitor(log):
     return Recorder({
         BASE + "/robots.txt": Response("", 200, {}, ""),
-        BASE + "/sitemap.xml": Response("", 200, {}, '<a href="/api/v1">x</a>'),
+        BASE + "/sitemap.xml": Response("", 200, {}, '<urlset><url><loc>/api/v1</loc></url></urlset>'),
     }, log)
 
 
