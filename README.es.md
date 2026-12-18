@@ -114,11 +114,15 @@ Un MAIN fino con candidatas presentes emite `main list thin, review candidates` 
 ## Una ejecución real
 
 La captura reproducible de abajo es la pasada pasiva contra la página del autor, n0hupsec.github.io. Solo lee lo que el borde publica, así que la fase dirigida no corre: todas las filas son candidatas, con su motivo y el comando que las subiría. Lo interesante no son solo rutas: nombres DNS, secretos, comentarios y cabeceras de proxy salen de la misma página cacheada.
+```
 py -3 -m egress --transport real --format md --no-sources --noise quiet https://n0hupsec.github.io/
+```
 
 Dos ejecuciones dirigidas también son reproducibles cuando aceptas el presupuesto: el origen público y el stack de marketplace en loopback (con el stack levantado).
+```
 py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 https://n0hupsec.github.io/
 py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 http://localhost:4200/
+```
 
 [![Salida de egress contra n0hupsec.github.io](docs/egress-result.png)](docs/egress-result.png)
 

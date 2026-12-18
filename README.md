@@ -180,11 +180,15 @@ thirty undefended ones.
 ## A real run
 
 The reproducible capture below is the passive run against the author's own page, n0hupsec.github.io. It reads only what the edge publishes, so the directed phase does not run: every row is a candidate, with its reason and the command that would promote it. The points of interest are not only routes: DNS names, secrets, comments and proxy headers come from the same cached page.
+```
 py -3 -m egress --transport real --format md --no-sources --noise quiet https://n0hupsec.github.io/
+```
 
 Two directed runs are also reproducible when you accept the budget: the public origin and the docker marketplace stack on the loopback (with the stack running).
+```
 py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 https://n0hupsec.github.io/
 py -3 -m egress --transport real --format md --no-sources --confirm --budget 30 http://localhost:4200/
+```
 
 [![egress output against n0hupsec.github.io](docs/egress-result.png)](docs/egress-result.png)
 
