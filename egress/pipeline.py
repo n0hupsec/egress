@@ -119,7 +119,25 @@ def _has_aaaa(host):
         return False
 
 
-def signals(recon, ip, open_ports=(), has_aaaa=False):
+DATACENTER_PTR = (
+    "amazonaws.com", "googleusercontent.com", "cloudapp.azure", "cloudapp.net",
+    "hetzner.com", "your-server.de", "ovh.net", "digitalocean.com",
+    "linodeusercontent.com", "vultr.com", "scw.cloud", "oraclecloud.com",
+    "contabo.com", "leaseweb.com",
+)
+
+
+def _ptr_of(ip):
+    """Reverse DNS of the resolved address; a datacenter PTR is an origin signal."""
+    if not ip:
+        return ""
+    try:
+        return socket.gethostbyaddr(ip)[0].lower()
+    except (OSError, socket.gaierror):
+        return ""
+
+
+def signals(recon, ip, open_ports=(), has_aaaa=False, pointer=""):
     out = []
     for page in recon.pages:
         lowered = {key.lower(): value for key, value in page.headers.items()}
@@ -129,6 +147,8 @@ def signals(recon, ip, open_ports=(), has_aaaa=False):
         out.append("cert_san_on_ip")
     if is_cdn(ip):
         out.append("cdn_asn")
+    elif pointer and any(token in pointer for token in DATACENTER_PTR):
+        out.append("a_direct_datacenter")
     if has_aaaa and "cf_ray_header" in out:
         out.append("aaaa_unproxied")
     if any(port not in (80, 443, 8080, 8443) for port in open_ports):
@@ -447,7 +467,14 @@ def collect(url, transport, resolver=None, sources_transport=None, executor=None
     if detect(text, headers).level == "login_panel_xss_indicated":
         findings.append(Finding("xss_indicated", url, url))
     findings = _dedupe(findings)
-    resolution = resolve(signals(recon, ip, has_aaaa=_has_aaaa(urlsplit(url).hostname or "")))
+    resolution = resolve(
+        signals(
+            recon,
+            ip,
+            has_aaaa=_has_aaaa(urlsplit(url).hostname or ""),
+            pointer=_ptr_of(ip),
+        )
+    )
     b_signals = tuple(
         finding.value for finding in findings
         if KIND_MAP.get(finding.kind, ("B",))[0] == "B"

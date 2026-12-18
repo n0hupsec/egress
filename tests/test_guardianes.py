@@ -114,3 +114,7 @@ def test_extract_masks_anchors():
 
 def test_extract_endpoint_shaped():
     assert "_endpoint_shaped" in _src("egress/analyze/extract.py")
+
+
+def test_pipeline_ptr_of():
+    assert "_ptr_of" in _src("egress/pipeline.py")

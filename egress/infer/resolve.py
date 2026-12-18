@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 
 ORIGIN_SIGNALS = {
+    "a_direct_datacenter": ("A directly to a datacenter", 0.9),
     "cert_san_on_ip": ("certificate SAN on the IP", 0.8),
     "non_cdn_ports": ("non-CDN ports open", 0.5),
     "aaaa_unproxied": ("AAAA not proxied", 0.4),

@@ -309,6 +309,5 @@ engagement.
   `--user-agent` newer only widens that gap.
 - The TLS probe is off by default on the impersonated client; `cert_san_on_ip` is only
   available with `--tls-probe` or on the stdlib client.
-- The exposure verdict uses five signals: `cert_san_on_ip`, `non_cdn_ports`,
-  `aaaa_unproxied`, `cdn_asn` (curated range table) and `cf_ray_header`. A CDN range
+- The exposure verdict uses six signals: `cert_san_on_ip`, `non_cdn_ports`, `aaaa_unproxied`, `a_direct_datacenter` (reverse DNS of a hosting provider), `cdn_asn` (curated range table) and `cf_ray_header`. A CDN range
   missing from the table is a false negative, never a false positive.

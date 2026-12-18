@@ -1,7 +1,7 @@
 # egress — SPEC
 version: 3.14
 frozen: 2026-12-16
-hash: 361827450b65a4a96ed3f922c5c88cba57c4aaa4e447b3fec17e4c2105369188
+hash: 69144fb2faebebe9e44299e5e59d88ec907a6ec79eaae5360d66a47ff0083968
 
 ## §1 Purpose
 Python CLI for black-box audits over a DMZ. Input: ONE URL. Output: two ordered, grounded
@@ -121,7 +121,7 @@ a query parameter. It is a candidate for manual testing: no payload is ever sent
 name_hint or rDNS alone never promote. Banner or version alone never promote without a
 configuration signature.
 ## §10 RESOLVE
-Scores origin signals (certificate SAN on the IP, open non-CDN ports, unproxied AAAA)
+Scores origin signals (certificate SAN on the IP, open non-CDN ports, unproxied AAAA, a direct datacenter PTR)
 against edge signals (CDN ASN from a curated range table, cf-ray/x-akamai/x-cache).
 Probability with evidence per signal. Edge only => it is declared and the search for the
 origin becomes its own set of hypotheses.
