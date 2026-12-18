@@ -1,0 +1,91 @@
+"""Guardianes de la sesion de auditoria: fijan lo que se rompio una vez."""
+import hashlib
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _src(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def test_no_scrips_sueltos_en_la_raiz():
+    assert [p.name for p in ROOT.glob("*.py")] == []
+
+
+def test_interest_pasa_target():
+    assert "_interest_inputs(raw, honeypot, target)" in _src("egress/app.py")
+
+
+def test_cdn_cachea_por_path():
+    assert "_RANGES = {}" in _src("egress/infer/cdn.py")
+
+
+def test_scan_usa_rng_inyectado():
+    assert 'getattr(machine, "rng"' in _src("egress/app.py")
+
+
+def test_ssrf_comprueba_listener_degradado():
+    seg = _src("egress/app.py")
+    i = seg.index("def _posture(")
+    assert "note" in seg[i:i + 3000]
+
+
+def test_no_hay_time_monotonic_en_app():
+    assert "time.monotonic" not in _src("egress/app.py")
+
+
+def test_discovery_presente():
+    assert "_append_discovered" in _src("egress/app.py")
+
+
+def test_spec_hash_cuadra():
+    spec = (ROOT / "SPEC.md").read_text(encoding="utf-8-sig")
+    norm = re.sub(r"(?m)^hash:.*\$", "hash:", spec.replace("\r", "").replace("\ufeff", ""))
+    got = hashlib.sha256(norm.encode("utf-8")).hexdigest()
+    want = (ROOT / "SPEC.sha256").read_text(encoding="utf-8").strip().split()[0]
+    assert got == want
+
+
+def test_header_tiene_21_campos():
+    from egress.report.header import FIELDS
+    assert len(FIELDS) == 21
+    assert "spent" in FIELDS and "blocked" in FIELDS
+
+
+@pytest.mark.parametrize("name", ["README.md", "README.es.md"])
+def test_readme_vallas_pares(name):
+    t = (ROOT / name).read_text(encoding="utf-8")
+    assert sum(1 for line in t.splitlines() if line.strip() == "```") % 2 == 0
+
+
+@pytest.mark.parametrize("name", ["README.md", "README.es.md"])
+def test_readme_sin_em_dash(name):
+    assert chr(8212) not in (ROOT / name).read_text(encoding="utf-8")
+
+
+def test_dev_driver_preload_existe():
+    driver = _src("dev/driver.py")
+    m = re.search(r"PRELOAD\s*=\s*\$$(.*?)\$$", driver, re.S)
+    if not m:
+        pytest.skip("PRELOAD no encontrado")
+    for lit in re.findall(r'"([^"]+)"', m.group(1)):
+        assert (ROOT / lit).exists(), f"PRELOAD apunta a {lit}, que no existe"
+
+
+def test_flags_retiradas_no_vuelven():
+    from egress import cli
+    parser = cli._parser()
+    for flag in ("--syn", "--all"):
+        with pytest.raises(SystemExit):
+            parser.parse_args(["https://dmz.example/", flag])
+
+
+def test_reports_tiene_los_cuatro():
+    names = {p.name for p in (ROOT / "reports").glob("*.md")}
+    for n in ("lab-passive-min-budget.md", "lab-active-max-budget.md",
+              "web-passive-min-budget.md", "web-active-max-budget.md", "README.md"):
+        assert n in names
