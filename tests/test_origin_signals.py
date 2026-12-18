@@ -40,3 +40,19 @@ def test_aaaa_without_an_edge_header_is_not():
 def test_no_aaaa_is_not_a_signal():
     signals = pipeline.signals(_recon(headers={"cf-ray": "abc"}), "203.0.113.9", has_aaaa=False)
     assert "aaaa_unproxied" not in signals
+
+
+def test_has_aaaa_reads_the_record(monkeypatch, real_has_aaaa):
+    monkeypatch.setattr(pipeline.socket, "getaddrinfo", lambda *a, **k: [("x",)])
+    assert real_has_aaaa("dmz.example") is True
+
+
+def test_has_aaaa_is_false_when_lookup_fails(monkeypatch, real_has_aaaa):
+    def boom(*a, **k):
+        raise pipeline.socket.gaierror()
+    monkeypatch.setattr(pipeline.socket, "getaddrinfo", boom)
+    assert real_has_aaaa("dmz.example") is False
+
+
+def test_has_aaaa_is_false_without_a_host(real_has_aaaa):
+    assert real_has_aaaa("") is False

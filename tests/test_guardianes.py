@@ -92,3 +92,7 @@ def test_reports_tiene_los_cuatro():
     for n in ("lab-passive-min-budget.md", "lab-active-max-budget.md",
               "web-passive-min-budget.md", "web-active-max-budget.md", "README.md"):
         assert n in names
+
+
+def test_conftest_stubea_has_aaaa():
+    assert "_has_aaaa" in _src("tests/conftest.py")
