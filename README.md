@@ -19,22 +19,22 @@ why_unverified and the exact check that would promote it. Four full runs are in
 
 | Aspect | Value |
 | --- | --- |
-| Position | anywhere that resolves the target; one URL; no credentials |
+| Position | Anywhere that resolves the target; one URL; no credentials |
 | Needs | Python 3.11+; curl_cffi and cryptography come with the package |
-| Footprint | a handful of passive GETs; --confirm opens directed probing inside the budget |
-| Never | exploits, authenticates, brute-forces, reads the local host |
-| Says no | unproven stays in CANDIDATES with the reason and the check that would move it |
+| Footprint | A handful of passive GETs; --confirm opens directed probing inside the budget |
+| Never | Exploits, authenticates, brute-forces, reads the local host |
+| Unproven | Stays in CANDIDATES, with the reason and the check that would promote it |
 
 ## Glossary
 
 | Word | Meaning |
 | --- | --- |
-| DMZ | exposed network between the internet and the internal one |
-| Edge | public face: the host and port you point the tool at |
-| Hypothesis | falsifiable statement about what is reachable behind the edge |
-| Veracity | how much evidence backs a hypothesis (V0 to V4) |
-| Honeypot | sign that the target is a decoy or a trap |
-| Budget | hard cap on the directed packets |
+| DMZ | Exposed network between the internet and the internal one |
+| Edge | Public face: the host and port you point the tool at |
+| Hypothesis | Falsifiable statement about what is reachable behind the edge |
+| Veracity | How much evidence backs a hypothesis (V0 to V4) |
+| Honeypot | Sign that the target is a decoy or a trap |
+| Budget | Hard cap on the directed packets |
 
 ## What it does not do
 

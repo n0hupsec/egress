@@ -20,22 +20,22 @@ ejecuciones completas en [reports/](reports).
 
 | Aspecto | Valor |
 | --- | --- |
-| Posición | desde cualquier sitio que resuelva el objetivo; una URL; sin credenciales |
+| Posición | Desde cualquier sitio que resuelva el objetivo; una URL; sin credenciales |
 | Necesita | Python 3.11+; curl_cffi y cryptography vienen con el paquete |
-| Huella | un puñado de GET pasivos; --confirm abre sondeo dirigido dentro del presupuesto |
-| Nunca | explota, autentica, hace fuerza bruta ni lee el host local |
-| Dice no | lo no probado queda en CANDIDATES con el motivo y la comprobación que lo movería |
+| Huella | Un puñado de GET pasivos; --confirm abre sondeo dirigido dentro del presupuesto |
+| Nunca | Explota, autentica, hace fuerza bruta ni lee el host local |
+| Sin probar | Queda en CANDIDATES, con el motivo y la comprobación que lo subiría |
 
 ## Glosario
 
 | Palabra | Significado |
 | --- | --- |
-| DMZ | red expuesta entre internet y la red interna |
-| Borde | cara pública: el host y el puerto a los que apuntas |
-| Hipótesis | afirmación falsable sobre qué es alcanzable detrás |
-| Veracidad | cuánta evidencia la respalda (V0 a V4) |
-| Honeypot | señal de que el objetivo es un señuelo o una trampa |
-| Presupuesto | tope duro de paquetes dirigidos |
+| DMZ | Red expuesta entre internet y la red interna |
+| Borde | Cara pública: el host y el puerto a los que apuntas |
+| Hipótesis | Afirmación falsable sobre qué es alcanzable detrás |
+| Veracidad | Cuánta evidencia la respalda (V0 a V4) |
+| Honeypot | Señal de que el objetivo es un señuelo o una trampa |
+| Presupuesto | Tope duro de paquetes dirigidos |
 
 ## Qué no hace
 
